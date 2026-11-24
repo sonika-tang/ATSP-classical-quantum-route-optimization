@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atsp-quantum"
+version = "0.1.0"
+description = "Small Asymmetric TSP instances solved with brute force, QAOA and Grover search on a simulator."
+readme = "README.md"
+requires-python = ">=3.11"
+# Names only. The exact, tested versions live in requirements.txt,
+# so `pip install -e .` never fights with the pinned versions.
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "matplotlib",
+    "requests",
+    "qiskit",
+    "qiskit-aer",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "jupyter"]
+
+# "src layout": the package lives in src/atsp/, so tests always run against the
+# installed package instead of accidentally importing loose files.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
