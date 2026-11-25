@@ -8,12 +8,12 @@ One rule keeps everything consistent: **location `i` is the same place in every 
 | row `i` **and** column `i`, same label   | every matrix CSV              |
 | entry `i` of `"locations"`               | `phnom_penh_matrix.meta.json` |
 
-| File                          | Status                          | Path constant in `atsp.core` |
-|-------------------------------|---------------------------------|------------------------------|
-| `toy_matrix.csv`              | ready                           | `TOY_MATRIX_PATH`            |
-| `locations.csv`               | header only, add the 5 rows     | `LOCATIONS_PATH`             |
-| `phnom_penh_matrix.csv`       | created by `data_fetch.py`      | `PHNOM_PENH_MATRIX_PATH`     |
-| `phnom_penh_matrix.meta.json` | created by `data_fetch.py`      | `PHNOM_PENH_META_PATH`       |
+| File                          | Status                                      | Path constant in `atsp.core` |
+|-------------------------------|---------------------------------------------|------------------------------|
+| `toy_matrix.csv`              | ready                                       | `TOY_MATRIX_PATH`            |
+| `locations.csv`               | ready (5 locations)                         | `LOCATIONS_PATH`             |
+| `phnom_penh_matrix.csv`       | ready (created by `python -m atsp.data_fetch`) | `PHNOM_PENH_MATRIX_PATH`  |
+| `phnom_penh_matrix.meta.json` | ready (created by `python -m atsp.data_fetch`) | `PHNOM_PENH_META_PATH`    |
 
 Always use the path constants, never typed file names. `tests/test_data_files.py` checks every rule
 below. Its checks are skipped until a file exists and then run automatically.
@@ -28,8 +28,10 @@ name,lat,lon
 
 - Exactly 5 rows. The first row is the fixed start.
 - Names are unique and non-empty, and the file is UTF-8 (Khmer names are fine).
-- `lat`, `lon` are WGS84 decimal degrees, **latitude first**. OpenRouteService wants `[lon, lat]`,
-  so swap them only when building the API request.
+- `lat`, `lon` are WGS84 decimal degrees, **latitude first**. OSRM wants `lon,lat`,
+  so swap them only when building the request URL.
+- Each point must be close to a drivable road. If OSRM cannot route to it, `data_fetch.py` stops
+  and asks you to move that point closer to a road.
 
 ### Matrix CSV (`toy_matrix.csv` and `phnom_penh_matrix.csv`)
 
@@ -42,17 +44,18 @@ A,0,2,5,4
 - The top-left cell is `from/to`. Row labels equal column labels, in the same order.
 - Row = from, column = to. Numbers only, diagonal 0, all other entries > 0.
 - In the real matrix the labels are the `name`s from `locations.csv`, the distances are road distances
-  in **km**, and at least one pair has `d[i][j] != d[j][i]`.
+  in **km** rounded to 3 decimals (1 m), and at least one pair has `d[i][j] != d[j][i]`.
 - `atsp.core.load_matrix` rejects a wrong shape, empty cells, a non-zero diagonal and mismatched labels.
 
 ### `phnom_penh_matrix.meta.json`
 
 ```json
 {
-  "source": "OpenRouteService Matrix API v2",
-  "attribution": "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors",
+  "source": "OSRM demo server, OpenStreetMap data",
+  "attribution": "© OpenStreetMap contributors",
+  "request_url": "https://router.project-osrm.org/table/v1/driving/{coordinates}?annotations=distance",
   "fetched_at": "2026-11-26T10:30:00+07:00",
-  "profile": "driving-car",
+  "profile": "driving",
   "metric": "distance",
   "units": "km",
   "locations": [{"name": "...", "lat": 11.56, "lon": 104.92}]
@@ -60,10 +63,11 @@ A,0,2,5,4
 ```
 
 `"locations"` is a copy of `locations.csv` at fetch time, in the same order, so a stale matrix is
-detected. If you edit `locations.csv`, re-run `data_fetch.py`.
+detected. If you edit `locations.csv`, re-run `python -m atsp.data_fetch`.
 
-Licence: ORS results are CC-BY 4.0. They may be stored in this repo; keep the attribution above and
-repeat it in the report.
+Licence: the distances are derived from OpenStreetMap data, © OpenStreetMap contributors, available
+under the Open Database License (ODbL). They may be stored in this repo; keep the attribution above
+and repeat it in the report.
 
 ## `toy_matrix.csv`: the 4-location toy problem
 
