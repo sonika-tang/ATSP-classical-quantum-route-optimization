@@ -7,10 +7,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from atsp.core import (
+    PHNOM_PENH_MATRIX_PATH,
+    RESULTS_DIR,
     START,
     all_tours,
+    load_matrix,
     is_valid_tour,
     tour_cost,
     check_matrix,
@@ -64,6 +68,7 @@ def save_results_csv(
     all_results: Sequence[tuple[Tour, float]],
     output_path: str | Path,
     location_names: Sequence[str] | None = None,
+    decimals: int = 6,
 ) -> Path:
     """
     Save every evaluated route to a CSV file, shortest route first.
@@ -73,6 +78,8 @@ def save_results_csv(
         output_path: Where to write the CSV. Missing folders are created.
         location_names: Optional names for cities 0..n-1, e.g. ["A", "B", "C", "D"].
             Without names, the route column shows the city numbers.
+        decimals: Distances are rounded to this many decimals when written, which removes
+            float noise such as 44.650999999999996 (sorting uses the exact values).
 
     Returns:
         The path of the saved CSV file.
@@ -85,7 +92,7 @@ def save_results_csv(
         rank:          1 = shortest route.
         route:         Readable route with the start city at both ends, e.g. A -> B -> C -> D -> A.
         route_indices: The same route as city numbers, e.g. 0-1-2-3-0.
-        distance:      Total route distance (taken from all_results, not recomputed).
+        distance:      Total route distance (taken from all_results, not recomputed), rounded.
     """
 
     # 1. Validate the results
@@ -128,7 +135,37 @@ def save_results_csv(
                 rank,
                 " -> ".join(names[city] for city in route),
                 "-".join(str(city) for city in route),
-                float(cost),
+                round(float(cost), decimals),
             ])
 
     return output_path
+
+
+REAL_RESULTS_PATH = RESULTS_DIR / "brute_force_real.csv"
+
+
+def matrix_labels(path: str | Path) -> list[str]:
+    """Location names of a matrix CSV, in row/column order (load_matrix checks rows == columns)."""
+    return [str(label) for label in pd.read_csv(path, index_col=0, encoding="utf-8").index]
+
+
+def main() -> None:
+    """Solve the real Phnom Penh matrix and save all routes to results/brute_force_real.csv.
+
+    Run with:  python -m atsp.bruteforce
+    """
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    names = matrix_labels(PHNOM_PENH_MATRIX_PATH)
+
+    best_tour, best_cost, all_results = solve_brute_force(matrix)
+    csv_path = save_results_csv(all_results, REAL_RESULTS_PATH, names)
+
+    best_route = [START, *best_tour, START]
+    print(f"Locations: {len(names)}  |  routes evaluated: {len(all_results)}")
+    print("Best route:", " -> ".join(names[city] for city in best_route))
+    print(f"Minimum distance: {best_cost:.3f} km")
+    print("Saved all routes to:", csv_path)
+
+
+if __name__ == "__main__":
+    main()
