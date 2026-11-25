@@ -1,0 +1,25 @@
+rank,route,route_indices,distance
+1,CADT - Innovation Center -> Chip Mong 271 Mega Mall -> Toul Tompong Market -> National Olympic Stadium -> AEON Mall Sen Sok City -> CADT - Innovation Center,0-2-4-3-1-0,44.085
+2,CADT - Innovation Center -> AEON Mall Sen Sok City -> National Olympic Stadium -> Toul Tompong Market -> Chip Mong 271 Mega Mall -> CADT - Innovation Center,0-1-3-4-2-0,44.651
+3,CADT - Innovation Center -> National Olympic Stadium -> Chip Mong 271 Mega Mall -> Toul Tompong Market -> AEON Mall Sen Sok City -> CADT - Innovation Center,0-3-2-4-1-0,44.786
+4,CADT - Innovation Center -> AEON Mall Sen Sok City -> Chip Mong 271 Mega Mall -> Toul Tompong Market -> National Olympic Stadium -> CADT - Innovation Center,0-1-2-4-3-0,44.994
+5,CADT - Innovation Center -> National Olympic Stadium -> Toul Tompong Market -> Chip Mong 271 Mega Mall -> AEON Mall Sen Sok City -> CADT - Innovation Center,0-3-4-2-1-0,45.036
+6,CADT - Innovation Center -> AEON Mall Sen Sok City -> Toul Tompong Market -> Chip Mong 271 Mega Mall -> National Olympic Stadium -> CADT - Innovation Center,0-1-4-2-3-0,45.798
+7,CADT - Innovation Center -> AEON Mall Sen Sok City -> National Olympic Stadium -> Chip Mong 271 Mega Mall -> Toul Tompong Market -> CADT - Innovation Center,0-1-3-2-4-0,47.204
+8,CADT - Innovation Center -> Toul Tompong Market -> Chip Mong 271 Mega Mall -> National Olympic Stadium -> AEON Mall Sen Sok City -> CADT - Innovation Center,0-4-2-3-1-0,47.67
+9,CADT - Innovation Center -> AEON Mall Sen Sok City -> Toul Tompong Market -> National Olympic Stadium -> Chip Mong 271 Mega Mall -> CADT - Innovation Center,0-1-4-3-2-0,48.197
+10,CADT - Innovation Center -> Chip Mong 271 Mega Mall -> National Olympic Stadium -> Toul Tompong Market -> AEON Mall Sen Sok City -> CADT - Innovation Center,0-2-3-4-1-0,48.512
+11,CADT - Innovation Center -> AEON Mall Sen Sok City -> Chip Mong 271 Mega Mall -> National Olympic Stadium -> Toul Tompong Market -> CADT - Innovation Center,0-1-2-3-4-0,51.13
+12,CADT - Innovation Center -> Toul Tompong Market -> National Olympic Stadium -> Chip Mong 271 Mega Mall -> AEON Mall Sen Sok City -> CADT - Innovation Center,0-4-3-2-1-0,51.163
+13,CADT - Innovation Center -> National Olympic Stadium -> AEON Mall Sen Sok City -> Toul Tompong Market -> Chip Mong 271 Mega Mall -> CADT - Innovation Center,0-3-1-4-2-0,51.472
+14,CADT - Innovation Center -> Chip Mong 271 Mega Mall -> Toul Tompong Market -> AEON Mall Sen Sok City -> National Olympic Stadium -> CADT - Innovation Center,0-2-4-1-3-0,51.904
+15,CADT - Innovation Center -> National Olympic Stadium -> AEON Mall Sen Sok City -> Chip Mong 271 Mega Mall -> Toul Tompong Market -> CADT - Innovation Center,0-3-1-2-4-0,53.813
+16,CADT - Innovation Center -> National Olympic Stadium -> Toul Tompong Market -> AEON Mall Sen Sok City -> Chip Mong 271 Mega Mall -> CADT - Innovation Center,0-3-4-1-2-0,55.095
+17,CADT - Innovation Center -> Toul Tompong Market -> Chip Mong 271 Mega Mall -> AEON Mall Sen Sok City -> National Olympic Stadium -> CADT - Innovation Center,0-4-2-1-3-0,55.147
+18,CADT - Innovation Center -> Chip Mong 271 Mega Mall -> AEON Mall Sen Sok City -> Toul Tompong Market -> National Olympic Stadium -> CADT - Innovation Center,0-2-1-4-3-0,55.7
+19,CADT - Innovation Center -> Toul Tompong Market -> National Olympic Stadium -> AEON Mall Sen Sok City -> Chip Mong 271 Mega Mall -> CADT - Innovation Center,0-4-3-1-2-0,57.387
+20,CADT - Innovation Center -> Chip Mong 271 Mega Mall -> AEON Mall Sen Sok City -> National Olympic Stadium -> Toul Tompong Market -> CADT - Innovation Center,0-2-1-3-4-0,57.698
+21,CADT - Innovation Center -> Chip Mong 271 Mega Mall -> National Olympic Stadium -> AEON Mall Sen Sok City -> Toul Tompong Market -> CADT - Innovation Center,0-2-3-1-4-0,57.751
+22,CADT - Innovation Center -> Toul Tompong Market -> AEON Mall Sen Sok City -> National Olympic Stadium -> Chip Mong 271 Mega Mall -> CADT - Innovation Center,0-4-1-3-2-0,57.888
+23,CADT - Innovation Center -> National Olympic Stadium -> Chip Mong 271 Mega Mall -> AEON Mall Sen Sok City -> Toul Tompong Market -> CADT - Innovation Center,0-3-2-1-4-0,58.11
+24,CADT - Innovation Center -> Toul Tompong Market -> AEON Mall Sen Sok City -> Chip Mong 271 Mega Mall -> National Olympic Stadium -> CADT - Innovation Center,0-4-1-2-3-0,58.823
