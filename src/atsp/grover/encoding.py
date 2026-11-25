@@ -1,5 +1,11 @@
 """Compact binary encoding of tours for Grover: turn a tour into a qubit bitstring and
-decode a measured bitstring back into a tour (or reject it as invalid)."""
+decode a measured bitstring back into a tour (or reject it as invalid).
+
+Bit layout (n locations, m = 2(n-1) qubits): tour position k (0-based) stores city c as the
+2-bit code of c-1 in string characters 2k, 2k+1. Strings use Qiskit's order (character i is
+qubit m-1-i), so position k sits on qubits (m-1-2k, m-2-2k) and a measured counts key can be
+passed straight to decode_tour. Toy: (1, 2, 3) -> "000110"; code 11 is not a city when n = 4.
+"""
 
 
 def encode_tour(tour, num_cities):

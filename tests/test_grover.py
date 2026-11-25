@@ -10,8 +10,22 @@ import pytest
 import numpy as np
 from qiskit.quantum_info import Operator
 
-from src.atsp.grover.encoding import encode_tour, decode_tour
-from src.atsp.grover.diffuser import diffuser
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+
+from atsp.core import PHNOM_PENH_MATRIX_PATH, TOY_MATRIX_PATH, load_matrix
+from atsp.grover.encoding import encode_tour, decode_tour
+from atsp.grover.diffuser import diffuser
+from atsp.grover.oracle import good_tours, lookup_oracle
+from atsp.grover.solver import (
+    found_tours,
+    grover_circuit,
+    optimal_iterations,
+    run_circuit,
+    success_probability,
+)
+
+TOY = load_matrix(TOY_MATRIX_PATH)
 
 
 def test_encode_valid_toy_tour():
@@ -83,3 +97,42 @@ def test_diffuser_matrix():
     )
 
     assert np.allclose(actual_matrix, expected_matrix)
+
+
+def marked_labels(oracle, num_qubits):
+    """Bitstrings whose amplitude is negative after H on all qubits and then the oracle."""
+    circuit = QuantumCircuit(num_qubits)
+    circuit.h(range(num_qubits))
+    circuit.compose(oracle, inplace=True)
+    amplitudes = Statevector(circuit).data
+    return {format(i, f"0{num_qubits}b") for i, a in enumerate(amplitudes) if a.real < 0}
+
+
+def test_good_tours_toy():
+    assert good_tours(TOY, 13) == [(1, 2, 3), (3, 2, 1)]
+
+
+@pytest.mark.parametrize("K, expected", [(10, 1), (13, 2), (15, 3)])  # data/README.md thresholds
+def test_lookup_oracle_marks_exactly_the_good_toy_tours(K, expected):
+    good = good_tours(TOY, K)
+    assert len(good) == expected
+    assert marked_labels(lookup_oracle(good, 4), 6) == {encode_tour(t, 4) for t in good}
+
+
+def test_lookup_oracle_real_data_marks_only_the_optimum():
+    good = good_tours(load_matrix(PHNOM_PENH_MATRIX_PATH), 44.085)
+    assert good == [(2, 4, 3, 1)]  # results/brute_force_real.csv rank 1: 0-2-4-3-1-0
+    assert marked_labels(lookup_oracle(good, 5), 8) == {encode_tour((2, 4, 3, 1), 5)}
+
+
+def test_optimal_iterations():
+    assert optimal_iterations(2, 6) == 4   # toy, K = 13
+    assert optimal_iterations(1, 6) == 6   # toy, K = 10
+    assert optimal_iterations(1, 8) == 12  # real, one good tour
+
+
+def test_grover_finds_a_good_toy_tour():
+    good = good_tours(TOY, 13)
+    counts = run_circuit(grover_circuit(lookup_oracle(good, 4), 6, 4), shots=2000, seed=1)
+    assert success_probability(counts, good, 4) > 0.95
+    assert next(iter(found_tours(counts, 4))) in good
