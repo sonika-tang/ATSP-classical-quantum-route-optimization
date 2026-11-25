@@ -107,18 +107,17 @@ works from anywhere (notebooks, scripts, tests), and your code changes take effe
 Notebooks: activate the environment, then run `jupyter lab` (or open the notebook in VS Code and pick the
 `atsp-quantum` interpreter).
 
-**API key (only needed to fetch the real Phnom Penh matrix).** The data comes from
-[OpenRouteService](https://openrouteservice.org/) (free key, no credit card). Store the key as an
-environment variable, never in code or in git:
+**API key: none needed.** The real Phnom Penh matrix comes from the public
+[OSRM](https://project-osrm.org/) demo server (`router.project-osrm.org`, profile `driving`), which routes
+on [OpenStreetMap](https://www.openstreetmap.org/) data. Map data © OpenStreetMap contributors.
+To (re)create `data/phnom_penh_matrix.csv` and its `.meta.json` after editing `data/locations.csv`:
 
 ```bash
-# conda: saved inside the environment, active after re-activating it
-conda env config vars set ORS_API_KEY=your-key
-conda deactivate && conda activate atsp-quantum
-
-# venv: add this line to ~/.zshrc (macOS) or ~/.bashrc to keep it
-export ORS_API_KEY=your-key
+python -m atsp.data_fetch
 ```
+
+It makes a single request and never retries. The demo server is shared and rate-limited, so run it only
+when the locations change, and commit the resulting files so nobody else has to fetch them.
 
 ## Running the tests
 
