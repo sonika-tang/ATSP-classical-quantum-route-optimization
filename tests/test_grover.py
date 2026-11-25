@@ -7,9 +7,11 @@ and the diffuser equals 2|s><s| - I."""
 from itertools import permutations
 
 import pytest
-
+import numpy as np
+from qiskit.quantum_info import Operator
 
 from src.atsp.grover.encoding import encode_tour, decode_tour
+from src.atsp.grover.diffuser import diffuser
 
 
 def test_encode_valid_toy_tour():
@@ -53,3 +55,31 @@ def test_all_toy_routes_round_trip():
         decoded = decode_tour(encoded, 4)
 
         assert decoded == route
+
+
+def test_diffuser_toy_qubits():
+    circuit = diffuser(6)
+
+    assert circuit.num_qubits == 6
+
+
+def test_diffuser_real_qubits():
+    circuit = diffuser(8)
+
+    assert circuit.num_qubits == 8
+
+def test_diffuser_matrix():
+    num_qubits = 3
+    circuit = diffuser(num_qubits)
+
+    actual_matrix = Operator(circuit).data
+
+    size = 2 ** num_qubits
+    uniform_state = np.ones(size) / np.sqrt(size)
+
+    expected_matrix = (
+        2 * np.outer(uniform_state, uniform_state)
+        - np.eye(size)
+    )
+
+    assert np.allclose(actual_matrix, expected_matrix)
