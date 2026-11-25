@@ -4,11 +4,11 @@ import pytest
 from qiskit import QuantumCircuit
 
 from src.atsp.eval.metrics import (
-    optimality_gap,
-    valid_tour_rate,
-    random_baseline,
-    grover_success_probability,
     circuit_resources,
+    grover_success_probability,
+    optimality_gap,
+    random_baseline,
+    valid_tour_rate,
 )
 
 
@@ -58,6 +58,7 @@ def test_grover_success_probability_no_success():
 def test_grover_success_probability_invalid_shots():
     with pytest.raises(ValueError):
         grover_success_probability(10, 0)
+
 
 def test_circuit_resources():
     circuit = QuantumCircuit(2)
