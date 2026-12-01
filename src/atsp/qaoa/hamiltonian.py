@@ -15,6 +15,9 @@ x. An invalid x breaks at least one one-hot equality, and the penalties are sums
 integers, so P_position + P_city >= 1 and Q(x) >= 20. Every valid tour has Q = C <= 16 < 20
 (the most expensive toy tour costs 16), so no invalid assignment can beat any valid one, and
 the global minimum of Q is the brute-force optimum (cost 10).
+
+Other sizes have no default: pass lambda explicitly. penalty.analyze_penalty computes a
+sufficient bound and a provisional candidate from the matrix.
 """
 
 from collections.abc import Sequence
@@ -23,28 +26,40 @@ import numpy as np
 
 from atsp.core import check_matrix
 from atsp.qaoa.constraints import city_penalty_qubo, position_penalty_qubo
-from atsp.qaoa.encoding import validate_bits
+from atsp.qaoa.encoding import TOY_NUM_CITIES, validate_bits
 from atsp.qaoa.objective import route_cost_qubo
 from atsp.qaoa.qubo import QUBO
 
 TOY_PENALTY_WEIGHT = 20
 
 
-def build_qubo(matrix: np.ndarray, penalty_weight: float = TOY_PENALTY_WEIGHT) -> QUBO:
+def build_qubo(matrix: np.ndarray, penalty_weight: float | None = None) -> QUBO:
     """Assemble Q(x) = C(x) + lambda * (P_position(x) + P_city(x)).
 
     Args:
-        matrix: Directed distance matrix (4 x 4 toy -> 9 variables).
-        penalty_weight: lambda > 0. 20 is safe for the toy matrix (see module docstring).
+        matrix: Directed distance matrix (4 x 4 toy -> 9 variables, 5 x 5 real -> 16).
+        penalty_weight: lambda > 0. If omitted, a 4-location matrix uses TOY_PENALTY_WEIGHT
+            (20, safe for the toy matrix, see module docstring); other sizes must pass it.
 
     Returns:
         A QUBO with constant c, linear {i: a_i} and quadratic {(i, j): b_ij, i < j}.
+
+    Raises:
+        ValueError: If penalty_weight is not positive, or is omitted for a matrix that does
+            not have 4 locations.
     """
     matrix = np.asarray(matrix, dtype=float)
     check_matrix(matrix)
+    n = matrix.shape[0]
+    if penalty_weight is None:
+        if n != TOY_NUM_CITIES:
+            raise ValueError(
+                f"penalty_weight must be given explicitly for n = {n} locations; the "
+                f"default {TOY_PENALTY_WEIGHT} is only justified for the toy matrix."
+            )
+        penalty_weight = TOY_PENALTY_WEIGHT
     if penalty_weight <= 0:
         raise ValueError(f"Penalty weight must be positive, got {penalty_weight}.")
-    n = matrix.shape[0]
 
     cost = route_cost_qubo(matrix)
     qubo = QUBO(cost.num_variables, penalty_weight=float(penalty_weight))

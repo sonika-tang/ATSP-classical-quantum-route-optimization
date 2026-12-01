@@ -1,0 +1,128 @@
+{
+  "analysis": {
+    "num_variables": 16,
+    "num_valid": 24,
+    "num_invalid": 65512,
+    "min_valid_cost": 44.085,
+    "max_valid_cost": 58.823,
+    "min_invalid_penalty": 2,
+    "lower_bound": 29.4115,
+    "margin": 1.25,
+    "candidate": 36.764375
+  },
+  "feasibility": [
+    {
+      "lambda": 20.0,
+      "above_sufficient_bound": false,
+      "min_valid_energy": 44.085,
+      "max_valid_energy": 58.823,
+      "min_invalid_energy": 59.77999999999996,
+      "gap_to_min_valid": 15.694999999999958,
+      "gap_to_max_valid": 0.9569999999999581,
+      "all_valid_below_invalid": true,
+      "pauli_terms": 101
+    },
+    {
+      "lambda": 22.0,
+      "above_sufficient_bound": false,
+      "min_valid_energy": 44.085,
+      "max_valid_energy": 58.823,
+      "min_invalid_energy": 63.77999999999993,
+      "gap_to_min_valid": 19.69499999999993,
+      "gap_to_max_valid": 4.95699999999993,
+      "all_valid_below_invalid": true,
+      "pauli_terms": 101
+    },
+    {
+      "lambda": 25.0,
+      "above_sufficient_bound": false,
+      "min_valid_energy": 44.085,
+      "max_valid_energy": 58.823,
+      "min_invalid_energy": 69.77999999999994,
+      "gap_to_min_valid": 25.694999999999943,
+      "gap_to_max_valid": 10.956999999999944,
+      "all_valid_below_invalid": true,
+      "pauli_terms": 101
+    },
+    {
+      "lambda": 28.0,
+      "above_sufficient_bound": false,
+      "min_valid_energy": 44.085,
+      "max_valid_energy": 58.823,
+      "min_invalid_energy": 75.77999999999994,
+      "gap_to_min_valid": 31.694999999999943,
+      "gap_to_max_valid": 16.956999999999944,
+      "all_valid_below_invalid": true,
+      "pauli_terms": 101
+    },
+    {
+      "lambda": 32.0,
+      "above_sufficient_bound": true,
+      "min_valid_energy": 44.085,
+      "max_valid_energy": 58.823,
+      "min_invalid_energy": 83.78000000000016,
+      "gap_to_min_valid": 39.69500000000016,
+      "gap_to_max_valid": 24.957000000000157,
+      "all_valid_below_invalid": true,
+      "pauli_terms": 101
+    },
+    {
+      "lambda": 36.764375,
+      "above_sufficient_bound": true,
+      "min_valid_energy": 44.085,
+      "max_valid_energy": 58.823,
+      "min_invalid_energy": 93.30874999999966,
+      "gap_to_min_valid": 49.22374999999966,
+      "gap_to_max_valid": 34.48574999999966,
+      "all_valid_below_invalid": true,
+      "pauli_terms": 101
+    }
+  ],
+  "uniform_baseline": {
+    "shots": 4096,
+    "p_valid": 0.0003662109375,
+    "p_optimal": 1.52587890625e-05,
+    "expected_valid_samples": 1.5,
+    "expected_optimal_samples": 0.0625,
+    "p_at_least_one_valid": 0.776931130927084,
+    "p_at_least_one_optimal": 0.060587385138029415
+  },
+  "sampled_uniform_baseline": [
+    {
+      "seed": 0,
+      "valid_samples": 1,
+      "optimal_samples": 0,
+      "best_distance": 45.798
+    },
+    {
+      "seed": 1,
+      "valid_samples": 1,
+      "optimal_samples": 0,
+      "best_distance": 45.798
+    }
+  ],
+  "stages": [
+    {
+      "name": "screening",
+      "reps": 1,
+      "seeds": [
+        0,
+        1
+      ],
+      "restarts": 1,
+      "maxiter": 60,
+      "shots": 4096
+    },
+    {
+      "name": "follow_up",
+      "reps": 2,
+      "seeds": [
+        0,
+        1
+      ],
+      "restarts": 1,
+      "maxiter": 100,
+      "shots": 4096
+    }
+  ]
+}
