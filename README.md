@@ -57,7 +57,7 @@ atsp-quantum/
 │   ├── core.py             SHARED: load_matrix, tour_cost, all_tours, is_valid_tour
 │   ├── data_fetch.py       fetch the Phnom Penh distance matrix
 │   ├── bruteforce.py       exact solver
-│   ├── qaoa/               hamiltonian.py, solver.py
+│   ├── qaoa/               qubo_builder.py, circuit.py, optimizer.py, solver.py, ...
 │   ├── grover/             encoding.py, oracle.py, diffuser.py, solver.py
 │   └── eval/               metrics.py
 ├── notebooks/              experiments and plots

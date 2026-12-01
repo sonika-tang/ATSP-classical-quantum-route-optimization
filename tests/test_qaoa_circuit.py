@@ -20,17 +20,17 @@ from atsp.core import (
     tour_cost,
 )
 from atsp.qaoa.encoding import all_assignments, encode_tour
-from atsp.qaoa.hamiltonian import build_qubo
+from atsp.qaoa.qubo_builder import build_qubo
 from atsp.qaoa.ising import calculate_ising_energy, qubo_to_ising
-from atsp.qaoa.solver import (
+from atsp.qaoa.circuit import (
     BASIS_GATES,
     build_cost_hamiltonian,
     build_qaoa_ansatz,
     build_qaoa_circuit,
-    expected_energy,
     join_params,
     split_params,
 )
+from atsp.qaoa.optimizer import expected_energy
 
 ATOL = 1e-9
 

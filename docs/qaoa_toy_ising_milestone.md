@@ -122,7 +122,7 @@ A → B → C → D → A. Its QUBO energy is 10 and its Ising energy is 10.
 
 Reuse of Milestone 1 code:
 
-- The input is the existing `QUBO` from `hamiltonian.build_qubo`. No second QUBO representation
+- The input is the existing `QUBO` from `qubo_builder.build_qubo`. No second QUBO representation
   is created.
 - Validation uses `encoding.validate_bits`, so the Ising and QUBO energy functions accept and
   reject exactly the same inputs: the wrong length raises `ValueError`, values outside {0, 1}

@@ -10,7 +10,7 @@ from atsp.qaoa.encoding import (
     encode_tour,
     is_valid_assignment,
 )
-from atsp.qaoa.hamiltonian import build_qubo, calculate_qubo_energy
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.ising import (
     IsingModel,
     bits_to_spins,

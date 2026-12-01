@@ -18,21 +18,18 @@ from atsp.core import (
 )
 from atsp.qaoa import real_experiment as experiment
 from atsp.qaoa.encoding import all_assignments, encode_tour, variable_index
-from atsp.qaoa.hamiltonian import build_qubo, calculate_qubo_energy
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.penalty import analyze_penalty
-from atsp.qaoa.solver import (
+from atsp.qaoa.circuit import build_cost_hamiltonian, build_qaoa_circuit
+from atsp.qaoa.optimizer import (
     CONVERGED,
     MAX_EVALUATIONS,
     OTHER_TERMINATION,
-    build_cost_hamiltonian,
-    build_qaoa_circuit,
     classify_termination,
-    decode_counts,
     expected_energy,
     optimize,
-    run_qaoa,
-    sample,
 )
+from atsp.qaoa.solver import decode_counts, run_qaoa, sample_counts
 
 N = 5
 LAMBDA = 36.764375
@@ -89,15 +86,14 @@ def test_evaluation_limit_is_not_reported_as_converged(toy_op, toy_circuit):
     for k, run in enumerate(result.runs):
         assert run.termination == MAX_EVALUATIONS
         assert not run.success
-        assert run.nfev == result.restart_evaluations[k] == 8
+        assert run.nfev == len(result.energy_history[k]) == 8
         assert "MAXFUN" in run.message
         assert run.initial_energy == result.energy_history[k][0]
-        assert run.energy == result.restart_energies[k]
         start = expected_energy(toy_circuit, run.initial_params, toy_op)
         assert run.initial_energy == pytest.approx(start)
         final = expected_energy(toy_circuit, run.params, toy_op)
         assert run.energy == pytest.approx(final)
-    assert result.best_run.energy == result.best_energy
+    assert result.best_energy == min(run.energy for run in result.runs)
     assert np.array_equal(result.best_run.params, result.best_params)
 
 
@@ -189,7 +185,7 @@ def displayed(bits) -> str:
 
 @pytest.mark.parametrize("tour", all_tours(N))
 def test_every_tour_decodes_with_its_distance(tour, real):
-    [s] = decode_counts({displayed(encode_tour(tour, N)): 3}, N, real)
+    [s] = decode_counts({displayed(encode_tour(tour, N)): 3}, real)
     assert s.valid and s.tour == tour and s.count == 3
     assert s.cost == tour_cost(tour, real)
 
@@ -197,8 +193,8 @@ def test_every_tour_decodes_with_its_distance(tour, real):
 def test_unreversed_optimum_would_be_another_valid_tour(real):
     """The trap: a bit-order bug gives a plausible route instead of an error."""
     optimum = encode_tour(BEST_TOUR, N)
-    [right] = decode_counts({displayed(optimum): 1}, N, real)
-    [wrong] = decode_counts({"".join(map(str, optimum)): 1}, N, real)
+    [right] = decode_counts({displayed(optimum): 1}, real)
+    [wrong] = decode_counts({"".join(map(str, optimum)): 1}, real)
     assert (right.tour, right.cost) == (BEST_TOUR, pytest.approx(44.085))
     assert (wrong.tour, wrong.cost) == ((4, 2, 1, 3), pytest.approx(55.147))
 
@@ -207,9 +203,9 @@ def test_measured_circuit_round_trip(real):
     bits = encode_tour(BEST_TOUR, N)
     circuit = QuantumCircuit(16)
     circuit.x([k for k, bit in enumerate(bits) if bit])
-    counts = sample(circuit, np.zeros(0), shots=20, seed=0)
+    counts = sample_counts(circuit, np.zeros(0), shots=20, seed=0)
     assert counts == {"0010010000011000": 20}
-    [s] = decode_counts(counts, N, real)
+    [s] = decode_counts(counts, real)
     assert (s.bits, s.tour) == (bits, BEST_TOUR)
 
 
@@ -234,7 +230,7 @@ def test_invalid_measurements_are_never_scored(ones, real):
     bits = [0] * 16
     for city, position in ones:
         bits[variable_index(city, position, N)] = 1
-    [s] = decode_counts({displayed(bits): 5}, N, real)
+    [s] = decode_counts({displayed(bits): 5}, real)
     assert not s.valid and s.tour is None and s.cost is None
 
 
@@ -255,7 +251,7 @@ def test_diagonal_energies_match_qubo(name, request):
 @pytest.mark.parametrize("lam", [20.0, 22.0, 25.0, 28.0, 32.0, LAMBDA])
 def test_every_tested_lambda_is_feasible(lam, real):
     analysis = analyze_penalty(real)
-    row = experiment.check_feasibility(
+    row = experiment.verify_energy_spectrum(
         build_cost_hamiltonian(real, lam), real, analysis, lam
     )
     assert row["min_valid_energy"] == pytest.approx(44.085)
@@ -266,7 +262,7 @@ def test_every_tested_lambda_is_feasible(lam, real):
 
 def test_too_small_lambda_is_rejected(real):
     with pytest.raises(ValueError, match="ground state"):
-        experiment.check_feasibility(
+        experiment.verify_energy_spectrum(
             build_cost_hamiltonian(real, 10.0), real, analyze_penalty(real), 10.0
         )
 

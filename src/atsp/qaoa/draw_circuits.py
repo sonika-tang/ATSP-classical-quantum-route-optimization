@@ -5,10 +5,10 @@ Run with:  python -m atsp.qaoa.draw_circuits                 (p = 1 and 2, with 
 
 For each depth p, results/circuits/ receives
     qaoa_toy_p{p}_logical.png      unbound ansatz (h, rz, rzz, rx) before transpilation
-    qaoa_toy_p{p}_transpiled.png   unbound circuit from solver.build_qaoa_circuit (BASIS_GATES)
+    qaoa_toy_p{p}_transpiled.png   unbound circuit from circuit.build_qaoa_circuit (BASIS_GATES)
     qaoa_toy_p{p}_optimized.png    logical ansatz bound to the best angles found by COBYLA
 
-As in solver.py, the circuits use cost_op / scale, so a displayed gamma is the SCALED angle.
+As in circuit.py, the circuits use cost_op / scale, so a displayed gamma is the SCALED angle.
 PNG export needs pylatexenc (pip install pylatexenc), which Qiskit's "mpl" drawer requires.
 """
 
@@ -19,16 +19,16 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 from qiskit import QuantumCircuit
-from qiskit.circuit.library import qaoa_ansatz
 from qiskit.quantum_info import SparsePauliOp
 
 from atsp.core import RESULTS_DIR, TOY_MATRIX_PATH, load_matrix
-from atsp.qaoa.solver import (
+from atsp.qaoa.circuit import (
     build_cost_hamiltonian,
-    build_qaoa_circuit,
-    circuit_resources,
-    optimize,
+    build_qaoa_ansatz,
+    transpile_to_basis,
 )
+from atsp.qaoa.optimizer import optimize
+from atsp.qaoa.solver import circuit_resources_with_gate_counts
 
 CIRCUITS_DIR = RESULTS_DIR / "circuits"
 TEXT_FOLD = 120  # characters per line of the text diagram
@@ -40,14 +40,13 @@ def build_circuits(
 ) -> tuple[QuantumCircuit, QuantumCircuit]:
     """(logical, transpiled) unbound circuits for `reps` layers.
 
-    build_qaoa_circuit only returns the transpiled circuit, so the logical one repeats its
-    qaoa_ansatz call with the scale it reports.
+    Same steps as circuit.build_qaoa_circuit, keeping the logical ansatz as well.
     """
-    transpiled, scale = build_qaoa_circuit(cost_op, reps)
-    return qaoa_ansatz(cost_op / scale, reps=reps), transpiled
+    logical, _ = build_qaoa_ansatz(cost_op, reps)
+    return logical, transpile_to_basis(logical)
 
 
-def bind_like(
+def bind_params_by_name(
     target: QuantumCircuit, source: QuantumCircuit, params: np.ndarray
 ) -> QuantumCircuit:
     """Bind params, given in source.parameters order (betas, then gammas), to target.
@@ -63,7 +62,7 @@ def bind_like(
 
 def print_statistics(title: str, circuit: QuantumCircuit) -> None:
     """Print qubit count, depth and gate counts."""
-    r = circuit_resources(circuit)
+    r = circuit_resources_with_gate_counts(circuit)
     counts = ", ".join(f"{gate}={n}" for gate, n in sorted(r["gate_counts"].items()))
     print(
         f"{title}: qubits={r['qubits']} depth={r['depth']} gates={r['gates']} ({counts})"
@@ -119,7 +118,7 @@ def main(argv: list[str] | None = None) -> None:
             maxiter=args.maxiter,
             seed=args.seed,
         )
-        bound = bind_like(logical, transpiled, result.best_params)
+        bound = bind_params_by_name(logical, transpiled, result.best_params)
         print(f"optimized (seed {args.seed}): energy={result.best_energy:.4f}")
         for parameter, value in zip(transpiled.parameters, result.best_params):
             print(f"  {parameter.name} = {value:.6f}")

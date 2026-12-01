@@ -13,7 +13,7 @@ invalid assignments. Why:
               Q(x) >= lambda * P_min > C_max.
 
 The bound is sufficient, not necessary: it ignores that most invalid assignments also have
-C(x) > 0. The candidate (margin * bound) is a provisional engineering choice, not the best
+C(x) > 0. The suggested weight (margin * bound) is a provisional engineering choice, not the best
 lambda for QAOA: a larger lambda also makes the route costs a smaller part of the energy.
 """
 
@@ -40,9 +40,9 @@ class PenaltyAnalysis:
     min_valid_cost: float  # C_min
     max_valid_cost: float  # C_max
     min_invalid_penalty: int  # P_min
-    lower_bound: float  # C_max / P_min; lambda must be strictly larger
+    penalty_weight_bound: float  # C_max / P_min; lambda must be strictly larger
     margin: float
-    candidate: float  # margin * lower_bound
+    suggested_penalty_weight: float  # margin * penalty_weight_bound
 
 
 def analyze_penalty(
@@ -78,7 +78,7 @@ def analyze_penalty(
     ]
     positive = [penalty for penalty in penalties if penalty > 0]
     min_penalty = min(positive)
-    lower_bound = max(costs) / min_penalty
+    bound = max(costs) / min_penalty
 
     return PenaltyAnalysis(
         num_variables=size,
@@ -87,7 +87,7 @@ def analyze_penalty(
         min_valid_cost=min(costs),
         max_valid_cost=max(costs),
         min_invalid_penalty=min_penalty,
-        lower_bound=lower_bound,
+        penalty_weight_bound=bound,
         margin=margin,
-        candidate=margin * lower_bound,
+        suggested_penalty_weight=margin * bound,
     )

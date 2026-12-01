@@ -51,7 +51,7 @@ $$
 lie below every invalid one. The provisional candidate is 1.25 × that bound, 36.764375
 (`analyze_penalty`).
 
-**[Validated]** `check_feasibility` rebuilt the operator for each λ and evaluated all 65,536
+**[Validated]** `verify_energy_spectrum` rebuilt the operator for each λ and evaluated all 65,536
 energies. In all cases the ground state is the optimal route and every valid assignment is below
 every invalid one:
 
@@ -78,9 +78,9 @@ from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.solver import run_qaoa
 
 matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
-lam = analyze_penalty(matrix).candidate
+penalty_weight = analyze_penalty(matrix).suggested_penalty_weight
 
-run = run_qaoa(matrix, penalty_weight=lam, reps=1, restarts=1, shots=4096, seed=0, maxiter=60)
+run = run_qaoa(matrix, penalty_weight=penalty_weight, reps=1, restarts=1, shots=4096, seed=0, maxiter=60)
 print(run.report())                       # optimizer outcome, angles, scale, energies
 print(run.metrics["best_tour"], run.metrics["best_cost"])
 ```

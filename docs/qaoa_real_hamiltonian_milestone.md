@@ -227,13 +227,13 @@ Always pass λ explicitly:
 
 ```python
 from atsp.core import PHNOM_PENH_MATRIX_PATH, load_matrix
-from atsp.qaoa.hamiltonian import build_qubo
+from atsp.qaoa.qubo_builder import build_qubo
 from atsp.qaoa.ising import qubo_to_ising
 from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op
 
 matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
-penalty_weight = analyze_penalty(matrix).candidate  # 36.764375, provisional
+penalty_weight = analyze_penalty(matrix).suggested_penalty_weight  # 36.764375, provisional
 
 cost_op = ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(matrix, penalty_weight)))
 assert cost_op.num_qubits == 16
@@ -245,7 +245,7 @@ For Gechty, the existing solver already accepts this operator without changes:
   `penalty_weight` here:** its own default of 20 is still applied to any matrix.
 - `build_qaoa_circuit(cost_op, reps)` was tried for construction only. It gives 16 qubits,
   2·reps parameters and scale 88.2045. Depth is 96 for p = 1 and 144 for p = 2.
-- `decode_counts(counts, 5, matrix)` decodes the optimal measured string to (2, 4, 3, 1) = 44.085.
+- `decode_counts(counts, matrix)` decodes the optimal measured string to (2, 4, 3, 1) = 44.085.
 
 No angles were optimized and no 16-qubit circuit was simulated.
 

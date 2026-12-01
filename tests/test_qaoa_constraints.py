@@ -13,7 +13,7 @@ from atsp.qaoa.constraints import (
     position_penalty_qubo,
 )
 from atsp.qaoa.encoding import encode_tour, is_valid_assignment
-from atsp.qaoa.hamiltonian import calculate_qubo_energy
+from atsp.qaoa.qubo_builder import calculate_qubo_energy
 
 
 @pytest.mark.parametrize("tour", all_tours(4))

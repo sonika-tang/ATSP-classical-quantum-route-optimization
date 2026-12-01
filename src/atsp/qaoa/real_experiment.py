@@ -38,12 +38,8 @@ from atsp.core import (
 )
 from atsp.qaoa.encoding import encode_tour, num_variables
 from atsp.qaoa.penalty import PenaltyAnalysis, analyze_penalty
-from atsp.qaoa.solver import (
-    QAOARunResult,
-    build_cost_hamiltonian,
-    decode_counts,
-    run_qaoa,
-)
+from atsp.qaoa.circuit import build_cost_hamiltonian, identity_offset
+from atsp.qaoa.solver import QAOARunResult, decode_counts, run_qaoa
 
 OUTPUT_DIR = RESULTS_DIR / "qaoa_real"
 FILENAMES = {
@@ -53,7 +49,7 @@ FILENAMES = {
     "best": "best_runs.json",
     "summary": "experiment_summary.md",
 }
-BASE_LAMBDAS = (20.0, 22.0, 25.0, 28.0, 32.0)  # plus analyze_penalty(...).candidate
+BASE_LAMBDAS = (20.0, 22.0, 25.0, 28.0, 32.0)  # plus analyze_penalty(...).suggested_penalty_weight
 
 
 @dataclass(frozen=True)
@@ -96,13 +92,16 @@ def diagonal_energies(cost_op: SparsePauliOp) -> np.ndarray:
     return energies
 
 
-def basis_index(tour: Tour, n_cities: int) -> int:
+def basis_index(tour: Tour, num_cities: int) -> int:
     """Computational-basis index of a tour: sum(bit << i)."""
-    return sum(bit << i for i, bit in enumerate(encode_tour(tour, n_cities)))
+    return sum(bit << i for i, bit in enumerate(encode_tour(tour, num_cities)))
 
 
-def check_feasibility(
-    cost_op: SparsePauliOp, matrix: np.ndarray, analysis: PenaltyAnalysis, lam: float
+def verify_energy_spectrum(
+    cost_op: SparsePauliOp,
+    matrix: np.ndarray,
+    analysis: PenaltyAnalysis,
+    penalty_weight: float,
 ) -> dict[str, Any]:
     """Minimum valid and invalid energies of the rebuilt Hamiltonian, over all basis states.
 
@@ -117,13 +116,17 @@ def check_feasibility(
     valid = np.zeros(len(energies), dtype=bool)
     valid[indices] = True
     if not np.allclose(energies[indices], costs, rtol=0, atol=1e-9):
-        raise ValueError(f"lambda = {lam}: valid energies differ from tour_cost.")
+        raise ValueError(
+            f"lambda = {penalty_weight}: valid energies differ from tour_cost."
+        )
     if int(energies.argmin()) != indices[int(costs.argmin())]:
-        raise ValueError(f"lambda = {lam}: the ground state is not the optimal tour.")
+        raise ValueError(
+            f"lambda = {penalty_weight}: the ground state is not the optimal tour."
+        )
     min_invalid = float(energies[~valid].min())
     return {
-        "lambda": lam,
-        "above_sufficient_bound": lam > analysis.lower_bound,
+        "lambda": penalty_weight,
+        "above_sufficient_bound": penalty_weight > analysis.penalty_weight_bound,
         "min_valid_energy": float(costs.min()),
         "max_valid_energy": float(costs.max()),
         "min_invalid_energy": min_invalid,
@@ -177,7 +180,7 @@ def sampled_uniform_baseline(
     draws = np.random.default_rng(seed).integers(2**size, size=shots)
     states, counts = np.unique(draws, return_counts=True)
     decoded = decode_counts(
-        {format(int(k), f"0{size}b"): int(c) for k, c in zip(states, counts)}, n, matrix
+        {format(int(k), f"0{size}b"): int(c) for k, c in zip(states, counts)}, matrix
     )
     valid = [sample for sample in decoded if sample.valid]
     optimum = solve_brute_force(matrix)[1]
@@ -192,37 +195,34 @@ def sampled_uniform_baseline(
 # ------------------------------------------------------------------------ runs
 
 
-def route_text(tour: Tour | None) -> str | None:
+def format_route(tour: Tour | None) -> str | None:
     """(2, 4, 3, 1) -> "0-2-4-3-1-0"; None stays None."""
     if tour is None:
         return None
     return "-".join(str(city) for city in (START, *tour, START))
 
 
-def run_row(matrix: np.ndarray, lam: float, stage: Stage, seed: int) -> dict[str, Any]:
-    """One QAOA run as a flat row (lists are JSON text)."""
+def run_one_and_record(
+    matrix: np.ndarray, penalty_weight: float, stage: Stage, seed: int
+) -> dict[str, Any]:
+    """Run QAOA once and return the result as a flat CSV row (lists are JSON text)."""
     started = time.perf_counter()
     run = run_qaoa(
         matrix,
-        penalty_weight=lam,
+        penalty_weight=penalty_weight,
         reps=stage.reps,
         restarts=stage.restarts,
         shots=stage.shots,
         seed=seed,
         maxiter=stage.maxiter,
     )
-    m, report = run.metrics, run.report()
-    if m["best_tour"] is not None and m["best_cost"] != tour_cost(
-        m["best_tour"], matrix
-    ):
-        raise ValueError("Best sampled distance does not match tour_cost.")
-
-    offset = float(run.cost_op.coeffs.real[~run.cost_op.paulis.z.any(axis=1)].sum())
-    optimum = m["optimal_cost"]
+    scores, report = run.metrics, run.report()
+    offset = identity_offset(run.cost_op)
+    optimum = scores["optimal_cost"]
     return {
         "stage": stage.name,
         "p": stage.reps,
-        "lambda": lam,
+        "lambda": penalty_weight,
         "seed": seed,
         "optimizer": report["optimizer"],
         "restarts": stage.restarts,
@@ -245,31 +245,37 @@ def run_row(matrix: np.ndarray, lam: float, stage: Stage, seed: int) -> dict[str
         "circuit_depth": report["circuit_depth"],
         "gates": run.resources["gates"],
         "cx_gates": run.resources["gate_counts"].get("cx", 0),
-        "shots": m["shots"],
-        "valid_samples": m["valid_shots"],
-        "invalid_samples": m["shots"] - m["valid_shots"],
-        "valid_rate_percent": m["valid_rate"],
-        "optimal_samples": round(m["p_optimum"] * m["shots"]),
-        "optimal_frequency": m["p_optimum"],
-        "optimum_rank": m["optimum_rank"],
-        "best_route": route_text(m["best_tour"]),
-        "best_distance": m["best_cost"],
-        "optimality_gap_percent": m["gap"],
-        "mean_valid_distance": m["mean_valid_cost"],
+        "shots": scores["shots"],
+        "valid_samples": scores["valid_shots"],
+        "invalid_samples": scores["shots"] - scores["valid_shots"],
+        "valid_rate_percent": scores["valid_rate_percent"],
+        "optimal_samples": round(scores["optimal_frequency"] * scores["shots"]),
+        "optimal_frequency": scores["optimal_frequency"],
+        "optimum_rank": scores["optimum_rank"],
+        "best_route": format_route(scores["best_tour"]),
+        "best_distance": scores["best_cost"],
+        "optimality_gap_percent": scores["optimality_gap_percent"],
+        "mean_valid_distance": scores["mean_valid_cost"],
         "brute_force_distance": optimum,
         **exact_probabilities(run, matrix),
         "seconds": round(time.perf_counter() - started, 1),
     }
 
 
-def compare(
-    rows: Sequence[dict[str, Any]], feasibility: Sequence[dict[str, Any]]
+def aggregate_by_lambda(
+    rows: Sequence[dict[str, Any]], spectra: Sequence[dict[str, Any]]
 ) -> list[dict]:
-    """One row per (stage, lambda): feasibility plus results averaged over the seeds."""
-    by_lambda = {entry["lambda"]: entry for entry in feasibility}
+    """One row per (stage, lambda): energy-spectrum check plus results averaged over the seeds."""
+    by_lambda = {entry["lambda"]: entry for entry in spectra}
     table = []
-    for stage, lam in dict.fromkeys((row["stage"], row["lambda"]) for row in rows):
-        group = [row for row in rows if row["stage"] == stage and row["lambda"] == lam]
+    for stage, penalty_weight in dict.fromkeys(
+        (row["stage"], row["lambda"]) for row in rows
+    ):
+        group = [
+            row
+            for row in rows
+            if row["stage"] == stage and row["lambda"] == penalty_weight
+        ]
         distances = [
             row["best_distance"] for row in group if row["best_distance"] is not None
         ]
@@ -281,7 +287,7 @@ def compare(
             {
                 "stage": stage,
                 "p": group[0]["p"],
-                **by_lambda[lam],
+                **by_lambda[penalty_weight],
                 "scale": group[0]["scale"],
                 "runs": len(group),
                 "converged_runs": sum(
@@ -325,7 +331,7 @@ def select_lambdas(comparison: Sequence[dict[str, Any]], count: int = 2) -> list
     return [row["lambda"] for row in ordered[:count]]
 
 
-def best_runs(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+def best_runs_per_stage(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Per stage: best run by sampled distance, and by exact P(valid) / P(optimal)."""
     result = {}
     for stage in dict.fromkeys(row["stage"] for row in rows):
@@ -361,13 +367,13 @@ def _write_csv(path: Path, rows: Sequence[dict[str, Any]]) -> None:
         writer.writerows(rows)
 
 
-def _number(value: float | None, digits: int = 3) -> str:
+def _format_number(value: float | None, digits: int = 3) -> str:
     return "none" if value is None else f"{value:.{digits}f}"
 
 
 def summary_text(
     analysis: PenaltyAnalysis,
-    feasibility: Sequence[dict[str, Any]],
+    spectra: Sequence[dict[str, Any]],
     rows: Sequence[dict[str, Any]],
     comparison: Sequence[dict[str, Any]],
     selected: Sequence[float],
@@ -387,8 +393,8 @@ def summary_text(
             f"P_min = {analysis.min_invalid_penalty}"
         ),
         (
-            f"- Sufficient bound: lambda > {analysis.lower_bound:.4f}; "
-            f"provisional candidate {analysis.candidate:.6f}"
+            f"- Sufficient bound: lambda > {analysis.penalty_weight_bound:.4f}; "
+            f"provisional candidate {analysis.suggested_penalty_weight:.6f}"
         ),
         "",
         "| lambda | min valid | max valid | min invalid | all valid < invalid | > bound |",
@@ -398,7 +404,7 @@ def summary_text(
         f"| {f['lambda']:g} | {f['min_valid_energy']:.3f} | {f['max_valid_energy']:.3f} "
         f"| {f['min_invalid_energy']:.3f} | {f['all_valid_below_invalid']} "
         f"| {f['above_sufficient_bound']} |"
-        for f in feasibility
+        for f in spectra
     ]
     lines += [
         "",
@@ -417,7 +423,7 @@ def summary_text(
     ]
     lines += [
         f"- Sampled (seed {s['seed']}): {s['valid_samples']} valid, "
-        f"{s['optimal_samples']} optimal, best distance {_number(s['best_distance'])}"
+        f"{s['optimal_samples']} optimal, best distance {_format_number(s['best_distance'])}"
         for s in sampled
     ]
     lines += [
@@ -442,8 +448,8 @@ def summary_text(
         f"| {r['initial_energy']:.2f} | {r['final_energy']:.2f} | {r['energy_progress']:.4f} "
         f"| {r['valid_samples']} | {r['invalid_samples']} | {r['valid_rate_percent']:.3f} "
         f"| {r['optimal_samples']} | {r['exact_p_optimal'] * 100:.4f} | {r['best_route']} "
-        f"| {_number(r['best_distance'])} | {_number(r['optimality_gap_percent'], 2)} "
-        f"| {_number(r['mean_valid_distance'])} |"
+        f"| {_format_number(r['best_distance'])} | {_format_number(r['optimality_gap_percent'], 2)} "
+        f"| {_format_number(r['mean_valid_distance'])} |"
         for r in rows
     ]
     lines += [
@@ -461,14 +467,14 @@ def summary_text(
         f"| {c['converged_runs']}/{c['runs']} | {c['mean_energy_progress']:.4f} "
         f"| {c['mean_valid_rate_percent']:.3f} | {c['mean_exact_p_valid'] * 100:.3f} "
         f"| {c['total_optimal_samples']} | {c['mean_exact_p_optimal'] * 100:.4f} "
-        f"| {c['mean_exact_valid_distance']:.3f} | {_number(c['best_distance'])} |"
+        f"| {c['mean_exact_valid_distance']:.3f} | {_format_number(c['best_distance'])} |"
         for c in comparison
     ]
     lines += [
         "",
         (
             "Selected for the follow-up (rank sum of exact P(valid), exact P(optimal) and "
-            f"progress): {', '.join(f'{lam:g}' for lam in selected)}"
+            f"progress): {', '.join(f'{weight:g}' for weight in selected)}"
         ),
         "",
     ]
@@ -494,10 +500,14 @@ def run_experiment(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     analysis = analyze_penalty(matrix)
-    lambdas = [float(lam) for lam in base_lambdas] + [analysis.candidate]
-    feasibility = [
-        check_feasibility(build_cost_hamiltonian(matrix, lam), matrix, analysis, lam)
-        for lam in lambdas
+    lambdas = [float(weight) for weight in base_lambdas] + [
+        analysis.suggested_penalty_weight
+    ]
+    spectra = [
+        verify_energy_spectrum(
+            build_cost_hamiltonian(matrix, weight), matrix, analysis, weight
+        )
+        for weight in lambdas
     ]
     baseline = uniform_baseline(
         analysis.num_valid,
@@ -516,7 +526,7 @@ def run_experiment(
         paths["analysis"],
         {
             "analysis": asdict(analysis),
-            "feasibility": feasibility,
+            "feasibility": spectra,  # key kept so existing result files stay comparable
             "uniform_baseline": baseline,
             "sampled_uniform_baseline": sampled,
             "stages": [asdict(screening), asdict(follow_up)],
@@ -529,9 +539,9 @@ def run_experiment(
 
         def run_stage(stage: Stage, stage_lambdas: Sequence[float]) -> None:
             nonlocal writer
-            for lam in stage_lambdas:
+            for weight in stage_lambdas:
                 for seed in stage.seeds:
-                    row = run_row(matrix, lam, stage, seed)
+                    row = run_one_and_record(matrix, weight, stage, seed)
                     if writer is None:
                         writer = csv.DictWriter(file, fieldnames=list(row))
                         writer.writeheader()
@@ -539,23 +549,23 @@ def run_experiment(
                     file.flush()
                     rows.append(row)
                     print(
-                        f"{stage.name} p={stage.reps} lambda={lam:g} seed={seed}: "
+                        f"{stage.name} p={stage.reps} lambda={weight:g} seed={seed}: "
                         f"E={row['final_energy']:.2f} {row['termination']} "
                         f"valid={row['valid_samples']} optimal={row['optimal_samples']} "
-                        f"best={_number(row['best_distance'])} ({row['seconds']} s)",
+                        f"best={_format_number(row['best_distance'])} ({row['seconds']} s)",
                         flush=True,
                     )
 
         run_stage(screening, lambdas)
-        selected = select_lambdas(compare(rows, feasibility))
+        selected = select_lambdas(aggregate_by_lambda(rows, spectra))
         print("Selected for the follow-up:", selected, flush=True)
         run_stage(follow_up, selected)
 
-    comparison = compare(rows, feasibility)
+    comparison = aggregate_by_lambda(rows, spectra)
     _write_csv(paths["comparison"], comparison)
-    _write_json(paths["best"], {"selected_lambdas": selected, **best_runs(rows)})
+    _write_json(paths["best"], {"selected_lambdas": selected, **best_runs_per_stage(rows)})
     text = summary_text(
-        analysis, feasibility, rows, comparison, selected, baseline, sampled
+        analysis, spectra, rows, comparison, selected, baseline, sampled
     )
     with paths["summary"].open("x", encoding="utf-8") as file:
         file.write(text)

@@ -7,8 +7,9 @@ its energy classically.
 - P_position(x): every position holds one city, constraints.position_penalty_qubo
 - P_city(x):     every city appears once, constraints.city_penalty_qubo
 
-Milestone 1 (this file): the classical QUBO only. The QUBO -> Ising (Pauli Z / ZZ) conversion
-that turns Q(x) into the QAOA cost Hamiltonian is a later milestone.
+This module builds the classical QUBO only. ising.qubo_to_ising and
+qiskit_operator.ising_to_sparse_pauli_op turn it into the QAOA cost Hamiltonian
+(circuit.build_cost_hamiltonian chains all three).
 
 Why lambda = 20 is safe for the toy matrix: all distances are >= 0, so C(x) >= 0 for every
 x. An invalid x breaks at least one one-hot equality, and the penalties are sums of squared

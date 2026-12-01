@@ -37,7 +37,7 @@ from atsp.qaoa.encoding import (
     variable_city_position,
     variable_index,
 )
-from atsp.qaoa.hamiltonian import build_qubo, calculate_qubo_energy
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.ising import calculate_ising_energy, qubo_to_ising
 from atsp.qaoa.objective import calculate_route_cost, route_cost_qubo
 from atsp.qaoa.penalty import analyze_penalty
@@ -72,7 +72,7 @@ def analysis(real):
 
 @pytest.fixture(scope="module")
 def qubo(real, analysis):
-    return build_qubo(real, penalty_weight=analysis.candidate)
+    return build_qubo(real, penalty_weight=analysis.suggested_penalty_weight)
 
 
 @pytest.fixture(scope="module")
@@ -259,7 +259,7 @@ def test_penalty_expansion():
 
 
 def test_full_qubo_coefficients(real, analysis, qubo):
-    lam = analysis.candidate
+    lam = analysis.suggested_penalty_weight
     cost = route_cost_qubo(real)
     assert qubo.num_variables == NUM_VARS
     assert qubo.penalty_weight == lam
@@ -280,9 +280,9 @@ def test_penalty_analysis(analysis, real):
     assert analysis.min_valid_cost == min(costs) == pytest.approx(BEST_COST)
     assert analysis.max_valid_cost == max(costs) == pytest.approx(58.823)
     assert analysis.min_invalid_penalty == 2
-    assert analysis.lower_bound == pytest.approx(29.4115)
-    assert analysis.candidate == pytest.approx(36.764375)
-    assert analysis.candidate * analysis.min_invalid_penalty > analysis.max_valid_cost
+    assert analysis.penalty_weight_bound == pytest.approx(29.4115)
+    assert analysis.suggested_penalty_weight == pytest.approx(36.764375)
+    assert analysis.suggested_penalty_weight * analysis.min_invalid_penalty > analysis.max_valid_cost
 
 
 def test_penalty_analysis_rejects_bad_input(real):
@@ -332,7 +332,7 @@ def test_penalty_zero_exactly_for_valid(table):
 
 
 def test_qubo_equals_cost_plus_penalty_for_all(table, analysis):
-    expected = table.cost + analysis.candidate * table.penalty
+    expected = table.cost + analysis.suggested_penalty_weight * table.penalty
     assert np.abs(table.qubo - expected).max() < TOL
 
 

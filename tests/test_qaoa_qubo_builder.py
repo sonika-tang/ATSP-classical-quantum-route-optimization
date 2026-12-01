@@ -1,4 +1,4 @@
-"""Tests for atsp.qaoa.hamiltonian: the full nine-variable toy QUBO, including the
+"""Tests for atsp.qaoa.qubo_builder: the full nine-variable toy QUBO, including the
 exhaustive check of all 2^9 = 512 assignments against the brute-force reference."""
 
 from itertools import product
@@ -10,7 +10,7 @@ from atsp.bruteforce import solve_brute_force
 from atsp.core import TOY_MATRIX_PATH, all_tours, is_valid_tour, load_matrix, tour_cost
 from atsp.qaoa.constraints import calculate_city_penalty, calculate_position_penalty
 from atsp.qaoa.encoding import decode_assignment, encode_tour, is_valid_assignment
-from atsp.qaoa.hamiltonian import TOY_PENALTY_WEIGHT, build_qubo, calculate_qubo_energy
+from atsp.qaoa.qubo_builder import TOY_PENALTY_WEIGHT, build_qubo, calculate_qubo_energy
 from atsp.qaoa.objective import calculate_route_cost
 
 LAMBDA = 20

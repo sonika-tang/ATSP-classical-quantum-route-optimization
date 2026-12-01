@@ -1,6 +1,6 @@
 """QUBO -> Ising conversion (pure Python, no Qiskit).
 
-The QUBO from hamiltonian.build_qubo is
+The QUBO from qubo_builder.build_qubo is
 
     Q(x) = c + sum_i a_i x_i + sum_{i<j} b_ij x_i x_j,      x_i in {0, 1}.
 
@@ -23,8 +23,8 @@ For every binary x, H(Z(x)) == Q(x) exactly (up to float rounding): this is the 
 function written in different variables. Variable i of the QUBO is spin/qubit i here; the
 city-major ordering of encoding.py is kept unchanged.
 
-This is still a classical, diagonal energy function. Turning (E0, h, J) into Pauli Z / ZZ
-operators and a QAOA circuit is a later milestone.
+This is still a classical, diagonal energy function. qiskit_operator.ising_to_sparse_pauli_op
+turns (E0, h, J) into Pauli Z / ZZ operators.
 """
 
 from collections.abc import Sequence
