@@ -10,7 +10,7 @@ Conventions:
 """
 
 from collections.abc import Sequence
-from itertools import permutations
+from itertools import pairwise, permutations
 from pathlib import Path
 
 import numpy as np
@@ -75,7 +75,7 @@ def tour_cost(tour: Sequence[int], matrix: np.ndarray) -> float:
         raise ValueError(f"{tuple(tour)} is not a valid tour for n = {n} locations.")
 
     route = [START, *tour, START]  # e.g. [0, 1, 2, 3, 0]
-    return float(sum(matrix[a][b] for a, b in zip(route[:-1], route[1:])))
+    return float(sum(matrix[a][b] for a, b in pairwise(route)))
 
 
 def all_tours(n: int) -> list[Tour]:

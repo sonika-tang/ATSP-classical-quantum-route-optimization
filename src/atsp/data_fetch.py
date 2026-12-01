@@ -1,4 +1,4 @@
-# Fetch a directed road-distance matrix for the locations in data/locations.csv from the OSRM public demo server 
+# Fetch a directed road-distance matrix for the locations in data/locations.csv from the OSRM public demo server
 
 import json
 import warnings
@@ -19,7 +19,9 @@ from atsp.core import (
 OSRM_BASE_URL = "https://router.project-osrm.org"
 PROFILE = "driving"
 # The request URL without coordinates; the coordinates go where {coordinates} is.
-REQUEST_URL_TEMPLATE = f"{OSRM_BASE_URL}/table/v1/{PROFILE}/{{coordinates}}?annotations=distance"
+REQUEST_URL_TEMPLATE = (
+    f"{OSRM_BASE_URL}/table/v1/{PROFILE}/{{coordinates}}?annotations=distance"
+)
 TIMEOUT_SECONDS = 30
 USER_AGENT = "atsp-quantum course project (python-requests)"
 
@@ -39,12 +41,16 @@ def read_locations(path: str | Path = LOCATIONS_PATH) -> pd.DataFrame:
     """Read locations.csv (columns name,lat,lon; first row = the start) and check it is usable."""
     table = pd.read_csv(path, skipinitialspace=True, encoding="utf-8")
     if list(table.columns) != ["name", "lat", "lon"]:
-        raise ValueError(f"{path} must have the header name,lat,lon, got {list(table.columns)}.")
+        raise ValueError(
+            f"{path} must have the header name,lat,lon, got {list(table.columns)}."
+        )
     if len(table) < 2:
         raise ValueError(f"{path} needs at least 2 locations, got {len(table)}.")
     table["name"] = table["name"].astype(str).str.strip()
     if not table["name"].is_unique:
-        raise ValueError(f"Location names in {path} must be unique: {list(table['name'])}.")
+        raise ValueError(
+            f"Location names in {path} must be unique: {list(table['name'])}."
+        )
     table["lat"] = table["lat"].astype(float)
     table["lon"] = table["lon"].astype(float)
     return table
@@ -53,7 +59,8 @@ def read_locations(path: str | Path = LOCATIONS_PATH) -> pd.DataFrame:
 def build_url(locations: pd.DataFrame) -> str:
     """OSRM table URL for all locations. OSRM wants lon,lat, so the CSV's lat,lon is swapped here."""
     coordinates = ";".join(
-        f"{float(lon)},{float(lat)}" for lat, lon in zip(locations["lat"], locations["lon"])
+        f"{float(lon)},{float(lat)}"
+        for lat, lon in zip(locations["lat"], locations["lon"])
     )
     return REQUEST_URL_TEMPLATE.format(coordinates=coordinates)
 
@@ -63,7 +70,9 @@ def build_url(locations: pd.DataFrame) -> str:
 
 def http_get(url: str) -> requests.Response:
     """The only network call in this module (tests replace it). One GET, no retries."""
-    return requests.get(url, timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
+    return requests.get(
+        url, timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}
+    )
 
 
 def parse_response(response: requests.Response) -> dict:
@@ -75,11 +84,17 @@ def parse_response(response: requests.Response) -> dict:
     try:
         payload = response.json()
     except ValueError as error:
-        raise OSRMError(f"OSRM did not return JSON. Response: {response.text[:1000]}") from error
+        raise OSRMError(
+            f"OSRM did not return JSON. Response: {response.text[:1000]}"
+        ) from error
     if payload.get("code") != "Ok":
-        raise OSRMError(f'OSRM answered with code {payload.get("code")!r} (expected "Ok"). Response: {payload}')
+        raise OSRMError(
+            f'OSRM answered with code {payload.get("code")!r} (expected "Ok"). Response: {payload}'
+        )
     if "distances" not in payload:
-        raise OSRMError(f'OSRM response has no "distances" (was annotations=distance sent?). Response: {payload}')
+        raise OSRMError(
+            f'OSRM response has no "distances" (was annotations=distance sent?). Response: {payload}'
+        )
     return payload
 
 
@@ -111,9 +126,13 @@ def distances_to_km(distances: list, names: list[str]) -> np.ndarray:
 
     matrix = np.round(np.array(rows, dtype=float) / 1000.0, DECIMALS)  # meters -> km
     if np.isnan(matrix).any():
-        raise ValueError("Distance table has NaN values: move that point closer to a road.")
+        raise ValueError(
+            "Distance table has NaN values: move that point closer to a road."
+        )
     if not np.all(np.diag(matrix) == 0):
-        raise ValueError(f"Diagonal must be 0 (distance from a place to itself), got {np.diag(matrix)} km.")
+        raise ValueError(
+            f"Diagonal must be 0 (distance from a place to itself), got {np.diag(matrix)} km."
+        )
     off_diagonal = ~np.eye(n, dtype=bool)
     if not (matrix[off_diagonal] > 0).all():
         i, j = np.argwhere(off_diagonal & (matrix <= 0))[0]
@@ -145,7 +164,9 @@ def build_meta(locations: pd.DataFrame, fetched_at: datetime) -> dict:
         "units": "km",
         "locations": [
             {"name": name, "lat": float(lat), "lon": float(lon)}
-            for name, lat, lon in zip(locations["name"], locations["lat"], locations["lon"])
+            for name, lat, lon in zip(
+                locations["name"], locations["lat"], locations["lon"]
+            )
         ],
     }
 
@@ -158,7 +179,9 @@ def save_matrix(matrix: np.ndarray, names: list[str], path: str | Path) -> pd.Da
 
 
 def save_meta(meta: dict, path: str | Path) -> None:
-    Path(path).write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    Path(path).write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 # ---------------------------------------------------------------- main steps
@@ -196,7 +219,9 @@ def fetch_matrix(
 
     table = save_matrix(matrix, names, matrix_path)
     save_meta(build_meta(locations, fetched_at), meta_path)
-    load_matrix(matrix_path)  # re-read with the shared loader to make sure the file is valid
+    load_matrix(
+        matrix_path
+    )  # re-read with the shared loader to make sure the file is valid
     print(f"Saved {matrix_path} and {meta_path}.")
     return table
 

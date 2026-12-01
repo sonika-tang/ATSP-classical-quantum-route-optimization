@@ -21,7 +21,15 @@ from atsp.core import (
 NUM_LOCATIONS = 5  # 1 fixed start + 4 stops
 LAT_RANGE = (11.3, 11.8)  # box around Phnom Penh; catches swapped lat/lon
 LON_RANGE = (104.6, 105.2)
-META_KEYS = {"source", "attribution", "fetched_at", "profile", "metric", "units", "locations"}
+META_KEYS = {
+    "source",
+    "attribution",
+    "fetched_at",
+    "profile",
+    "metric",
+    "units",
+    "locations",
+}
 
 
 @pytest.fixture
@@ -57,8 +65,12 @@ def test_locations_rows(locations):
     assert len(locations) == NUM_LOCATIONS
     assert locations["name"].notna().all(), "every location needs a name"
     assert locations["name"].is_unique, "location names must be unique"
-    assert locations["lat"].between(*LAT_RANGE).all(), "lat outside Phnom Penh: lat/lon swapped?"
-    assert locations["lon"].between(*LON_RANGE).all(), "lon outside Phnom Penh: lat/lon swapped?"
+    assert locations["lat"].between(*LAT_RANGE).all(), (
+        "lat outside Phnom Penh: lat/lon swapped?"
+    )
+    assert locations["lon"].between(*LON_RANGE).all(), (
+        "lon outside Phnom Penh: lat/lon swapped?"
+    )
 
 
 # Checked once the real matrix is fetched.
@@ -66,10 +78,14 @@ def test_locations_rows(locations):
 
 def test_real_matrix_format(real_matrix):
     assert real_matrix.index.name == "from/to"
-    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)  # square, no gaps, zero diagonal, labels match
+    matrix = load_matrix(
+        PHNOM_PENH_MATRIX_PATH
+    )  # square, no gaps, zero diagonal, labels match
     off_diagonal = matrix[~np.eye(len(matrix), dtype=bool)]
     assert (off_diagonal > 0).all(), "distances between different locations must be > 0"
-    assert not np.allclose(matrix, matrix.T), "matrix is symmetric; expected d[i][j] != d[j][i]"
+    assert not np.allclose(matrix, matrix.T), (
+        "matrix is symmetric; expected d[i][j] != d[j][i]"
+    )
 
 
 def test_real_matrix_labels_match_locations(real_matrix, locations):
