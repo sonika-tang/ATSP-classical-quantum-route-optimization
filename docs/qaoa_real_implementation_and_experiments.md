@@ -172,6 +172,12 @@ Sampling uses `StatevectorSampler` (4096 shots). `decode_counts` reverses each s
 rightmost), rejects invalid assignments, and scores valid routes with `tour_cost`. The penalized
 energy is never used as a distance.
 
+> **Simulator change (after these experiments).** The code now uses Qiskit Aer's `EstimatorV2` and
+> `SamplerV2` (statevector method) instead of `StatevectorEstimator` / `StatevectorSampler`.
+> Energies are identical (exact, precision 0); one 16-qubit evaluation drops from about 0.6–1.0 s
+> to about 0.05 s. Sampled counts for a given seed differ, because Aer uses a different random
+> generator. The files in `results/qaoa_real/` were produced with the old primitives.
+
 **[Validated]** all 24 routes decode with their distance. Empty, missing-city, duplicate-city,
 empty-position and shared-position strings get no route and no cost. Reading the optimal string without
 reversal would give another valid route (55.147 km); a test covers this.

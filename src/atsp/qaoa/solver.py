@@ -6,6 +6,9 @@ Pipeline (run_qaoa does all of it):
 
 Bit order: Qiskit displays qubit 0 as the RIGHTMOST character of a measured bitstring, so
 decode_counts reverses each string before passing it to encoding.py (bits[k] = variable k).
+
+Simulator: measurements use Qiskit Aer's SamplerV2 (statevector method, noise-free), the same
+simulator family as the optimizer's estimator.
 """
 
 from collections.abc import Sequence
@@ -14,8 +17,8 @@ from typing import Any
 
 import numpy as np
 from qiskit import QuantumCircuit
-from qiskit.primitives import StatevectorSampler
 from qiskit.quantum_info import SparsePauliOp
+from qiskit_aer.primitives import SamplerV2 as AerSampler
 
 from atsp.bruteforce import solve_brute_force
 from atsp.core import Tour, check_matrix, tour_cost
@@ -27,7 +30,12 @@ from atsp.qaoa.circuit import (
     split_params,
 )
 from atsp.qaoa.encoding import decode_assignment, is_valid_assignment, num_variables
-from atsp.qaoa.optimizer import OPTIMIZER, QAOAOptimizationResult, optimize
+from atsp.qaoa.optimizer import (
+    OPTIMIZER,
+    SIMULATOR_METHOD,
+    QAOAOptimizationResult,
+    optimize,
+)
 
 
 # ------------------------------------------------------- sampling and decoding
@@ -36,7 +44,7 @@ from atsp.qaoa.optimizer import OPTIMIZER, QAOAOptimizationResult, optimize
 def sample_counts(
     circuit: QuantumCircuit, params: np.ndarray, shots: int, seed: int | None = None
 ) -> dict[str, int]:
-    """Measure every qubit `shots` times with StatevectorSampler.
+    """Measure every qubit `shots` times with Aer's SamplerV2 (same seed -> same counts).
 
     Returns Qiskit counts: bitstrings with qubit 0 as the RIGHTMOST character.
     The input circuit is not modified.
@@ -45,7 +53,9 @@ def sample_counts(
         raise ValueError(f"shots must be at least 1, got {shots}.")
     params = check_params(circuit, params)
     measured = circuit.measure_all(inplace=False)
-    sampler = StatevectorSampler(seed=seed)
+    sampler = AerSampler(
+        seed=seed, options={"backend_options": {"method": SIMULATOR_METHOD}}
+    )
     result = sampler.run([(measured, params)], shots=shots).result()
     return dict(result[0].data.meas.get_counts())
 
