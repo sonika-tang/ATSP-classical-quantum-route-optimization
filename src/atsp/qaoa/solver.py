@@ -12,7 +12,7 @@ simulator family as the optimizer's estimator.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -31,10 +31,15 @@ from atsp.qaoa.circuit import (
 )
 from atsp.qaoa.encoding import decode_assignment, is_valid_assignment, num_variables
 from atsp.qaoa.optimizer import (
+    INITIALIZATIONS,
+    LAYERWISE_INIT,
     OPTIMIZER,
+    RANDOM_INIT,
     SIMULATOR_METHOD,
+    LayerwiseStep,
     QAOAOptimizationResult,
     optimize,
+    optimize_layerwise,
 )
 
 
@@ -176,6 +181,15 @@ class QAOARunResult:
     resources: dict[str, Any]
     penalty_weight: float
     reps: int
+    initialization: str = RANDOM_INIT
+    layers: list[LayerwiseStep] = field(default_factory=list)  # layerwise only: p = 1 .. reps
+
+    @property
+    def chain_evaluations(self) -> int:
+        """Objective evaluations of the whole run: every depth for layerwise, else this one."""
+        if self.layers:
+            return sum(step.optimization.num_evaluations for step in self.layers)
+        return self.optimization.num_evaluations
 
     @property
     def betas(self) -> np.ndarray:
@@ -196,12 +210,14 @@ class QAOARunResult:
             "penalty_weight": self.penalty_weight,
             "scale": self.scale,
             "optimizer": OPTIMIZER,
+            "initialization": self.initialization,
             "success": run.success,
             "status": run.status,
             "message": run.message,
             "termination": run.termination,
             "nfev": run.nfev,  # of the best restart
-            "total_evaluations": self.optimization.num_evaluations,  # all restarts
+            "total_evaluations": self.optimization.num_evaluations,  # all restarts, this p
+            "chain_evaluations": self.chain_evaluations,  # including shallower layerwise depths
             "betas": self.betas.tolist(),
             "gammas": self.gammas.tolist(),
             "physical_gammas": (self.gammas / self.scale).tolist(),
@@ -221,26 +237,49 @@ def run_qaoa(
     maxiter: int = 200,
     initial_betas: Sequence[float] | None = None,
     initial_gammas: Sequence[float] | None = None,
+    initialization: str = RANDOM_INIT,
 ) -> QAOARunResult:
     """Cost Hamiltonian -> circuit -> optimize -> sample the best angles -> decode -> metrics.
 
     `reps` is the QAOA depth p. penalty_weight is required (no toy default here).
+    initialization: RANDOM_INIT optimizes depth p from seeded random starts (or from
+    initial_betas / initial_gammas); LAYERWISE_INIT runs optimizer.optimize_layerwise up to p
+    and keeps every depth in `layers`. Explicit initial angles only work with RANDOM_INIT.
     """
     if penalty_weight is None:
         raise ValueError("run_qaoa needs an explicit penalty_weight.")
+    if initialization not in INITIALIZATIONS:
+        raise ValueError(
+            f"initialization must be one of {INITIALIZATIONS}, got {initialization!r}."
+        )
+    if initialization == LAYERWISE_INIT and (
+        initial_betas is not None or initial_gammas is not None
+    ):
+        raise ValueError("initial_betas / initial_gammas cannot be combined with layerwise.")
     matrix = np.asarray(matrix, dtype=float)
     check_matrix(matrix)
     cost_op = build_cost_hamiltonian(matrix, penalty_weight)
-    circuit, scale = build_qaoa_circuit(cost_op, reps)
-    optimization = optimize(
-        circuit,
-        cost_op,
-        restarts=restarts,
-        maxiter=maxiter,
-        seed=seed,
-        initial_betas=initial_betas,
-        initial_gammas=initial_gammas,
-    )
+    layers: list[LayerwiseStep] = []
+    if initialization == LAYERWISE_INIT:
+        layers = optimize_layerwise(
+            cost_op, reps, restarts=restarts, maxiter=maxiter, seed=seed
+        )
+        circuit, scale, optimization = (
+            layers[-1].circuit,
+            layers[-1].scale,
+            layers[-1].optimization,
+        )
+    else:
+        circuit, scale = build_qaoa_circuit(cost_op, reps)
+        optimization = optimize(
+            circuit,
+            cost_op,
+            restarts=restarts,
+            maxiter=maxiter,
+            seed=seed,
+            initial_betas=initial_betas,
+            initial_gammas=initial_gammas,
+        )
     counts = sample_counts(circuit, optimization.best_params, shots, seed)
     decoded = decode_counts(counts, matrix)
     return QAOARunResult(
@@ -254,4 +293,6 @@ def run_qaoa(
         resources=circuit_resources_with_gate_counts(circuit),
         penalty_weight=float(penalty_weight),
         reps=reps,
+        initialization=initialization,
+        layers=layers,
     )

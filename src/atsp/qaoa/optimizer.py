@@ -7,6 +7,17 @@ both have the same minimizer.
 Every restart is kept as an OptimizerRun, including how it ended (converged, hit the
 evaluation limit, or something else), so a returned result is never mistaken for convergence.
 
+Layerwise initialization (optimize_layerwise): optimize p = 1 from random starts, then start
+each deeper level from the previous level's best angles, stretched to one more layer with the
+INTERP rule of Zhou et al., Phys. Rev. X 10, 021067 (2020):
+
+    angle'_i = (i - 1)/p * angle_{i-1} + (p - i + 1)/p * angle_i,   i = 1 .. p+1,
+    with angle_0 = angle_{p+1} = 0          (p = 1 -> 2 simply repeats the angle)
+
+The interpolated start is NOT guaranteed to be as good as the previous level (two copies of a
+layer are a different circuit). Padding with zeros would reproduce it exactly, but INTERP
+usually starts closer to a good optimum of the deeper circuit.
+
 Simulator: Qiskit Aer's EstimatorV2 with the statevector method. Its default precision is 0, so
 <H_C> is computed exactly (no shot noise), identical to qiskit.primitives.StatevectorEstimator
 but about 15x faster on the 16-qubit circuit.
@@ -22,12 +33,24 @@ from qiskit.quantum_info import SparsePauliOp
 from qiskit_aer.primitives import EstimatorV2 as AerEstimator
 from scipy.optimize import OptimizeResult, minimize
 
-from atsp.qaoa.circuit import BETA_NAME, check_params, join_params, parameter_kind
+from atsp.qaoa.circuit import (
+    BETA_NAME,
+    build_qaoa_circuit,
+    check_params,
+    join_params,
+    parameter_kind,
+    split_params,
+)
 
 SIMULATOR_METHOD = "statevector"  # Aer simulation method (exact, noise-free)
 OPTIMIZER = "COBYLA"
 BETA_RANGE = (0.0, np.pi)  # the RX(2 beta) mixer repeats every pi in beta
 GAMMA_RANGE = (0.0, 2 * np.pi)
+
+# Where the angles of a depth-p run start (solver.run_qaoa(initialization=...)).
+RANDOM_INIT = "random"  # seeded random starts at depth p directly
+LAYERWISE_INIT = "layerwise"  # optimize_layerwise: p = 1, 2, ..., each from INTERP of the last
+INITIALIZATIONS = (RANDOM_INIT, LAYERWISE_INIT)
 
 # How an optimizer run ended (OptimizerRun.termination).
 CONVERGED = "converged"
@@ -181,3 +204,75 @@ def optimize(
         )
 
     return QAOAOptimizationResult(runs=runs, energy_history=histories)
+
+
+# ------------------------------------------------------- layerwise initialization
+
+
+def interpolate_angles(
+    betas: Sequence[float], gammas: Sequence[float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """INTERP: p angles per kind -> p + 1 angles per kind (see module docstring)."""
+    betas, gammas = np.asarray(betas, dtype=float), np.asarray(gammas, dtype=float)
+    if betas.ndim != 1 or betas.shape != gammas.shape or len(betas) < 1:
+        raise ValueError(
+            f"Need equal, non-empty 1-D betas and gammas, got {betas.shape} and {gammas.shape}."
+        )
+
+    def stretch(angles: np.ndarray) -> np.ndarray:
+        p = len(angles)
+        padded = np.concatenate(([0.0], angles, [0.0]))  # angle_0 = angle_{p+1} = 0
+        i = np.arange(1, p + 2)
+        return (i - 1) / p * padded[i - 1] + (p - i + 1) / p * padded[i]
+
+    return stretch(betas), stretch(gammas)
+
+
+@dataclass
+class LayerwiseStep:
+    """One depth of a layerwise run: its circuit and the optimization at that depth."""
+
+    reps: int
+    circuit: QuantumCircuit
+    scale: float
+    optimization: QAOAOptimizationResult
+
+
+def optimize_layerwise(
+    cost_op: SparsePauliOp,
+    max_reps: int,
+    *,
+    restarts: int = 5,
+    maxiter: int = 200,
+    seed: int | None = None,
+    estimator: BaseEstimatorV2 | None = None,
+    deeper_restarts: int | None = None,
+) -> list[LayerwiseStep]:
+    """Optimize p = 1 .. max_reps, starting each p > 1 from INTERP of the previous best angles.
+
+    p = 1 uses `restarts` random starts and keeps the best. Every deeper level uses the
+    interpolated start as its first start, plus `deeper_restarts - 1` random starts
+    (default: the same number as `restarts`). deeper_restarts = 1 means pure transfer: one start
+    per deeper level, the interpolated one. Returns one LayerwiseStep per depth, in order.
+    """
+    if max_reps < 1:
+        raise ValueError(f"max_reps must be at least 1, got {max_reps}.")
+    deeper_restarts = restarts if deeper_restarts is None else deeper_restarts
+    estimator = estimator or make_estimator()
+    steps: list[LayerwiseStep] = []
+    start: tuple[np.ndarray, np.ndarray] | None = None
+    for reps in range(1, max_reps + 1):
+        circuit, scale = build_qaoa_circuit(cost_op, reps)
+        optimization = optimize(
+            circuit,
+            cost_op,
+            restarts=restarts if reps == 1 else deeper_restarts,
+            maxiter=maxiter,
+            seed=seed,
+            estimator=estimator,
+            initial_betas=None if start is None else start[0],
+            initial_gammas=None if start is None else start[1],
+        )
+        steps.append(LayerwiseStep(reps, circuit, scale, optimization))
+        start = interpolate_angles(*split_params(circuit, optimization.best_params))
+    return steps
