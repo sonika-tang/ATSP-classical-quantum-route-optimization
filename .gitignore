@@ -19,6 +19,11 @@ env/
 # --- Secrets (API keys go in .env, never in code) ---
 .env
 .env.*
+!.env.example
+
+# --- Frontend (Node is only build tooling) ---
+node_modules/
+frontend/dist/
 
 # --- Editors / OS ---
 .vscode/

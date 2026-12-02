@@ -18,3 +18,8 @@ pytest==9.2.0
 jupyter==1.1.1
 qiskit==2.6.2
 qiskit-aer==0.18.4
+
+# Web API (python -m atsp.api) and its tests
+fastapi==0.115.12
+uvicorn==0.34.0
+httpx==0.28.1

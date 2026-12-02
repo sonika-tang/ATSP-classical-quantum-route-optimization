@@ -60,7 +60,9 @@ atsp-quantum/
 │   ├── qaoa/               qubo_builder.py, qiskit_operator.py, circuit.py, optimizer.py,
 │   │                       primitives.py, solver.py, real_experiment.py, ...
 │   ├── grover/             encoding.py, oracle.py, diffuser.py, solver.py
-│   └── eval/               metrics.py
+│   ├── eval/               metrics.py
+│   └── api/                FastAPI layer for the web app (python -m atsp.api)
+├── frontend/               React + Vite web app (Leaflet / OpenStreetMap)
 ├── notebooks/              experiments and plots
 ├── results/                saved outputs (CSV, figures)
 └── tests/                  one test file per module
@@ -69,6 +71,7 @@ atsp-quantum/
     ├── test_data_fetch.py
     ├── test_bruteforce.py
     ├── test_qaoa_*.py      QUBO, Ising, operator, circuit, optimizer, solver, experiment
+    ├── test_api.py         REST API (no network: OSRM and Nominatim are faked)
     ├── test_grover.py
     └── test_metrics.py
 ```
@@ -142,12 +145,35 @@ ruff check .
 ruff format --check .
 ```
 
+## Web application
+
+Pick five real locations on an OpenStreetMap map, build a directed road-distance matrix with
+OSRM, and compare Brute Force and QAOA (run by the Python backend) on the same matrix:
+
+```bash
+python -m atsp.api                       # terminal 1: FastAPI backend on http://127.0.0.1:8000
+cd frontend && npm install && npm run dev  # terminal 2: open http://localhost:5173
+```
+
+Endpoints, environment variables, OSM usage rules and limitations are in
+[`docs/web_app.md`](docs/web_app.md). Frontend tests: `cd frontend && npm test`.
+
 ## QAOA experiments and simulators
 
 ```bash
 python -m atsp.qaoa.real_experiment --output DIR                        # Aer simulator (default)
 python -m atsp.qaoa.real_experiment --output DIR --simulator reference  # historical primitives
 ```
+
+QAOA's classical optimizer can be COBYLA (default), SPSA, Adam, Nelder-Mead or Powell
+(`run_qaoa(..., optimizer=...)`, or the optimizer menu in the web app). To compare them on
+the 5-location problem with the same starts and the same evaluation budget:
+
+```bash
+python -m atsp.qaoa.optimizer_experiment    # writes results/qaoa_optimizer_comparison/
+```
+
+See `docs/qaoa_optimizers.md` for the methods, Adam's exact gradient and how to read the results.
 
 `run_qaoa(..., simulator="aer" | "reference")` selects the simulator; explicit `estimator=` /
 `sampler=` objects can be passed instead. Existing result files are never overwritten. See

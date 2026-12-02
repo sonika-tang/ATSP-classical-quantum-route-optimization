@@ -18,10 +18,12 @@ dependencies = [
     "requests",
     "qiskit",
     "qiskit-aer",
+    "fastapi",
+    "uvicorn",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "jupyter"]
+dev = ["pytest", "jupyter", "httpx"]
 
 # "src layout": the package lives in src/atsp/, so tests always run against the
 # installed package instead of accidentally importing loose files.
