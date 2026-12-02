@@ -9,14 +9,17 @@ from qiskit import QuantumCircuit
 from qiskit.quantum_info import SparsePauliOp, Statevector
 
 from atsp.core import TOY_MATRIX_PATH, load_matrix
-from atsp.qaoa.encoding import encode_tour
-from atsp.qaoa.qubo_builder import build_qubo
-from atsp.qaoa.ising import qubo_to_ising
-from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op
-from atsp.qaoa.circuit import BASIS_GATES, build_cost_hamiltonian, build_qaoa_circuit
-from atsp.qaoa.optimizer import expected_energy, optimize
-from atsp.qaoa.solver import (
+from atsp.qaoa.circuit import (
+    BASIS_GATES,
+    build_qaoa_circuit,
     circuit_resources_with_gate_counts,
+)
+from atsp.qaoa.encoding import encode_tour
+from atsp.qaoa.ising import qubo_to_ising
+from atsp.qaoa.optimizer import expected_energy, optimize
+from atsp.qaoa.qiskit_operator import build_cost_hamiltonian, ising_to_sparse_pauli_op
+from atsp.qaoa.qubo_builder import build_qubo
+from atsp.qaoa.solver import (
     compute_metrics,
     decode_counts,
     run_qaoa,
@@ -27,8 +30,12 @@ TOY_E0 = 141.5  # identity coefficient = mean of the diagonal
 TOY_OPTIMUM = 10.0
 
 # Qiskit display strings (qubit 0 = rightmost character) for some toy tours.
-OPTIMAL = "100010001"  # (1, 2, 3), cost 10 (a palindrome, so reversal cannot be seen here)
-TOUR_231 = "010001100"  # (2, 3, 1), cost 15; read WITHOUT reversing it would be (3, 1, 2)
+OPTIMAL = (
+    "100010001"  # (1, 2, 3), cost 10 (a palindrome, so reversal cannot be seen here)
+)
+TOUR_231 = (
+    "010001100"  # (2, 3, 1), cost 15; read WITHOUT reversing it would be (3, 1, 2)
+)
 TOUR_321 = "001010100"  # (3, 2, 1), cost 13
 ALL_ZERO = "000000000"  # invalid: nothing selected
 ALL_ONE = "111111111"  # invalid: everything selected
@@ -148,7 +155,9 @@ def test_tiny_optimize_run(toy_op, toy_circuit):
     for history, run in zip(result.energy_history, result.runs):
         assert run.energy <= history[0]  # no worse than the random start
     assert TOY_OPTIMUM - 1e-9 <= result.best_energy  # cannot beat the ground state
-    assert expected_energy(circuit, result.best_params, toy_op) == pytest.approx(result.best_energy)
+    assert expected_energy(circuit, result.best_params, toy_op) == pytest.approx(
+        result.best_energy
+    )
 
 
 def test_optimize_is_reproducible_with_seed(toy_op, toy_circuit):
@@ -199,7 +208,13 @@ def test_decode_rejects_malformed_strings(toy, bitstring):
 
 
 def test_metrics_on_hand_made_counts(toy):
-    counts = {TOUR_231: 40, OPTIMAL: 30, ALL_ZERO: 15, TOUR_321: 10, ALL_ONE: 5}  # 100 shots
+    counts = {
+        TOUR_231: 40,
+        OPTIMAL: 30,
+        ALL_ZERO: 15,
+        TOUR_321: 10,
+        ALL_ONE: 5,
+    }  # 100 shots
     m = compute_metrics(decode_counts(counts, toy), toy)
     assert m["shots"] == 100
     assert m["valid_shots"] == 80
@@ -209,7 +224,9 @@ def test_metrics_on_hand_made_counts(toy):
     assert m["optimal_tour"] == (1, 2, 3)
     assert m["optimal_cost"] == 10
     assert m["optimality_gap_percent"] == 0.0
-    assert m["mean_valid_cost"] == pytest.approx((40 * 15 + 30 * 10 + 10 * 13) / 80)  # 12.875
+    assert m["mean_valid_cost"] == pytest.approx(
+        (40 * 15 + 30 * 10 + 10 * 13) / 80
+    )  # 12.875
     assert m["valid_mean_cost_ratio"] == pytest.approx(12.875 / 10)
     assert m["optimal_frequency"] == 0.30
     assert m["optimum_rank"] == 2  # only TOUR_231 was sampled more often
@@ -227,7 +244,13 @@ def test_metrics_when_optimum_not_sampled(toy):
 def test_metrics_with_no_valid_samples(toy):
     m = compute_metrics(decode_counts({ALL_ZERO: 4, ALL_ONE: 6}, toy), toy)
     assert m["valid_rate_percent"] == 0.0
-    for key in ("best_tour", "best_cost", "optimality_gap_percent", "valid_mean_cost_ratio", "mean_valid_cost"):
+    for key in (
+        "best_tour",
+        "best_cost",
+        "optimality_gap_percent",
+        "valid_mean_cost_ratio",
+        "mean_valid_cost",
+    ):
         assert m[key] is None
     assert m["optimum_rank"] is None
 
@@ -277,7 +300,9 @@ def test_circuit_resources_with_gate_counts(toy_circuit):
 
 
 def test_tiny_end_to_end_run(toy):
-    run = run_qaoa(toy, penalty_weight=20, reps=1, restarts=1, shots=256, seed=0, maxiter=10)
+    run = run_qaoa(
+        toy, penalty_weight=20, reps=1, restarts=1, shots=256, seed=0, maxiter=10
+    )
     assert sum(run.counts.values()) == 256
     assert run.resources["qubits"] == 9
     assert run.metrics["shots"] == 256

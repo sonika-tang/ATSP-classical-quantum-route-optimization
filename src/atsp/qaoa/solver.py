@@ -1,32 +1,38 @@
 """QAOA solver: run the whole pipeline, then sample, decode and score the result.
 
 Pipeline (run_qaoa does all of it):
-    circuit.build_cost_hamiltonian -> circuit.build_qaoa_circuit -> optimizer.optimize
+    qiskit_operator.build_cost_hamiltonian -> circuit.build_qaoa_circuit -> optimizer.optimize
         -> sample_counts -> decode_counts -> compute_metrics
 
 Bit order: Qiskit displays qubit 0 as the RIGHTMOST character of a measured bitstring, so
 decode_counts reverses each string before passing it to encoding.py (bits[k] = variable k).
 
-Simulator: measurements use Qiskit Aer's SamplerV2 (statevector method, noise-free), the same
-simulator family as the optimizer's estimator.
+Simulator: run_qaoa takes either a simulator name (primitives.AER, the default, or
+primitives.REFERENCE, which reproduces the historical results) or explicit V2 estimator /
+sampler objects, never both. The primitives used are recorded in QAOARunResult.simulator.
+
+Moved names: solver used to define everything; the old names still resolve here with a
+DeprecationWarning (see _MOVED and docs/qaoa_api_migration.md).
 """
 
+import importlib
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 from qiskit import QuantumCircuit
+from qiskit.primitives import BaseEstimatorV2, BaseSamplerV2
 from qiskit.quantum_info import SparsePauliOp
-from qiskit_aer.primitives import SamplerV2 as AerSampler
 
 from atsp.bruteforce import solve_brute_force
 from atsp.core import Tour, check_matrix, tour_cost
 from atsp.eval import metrics
 from atsp.qaoa.circuit import (
-    build_cost_hamiltonian,
     build_qaoa_circuit,
     check_params,
+    circuit_resources_with_gate_counts,
     split_params,
 )
 from atsp.qaoa.encoding import decode_assignment, is_valid_assignment, num_variables
@@ -35,53 +41,92 @@ from atsp.qaoa.optimizer import (
     LAYERWISE_INIT,
     OPTIMIZER,
     RANDOM_INIT,
-    SIMULATOR_METHOD,
     LayerwiseStep,
     QAOAOptimizationResult,
     optimize,
     optimize_layerwise,
 )
-
+from atsp.qaoa.primitives import (
+    make_estimator,
+    make_sampler,
+    resolve_simulator,
+    simulator_metadata,
+)
+from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
 
 # ------------------------------------------------------- sampling and decoding
 
 
 def sample_counts(
-    circuit: QuantumCircuit, params: np.ndarray, shots: int, seed: int | None = None
+    circuit: QuantumCircuit,
+    params: np.ndarray,
+    shots: int,
+    seed: int | None = None,
+    *,
+    sampler: BaseSamplerV2 | None = None,
+    simulator: str | None = None,
 ) -> dict[str, int]:
-    """Measure every qubit `shots` times with Aer's SamplerV2 (same seed -> same counts).
+    """Measure every qubit `shots` times (same simulator and seed -> same counts).
 
-    Returns Qiskit counts: bitstrings with qubit 0 as the RIGHTMOST character.
+    The sampler is built from `simulator` (default Aer) and `seed`, or passed in already
+    configured; an injected sampler keeps its own seed, so seed and simulator must then be
+    omitted. Returns Qiskit counts: bitstrings with qubit 0 as the RIGHTMOST character.
     The input circuit is not modified.
     """
     if shots < 1:
         raise ValueError(f"shots must be at least 1, got {shots}.")
+    if sampler is not None and seed is not None:
+        raise ValueError(
+            "seed cannot be applied to an injected sampler; seed the sampler itself."
+        )
+    name = resolve_simulator(simulator, sampler=sampler)
     params = check_params(circuit, params)
     measured = circuit.measure_all(inplace=False)
-    sampler = AerSampler(
-        seed=seed, options={"backend_options": {"method": SIMULATOR_METHOD}}
-    )
+    sampler = make_sampler(name, seed) if sampler is None else sampler
     result = sampler.run([(measured, params)], shots=shots).result()
     return dict(result[0].data.meas.get_counts())
 
 
-@dataclass
+@dataclass(frozen=True)
 class DecodedSample:
     bitstring: str  # as Qiskit displays it (qubit 0 rightmost)
     count: int
     bits: tuple[int, ...]  # reversed: bits[k] = qubit k = variable k
     valid: bool
     tour: Tour | None  # None if invalid
-    cost: float | None  # core.tour_cost; None if invalid (invalid samples are never scored)
+    cost: (
+        float | None
+    )  # core.tour_cost; None if invalid (invalid samples are never scored)
 
 
-def decode_counts(counts: dict[str, int], matrix: np.ndarray) -> list[DecodedSample]:
+def decode_counts(
+    counts: dict[str, int],
+    matrix: np.ndarray | int,
+    legacy_matrix: np.ndarray | None = None,
+) -> list[DecodedSample]:
     """Decode every measured bitstring. Sorted by count (highest first), then bitstring.
 
     The number of locations is len(matrix). Each string is reversed (qubit 0 is rightmost in
     Qiskit), checked with encoding.is_valid_assignment, and only valid tours are decoded and
     costed with core.tour_cost; invalid ones get tour = cost = None.
+
+    The old call form decode_counts(counts, n_cities, matrix) still works but is deprecated;
+    it raises ValueError if n_cities != len(matrix).
     """
+    if legacy_matrix is not None or np.ndim(matrix) == 0:
+        if legacy_matrix is None:
+            raise TypeError("decode_counts(counts, n_cities, matrix) needs the matrix.")
+        warnings.warn(
+            "decode_counts(counts, n_cities, matrix) is deprecated; "
+            "use decode_counts(counts, matrix).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        n_cities, matrix = int(matrix), legacy_matrix
+        if len(matrix) != n_cities:
+            raise ValueError(
+                f"matrix has {len(matrix)} locations but n_cities = {n_cities}."
+            )
     num_cities = len(matrix)
     expected_length = num_variables(num_cities)
     decoded = []
@@ -159,13 +204,6 @@ def compute_metrics(decoded: list[DecodedSample], matrix: np.ndarray) -> dict[st
     }
 
 
-def circuit_resources_with_gate_counts(circuit: QuantumCircuit) -> dict[str, Any]:
-    """atsp.eval.metrics.circuit_resources (qubits, depth, gates) plus per-gate counts."""
-    resources = metrics.circuit_resources(circuit)
-    resources["gate_counts"] = dict(circuit.count_ops())
-    return resources
-
-
 # -------------------------------------------------------------- full pipeline
 
 
@@ -182,7 +220,13 @@ class QAOARunResult:
     penalty_weight: float
     reps: int
     initialization: str = RANDOM_INIT
-    layers: list[LayerwiseStep] = field(default_factory=list)  # layerwise only: p = 1 .. reps
+    layers: list[LayerwiseStep] = field(
+        default_factory=list
+    )  # layerwise only: p = 1 .. reps
+    seed: int | None = None  # optimizer random starts, and the sampler unless injected
+    simulator: dict[str, Any] = field(
+        default_factory=dict
+    )  # primitives.simulator_metadata
 
     @property
     def chain_evaluations(self) -> int:
@@ -209,6 +253,8 @@ class QAOARunResult:
             "circuit_depth": self.resources["depth"],
             "penalty_weight": self.penalty_weight,
             "scale": self.scale,
+            "seed": self.seed,
+            "simulator": self.simulator.get("simulator"),
             "optimizer": OPTIMIZER,
             "initialization": self.initialization,
             "success": run.success,
@@ -238,13 +284,22 @@ def run_qaoa(
     initial_betas: Sequence[float] | None = None,
     initial_gammas: Sequence[float] | None = None,
     initialization: str = RANDOM_INIT,
+    *,
+    simulator: str | None = None,
+    estimator: BaseEstimatorV2 | None = None,
+    sampler: BaseSamplerV2 | None = None,
 ) -> QAOARunResult:
     """Cost Hamiltonian -> circuit -> optimize -> sample the best angles -> decode -> metrics.
 
-    `reps` is the QAOA depth p. penalty_weight is required (no toy default here).
-    initialization: RANDOM_INIT optimizes depth p from seeded random starts (or from
-    initial_betas / initial_gammas); LAYERWISE_INIT runs optimizer.optimize_layerwise up to p
-    and keeps every depth in `layers`. Explicit initial angles only work with RANDOM_INIT.
+    `reps` is the QAOA depth p. penalty_weight is required (no toy default here); None raises
+    ValueError. initialization: RANDOM_INIT optimizes depth p from seeded random starts (or
+    from initial_betas / initial_gammas); LAYERWISE_INIT runs optimizer.optimize_layerwise up
+    to p and keeps every depth in `layers`. Explicit initial angles only work with RANDOM_INIT.
+
+    Primitives: either a simulator name (primitives.SIMULATORS; default Aer) or explicit
+    estimator / sampler objects, not both. A missing primitive is built from the default
+    simulator. `seed` seeds the optimizer's random starts and any sampler built here; an
+    injected sampler keeps its own seed.
     """
     if penalty_weight is None:
         raise ValueError("run_qaoa needs an explicit penalty_weight.")
@@ -255,14 +310,27 @@ def run_qaoa(
     if initialization == LAYERWISE_INIT and (
         initial_betas is not None or initial_gammas is not None
     ):
-        raise ValueError("initial_betas / initial_gammas cannot be combined with layerwise.")
+        raise ValueError(
+            "initial_betas / initial_gammas cannot be combined with layerwise."
+        )
+    name = resolve_simulator(simulator, estimator, sampler)
+    injected = estimator is not None or sampler is not None
+    sampler_seed = seed if sampler is None else None
+    estimator = make_estimator(name) if estimator is None else estimator
+    sampler = make_sampler(name, seed) if sampler is None else sampler
+
     matrix = np.asarray(matrix, dtype=float)
     check_matrix(matrix)
     cost_op = build_cost_hamiltonian(matrix, penalty_weight)
     layers: list[LayerwiseStep] = []
     if initialization == LAYERWISE_INIT:
         layers = optimize_layerwise(
-            cost_op, reps, restarts=restarts, maxiter=maxiter, seed=seed
+            cost_op,
+            reps,
+            restarts=restarts,
+            maxiter=maxiter,
+            seed=seed,
+            estimator=estimator,
         )
         circuit, scale, optimization = (
             layers[-1].circuit,
@@ -277,10 +345,11 @@ def run_qaoa(
             restarts=restarts,
             maxiter=maxiter,
             seed=seed,
+            estimator=estimator,
             initial_betas=initial_betas,
             initial_gammas=initial_gammas,
         )
-    counts = sample_counts(circuit, optimization.best_params, shots, seed)
+    counts = sample_counts(circuit, optimization.best_params, shots, sampler=sampler)
     decoded = decode_counts(counts, matrix)
     return QAOARunResult(
         cost_op=cost_op,
@@ -295,4 +364,41 @@ def run_qaoa(
         reps=reps,
         initialization=initialization,
         layers=layers,
+        seed=seed,
+        simulator=simulator_metadata(name, estimator, sampler, sampler_seed, injected),
     )
+
+
+# ---------------------------------------------------------- deprecated aliases
+
+# Old solver names (feature/qaoa-real-hamiltonian) -> (module, name) of the one implementation.
+# build_cost_hamiltonian, build_qaoa_circuit, optimize and split_params are imported above and
+# still resolve directly.
+_MOVED = {
+    "BASIS_GATES": ("atsp.qaoa.circuit", "BASIS_GATES"),
+    "build_qaoa_ansatz": ("atsp.qaoa.circuit", "build_qaoa_ansatz"),
+    "join_params": ("atsp.qaoa.circuit", "join_params"),
+    "circuit_resources": ("atsp.qaoa.circuit", "circuit_resources_with_gate_counts"),
+    "BETA_RANGE": ("atsp.qaoa.optimizer", "BETA_RANGE"),
+    "GAMMA_RANGE": ("atsp.qaoa.optimizer", "GAMMA_RANGE"),
+    "CONVERGED": ("atsp.qaoa.optimizer", "CONVERGED"),
+    "MAX_EVALUATIONS": ("atsp.qaoa.optimizer", "MAX_EVALUATIONS"),
+    "OTHER_TERMINATION": ("atsp.qaoa.optimizer", "OTHER_TERMINATION"),
+    "OptimizerRun": ("atsp.qaoa.optimizer", "OptimizerRun"),
+    "classify_termination": ("atsp.qaoa.optimizer", "classify_termination"),
+    "expected_energy": ("atsp.qaoa.optimizer", "expected_energy"),
+    "sample": ("atsp.qaoa.solver", "sample_counts"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve a moved name with a DeprecationWarning (PEP 562)."""
+    if name in _MOVED:
+        module, attribute = _MOVED[name]
+        warnings.warn(
+            f"atsp.qaoa.solver.{name} is deprecated; use {module}.{attribute}.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return getattr(importlib.import_module(module), attribute)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

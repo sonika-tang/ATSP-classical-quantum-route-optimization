@@ -15,14 +15,19 @@ The same convention makes the computational-basis index of an assignment
     sum(bit << i for i, bit in enumerate(bits))
 so diagonal entry [k, k] of the operator matrix is the Ising energy of assignment k.
 
-This module only builds the operator (the observable). It does not create a circuit.
+This module only builds and inspects the operator (the observable). It does not create a
+circuit; circuit.py does. build_cost_hamiltonian chains the whole classical pipeline:
+
+    matrix -> qubo_builder.build_qubo -> ising.qubo_to_ising -> ising_to_sparse_pauli_op
 """
 
 from collections.abc import Iterable
 
+import numpy as np
 from qiskit.quantum_info import SparsePauliOp
 
-from atsp.qaoa.ising import IsingModel
+from atsp.qaoa.ising import IsingModel, qubo_to_ising
+from atsp.qaoa.qubo_builder import build_qubo
 
 
 def z_label(qubits: Iterable[int], num_qubits: int) -> str:
@@ -67,3 +72,28 @@ def ising_to_sparse_pauli_op(ising: IsingModel) -> SparsePauliOp:
             terms.append((z_label([i, j], n), coupling))
 
     return SparsePauliOp.from_list(terms, num_qubits=n)
+
+
+def build_cost_hamiltonian(
+    matrix: np.ndarray, penalty_weight: float | None = None
+) -> SparsePauliOp:
+    """Cost Hamiltonian H_C (real cost units) for this matrix and penalty weight.
+
+    penalty_weight may be omitted only for a 4-location (toy) matrix, where it defaults to
+    qubo_builder.TOY_PENALTY_WEIGHT (20); build_qubo raises ValueError for any other size.
+    """
+    return ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(matrix, penalty_weight)))
+
+
+def identity_mask(cost_op: SparsePauliOp) -> np.ndarray:
+    """True for every term of cost_op that is the identity (no X and no Z on any qubit)."""
+    return ~(cost_op.paulis.z.any(axis=1) | cost_op.paulis.x.any(axis=1))
+
+
+def identity_offset(cost_op: SparsePauliOp) -> float:
+    """Sum of the identity coefficients (real part).
+
+    For a diagonal (I/Z) operator this is the energy of the uniform superposition |+>^n,
+    because every Z term has expectation 0 there.
+    """
+    return float(cost_op.coeffs.real[identity_mask(cost_op)].sum())

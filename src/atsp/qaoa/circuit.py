@@ -1,8 +1,8 @@
 """QAOA circuit construction: cost Hamiltonian -> scaled ansatz -> transpiled circuit, plus the
-helpers that map a flat parameter vector to (betas, gammas).
+helpers that map a flat parameter vector to (betas, gammas) and summarize circuit resources.
 
-    matrix -> build_qubo -> qubo_to_ising -> ising_to_sparse_pauli_op   (= cost_op, real units)
-           -> build_qaoa_circuit                                         (circuit, scale)
+    matrix -> qiskit_operator.build_cost_hamiltonian      (= cost_op, real units)
+           -> build_qaoa_circuit                          (circuit, scale)
 
 Depth: `reps` (Qiskit's name) is the QAOA depth that papers and the reports call p.
 
@@ -20,6 +20,7 @@ Parameter order: Qiskit sorts circuit parameters by name, so a parameter vector 
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 from qiskit import QuantumCircuit, transpile
@@ -27,9 +28,8 @@ from qiskit.circuit import Parameter
 from qiskit.circuit.library import qaoa_ansatz
 from qiskit.quantum_info import SparsePauliOp
 
-from atsp.qaoa.ising import qubo_to_ising
-from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op
-from atsp.qaoa.qubo_builder import build_qubo
+from atsp.eval import metrics
+from atsp.qaoa.qiskit_operator import identity_mask
 
 BASIS_GATES = ["cx", "rz", "sx", "x"]
 # Names qaoa_ansatz gives its two ParameterVectors (Qiskit-defined, hence the Greek letters).
@@ -37,37 +37,12 @@ BETA_NAME = "β"
 GAMMA_NAME = "γ"
 
 
-# ------------------------------------------------------------- cost Hamiltonian
-
-
-def build_cost_hamiltonian(
-    matrix: np.ndarray, penalty_weight: float | None = None
-) -> SparsePauliOp:
-    """Cost Hamiltonian H_C (real cost units) for this matrix and penalty weight.
-
-    penalty_weight may be omitted only for a 4-location (toy) matrix; build_qubo raises
-    ValueError for any other size.
-    """
-    return ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(matrix, penalty_weight)))
-
-
-def _identity_mask(cost_op: SparsePauliOp) -> np.ndarray:
-    """True for every term of cost_op that is the identity (no X and no Z on any qubit)."""
-    return ~(cost_op.paulis.z.any(axis=1) | cost_op.paulis.x.any(axis=1))
-
-
-def identity_offset(cost_op: SparsePauliOp) -> float:
-    """Sum of the identity coefficients (real part).
-
-    For a diagonal (I/Z) operator this is the energy of the uniform superposition |+>^n,
-    because every Z term has expectation 0 there.
-    """
-    return float(cost_op.coeffs.real[_identity_mask(cost_op)].sum())
+# ---------------------------------------------------------------------- scaling
 
 
 def _scale_factor(cost_op: SparsePauliOp) -> float:
     """Largest |coefficient| over the non-identity terms."""
-    scale = float(np.abs(cost_op.coeffs[~_identity_mask(cost_op)]).max(initial=0.0))
+    scale = float(np.abs(cost_op.coeffs[~identity_mask(cost_op)]).max(initial=0.0))
     if scale == 0:
         raise ValueError(
             "cost_op has no non-zero non-identity terms; nothing to optimize."
@@ -153,3 +128,13 @@ def join_params(
             for parameter in circuit.parameters
         ]
     )
+
+
+# -------------------------------------------------------------------- resources
+
+
+def circuit_resources_with_gate_counts(circuit: QuantumCircuit) -> dict[str, Any]:
+    """atsp.eval.metrics.circuit_resources (qubits, depth, gates) plus per-gate counts."""
+    resources = metrics.circuit_resources(circuit)
+    resources["gate_counts"] = dict(circuit.count_ops())
+    return resources

@@ -4,6 +4,13 @@ Milestones 1–3 built and validated the cost Hamiltonian of the four-location t
 (9 qubits). This milestone applies the **same functions** to the real Phnom Penh matrix and
 validates the resulting 16-qubit `SparsePauliOp` on all 65,536 assignments.
 
+> **Later implementation changes (QAOA cleanup).** The mathematics and every number in this
+> milestone are unchanged. Only names and locations moved:
+> `hamiltonian.py` is now `qubo_builder.py`; `build_cost_hamiltonian` lives in
+> `qiskit_operator.py`; `PenaltyAnalysis.lower_bound` / `.candidate` are now
+> `penalty_weight_bound` / `suggested_penalty_weight` (the old names still work, with a
+> deprecation warning). See [`qaoa_api_migration.md`](qaoa_api_migration.md).
+
 ## 1. Why move from four to five locations
 
 The toy matrix is invented: 6 tours, small integers, and an optimum whose bitstring is a
@@ -91,7 +98,7 @@ The 36 transition pairs do not overlap the 48 constraint pairs, so the QUBO has
 | C_max (most expensive valid tour) | 58.823 km |
 | P_min (smallest penalty of an invalid assignment) | 2 |
 | Strict sufficient bound C_max / P_min | **λ > 29.4115** |
-| Provisional candidate, 1.25 × bound | **λ = 36.764375** |
+| Suggested penalty weight (provisional), 1.25 × bound | **λ = 36.764375** |
 
 **Why the bound works.** All distances are non-negative, so C(x) ≥ 0 for every x. An invalid x
 has Q(x) ≥ λP_min. A valid x has no penalty, so Q(x) = C(x) ≤ C_max. If λP_min > C_max, every
@@ -102,7 +109,7 @@ of selected variables is not 4, both a position and a city group are violated, s
 is 4, the deviations within a violated family sum to zero, so at least two groups are violated.
 The enumeration confirms it: 816 assignments have P = 2 and none has P = 1.
 
-Energies with the candidate:
+Energies with the suggested weight:
 
 | Quantity | Energy |
 |---|---:|
@@ -112,8 +119,10 @@ Energies with the candidate:
 | Minimum invalid − minimum valid | **49.22375** |
 | Minimum invalid − maximum valid | 34.48575 |
 
-The candidate is provisional. The 25% margin is an engineering choice, not a theoretical
-constant, and it is **not** claimed to be the best λ for QAOA (section 15).
+The suggested weight is provisional. The 25% margin is an engineering choice, not a theoretical
+constant, and it is **not** claimed to be the best λ for QAOA (section 15). In code it is
+`analyze_penalty(matrix).suggested_penalty_weight` (called `candidate` in the original
+implementation and in `results/qaoa_real/penalty_analysis.json`).
 
 **The bound is conservative.** It ignores that most invalid assignments also have a positive
 route cost. From the full enumeration, the exact thresholds for this matrix are:
@@ -233,7 +242,8 @@ from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op
 
 matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
-penalty_weight = analyze_penalty(matrix).suggested_penalty_weight  # 36.764375, provisional
+# 36.764375, provisional
+penalty_weight = analyze_penalty(matrix).suggested_penalty_weight
 
 cost_op = ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(matrix, penalty_weight)))
 assert cost_op.num_qubits == 16
@@ -241,8 +251,10 @@ assert cost_op.num_qubits == 16
 
 For Gechty, the existing solver already accepts this operator without changes:
 
-- `build_cost_hamiltonian(matrix, penalty_weight)` returns the identical operator. **Always pass
-  `penalty_weight` here:** its own default of 20 is still applied to any matrix.
+- `build_cost_hamiltonian(matrix, penalty_weight)` returns the identical operator (now in
+  `qiskit_operator.py`). `penalty_weight` may be omitted only for the four-location toy, where it
+  defaults to 20; for any other size `build_qubo` raises `ValueError`, so the real matrix always
+  needs an explicit λ.
 - `build_qaoa_circuit(cost_op, reps)` was tried for construction only. It gives 16 qubits,
   2·reps parameters and scale 88.2045. Depth is 96 for p = 1 and 144 for p = 2.
 - `decode_counts(counts, matrix)` decodes the optimal measured string to (2, 4, 3, 1) = 44.085.
@@ -251,14 +263,16 @@ No angles were optimized and no 16-qubit circuit was simulated.
 
 ## 15. Limitations and open points
 
-- **λ needs joint tuning.** The candidate guarantees correct ordering, but a large λ makes the
+- **λ needs joint tuning.** The suggested weight guarantees correct ordering, but a large λ makes the
   route costs a small part of the energy. The toy QAOA runs already showed this: they raised the
   share of valid tours much more than they favoured the cheapest one. Here the valid tours span only
   14.738 km, while energies reach about 3022. Values between about 20 and 37 are worth
   comparing; below 19.5215 some invalid assignments fall below the worst valid tours.
 - **Close optimum.** The second-best tour is only 0.566 km (1.3%) longer, so QAOA may find it hard
   to separate the two.
-- **`solver.build_cost_hamiltonian` still defaults to λ = 20** for any size. It belongs to Gechty
-  and was not changed.
+- **No silent λ default for the real matrix.** `build_cost_hamiltonian` (now
+  `qiskit_operator.build_cost_hamiltonian`) uses λ = 20 only for the four-location toy; any other
+  size without an explicit λ raises `ValueError`, and `run_qaoa` always requires λ. (An earlier
+  version of this document said the default applied to any size; that was not accurate.)
 - **The exhaustive checks stop at 16 variables.** `analyze_penalty` rejects larger problems.
 - Distances are a fixed snapshot from the routing server. Traffic and time are not modelled.

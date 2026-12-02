@@ -10,7 +10,6 @@ from atsp.qaoa.encoding import (
     encode_tour,
     is_valid_assignment,
 )
-from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.ising import (
     IsingModel,
     bits_to_spins,
@@ -18,6 +17,7 @@ from atsp.qaoa.ising import (
     qubo_to_ising,
 )
 from atsp.qaoa.qubo import QUBO
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 
 TOL = 1e-9
 

@@ -9,7 +9,7 @@ its energy classically.
 
 This module builds the classical QUBO only. ising.qubo_to_ising and
 qiskit_operator.ising_to_sparse_pauli_op turn it into the QAOA cost Hamiltonian
-(circuit.build_cost_hamiltonian chains all three).
+(qiskit_operator.build_cost_hamiltonian chains all three).
 
 Why lambda = 20 is safe for the toy matrix: all distances are >= 0, so C(x) >= 0 for every
 x. An invalid x breaks at least one one-hot equality, and the penalties are sums of squared

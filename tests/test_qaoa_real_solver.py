@@ -17,10 +17,8 @@ from atsp.core import (
     tour_cost,
 )
 from atsp.qaoa import real_experiment as experiment
+from atsp.qaoa.circuit import build_qaoa_circuit
 from atsp.qaoa.encoding import all_assignments, encode_tour, variable_index
-from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
-from atsp.qaoa.penalty import analyze_penalty
-from atsp.qaoa.circuit import build_cost_hamiltonian, build_qaoa_circuit
 from atsp.qaoa.optimizer import (
     CONVERGED,
     MAX_EVALUATIONS,
@@ -29,6 +27,9 @@ from atsp.qaoa.optimizer import (
     expected_energy,
     optimize,
 )
+from atsp.qaoa.penalty import analyze_penalty
+from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.solver import decode_counts, run_qaoa, sample_counts
 
 N = 5

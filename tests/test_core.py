@@ -128,6 +128,7 @@ MODULES = [
     "atsp.qaoa.qubo_builder",
     "atsp.qaoa.circuit",
     "atsp.qaoa.optimizer",
+    "atsp.qaoa.primitives",
     "atsp.qaoa.solver",
     "atsp.grover",
     "atsp.grover.encoding",

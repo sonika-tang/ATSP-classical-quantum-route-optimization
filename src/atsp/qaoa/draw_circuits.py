@@ -23,12 +23,12 @@ from qiskit.quantum_info import SparsePauliOp
 
 from atsp.core import RESULTS_DIR, TOY_MATRIX_PATH, load_matrix
 from atsp.qaoa.circuit import (
-    build_cost_hamiltonian,
     build_qaoa_ansatz,
+    circuit_resources_with_gate_counts,
     transpile_to_basis,
 )
 from atsp.qaoa.optimizer import optimize
-from atsp.qaoa.solver import circuit_resources_with_gate_counts
+from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
 
 CIRCUITS_DIR = RESULTS_DIR / "circuits"
 TEXT_FOLD = 120  # characters per line of the text diagram

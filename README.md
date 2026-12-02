@@ -57,7 +57,8 @@ atsp-quantum/
 │   ├── core.py             SHARED: load_matrix, tour_cost, all_tours, is_valid_tour
 │   ├── data_fetch.py       fetch the Phnom Penh distance matrix
 │   ├── bruteforce.py       exact solver
-│   ├── qaoa/               qubo_builder.py, circuit.py, optimizer.py, solver.py, ...
+│   ├── qaoa/               qubo_builder.py, qiskit_operator.py, circuit.py, optimizer.py,
+│   │                       primitives.py, solver.py, real_experiment.py, ...
 │   ├── grover/             encoding.py, oracle.py, diffuser.py, solver.py
 │   └── eval/               metrics.py
 ├── notebooks/              experiments and plots
@@ -67,7 +68,7 @@ atsp-quantum/
     ├── test_data_files.py  format checks for everything in data/
     ├── test_data_fetch.py
     ├── test_bruteforce.py
-    ├── test_qaoa.py
+    ├── test_qaoa_*.py      QUBO, Ising, operator, circuit, optimizer, solver, experiment
     ├── test_grover.py
     └── test_metrics.py
 ```
@@ -132,3 +133,23 @@ pytest tests/test_core.py -k tour_cost   # only tests whose name contains "tour_
 `tests/test_core.py` also checks that every module imports. A module that does not import breaks the build
 for everyone. `tests/test_data_files.py` checks the data files against `data/README.md`. Its checks show as
 skipped (`s`) until the real data exists.
+
+CI also runs Ruff (version pinned in `requirements-dev.txt`):
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+```
+
+## QAOA experiments and simulators
+
+```bash
+python -m atsp.qaoa.real_experiment --output DIR                        # Aer simulator (default)
+python -m atsp.qaoa.real_experiment --output DIR --simulator reference  # historical primitives
+```
+
+`run_qaoa(..., simulator="aer" | "reference")` selects the simulator; explicit `estimator=` /
+`sampler=` objects can be passed instead. Existing result files are never overwritten. See
+`docs/qaoa_cleanup_and_backend_maintenance.md` for reproducibility and the result schema, and
+`docs/qaoa_api_migration.md` for renamed functions.

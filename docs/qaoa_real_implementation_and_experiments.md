@@ -48,8 +48,9 @@ $$
 ## 3. Penalty weight
 
 **[Theory]** λ > C_max / P_min = 58.823 / 2 = 29.4115 is sufficient for every valid assignment to
-lie below every invalid one. The provisional candidate is 1.25 × that bound, 36.764375
-(`analyze_penalty`).
+lie below every invalid one. The suggested penalty weight (provisional) is 1.25 × that bound,
+36.764375 (`analyze_penalty(...).suggested_penalty_weight`, stored as `candidate` in the
+schema-1 file `results/qaoa_real/penalty_analysis.json`).
 
 **[Validated]** `verify_energy_spectrum` rebuilt the operator for each λ and evaluated all 65,536
 energies. In all cases the ground state is the optimal route and every valid assignment is below
@@ -80,8 +81,16 @@ from atsp.qaoa.solver import run_qaoa
 matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
 penalty_weight = analyze_penalty(matrix).suggested_penalty_weight
 
-run = run_qaoa(matrix, penalty_weight=penalty_weight, reps=1, restarts=1, shots=4096, seed=0, maxiter=60)
-print(run.report())                       # optimizer outcome, angles, scale, energies
+run = run_qaoa(
+    matrix,
+    penalty_weight=penalty_weight,
+    reps=1,
+    restarts=1,
+    shots=4096,
+    seed=0,
+    maxiter=60,
+)
+print(run.report())  # optimizer outcome, angles, scale, energies
 print(run.metrics["best_tour"], run.metrics["best_cost"])
 ```
 
@@ -150,7 +159,8 @@ check the conversion. A normalized γ means a different physical evolution for e
 
 ## 9. Optimizer and convergence reporting
 
-COBYLA on the exact `StatevectorEstimator` energy, with seeded random starts (β in [0, π], γ in
+COBYLA on the exact expected energy (the experiments below used `StatevectorEstimator`; the
+current default is Aer, see section 10), with seeded random starts (β in [0, π], γ in
 [0, 2π]). `initial_betas` / `initial_gammas` set the first start. `maxiter` is the number of objective
 evaluations allowed per restart.
 
@@ -172,11 +182,17 @@ Sampling uses `StatevectorSampler` (4096 shots). `decode_counts` reverses each s
 rightmost), rejects invalid assignments, and scores valid routes with `tour_cost`. The penalized
 energy is never used as a distance.
 
-> **Simulator change (after these experiments).** The code now uses Qiskit Aer's `EstimatorV2` and
-> `SamplerV2` (statevector method) instead of `StatevectorEstimator` / `StatevectorSampler`.
-> Energies are identical (exact, precision 0); one 16-qubit evaluation drops from about 0.6–1.0 s
-> to about 0.05 s. Sampled counts for a given seed differ, because Aer uses a different random
-> generator. The files in `results/qaoa_real/` were produced with the old primitives.
+> **Simulator change (after these experiments).** The code now defaults to Qiskit Aer's
+> `EstimatorV2` and `SamplerV2` (statevector method) instead of `StatevectorEstimator` /
+> `StatevectorSampler`. Energies agree to about 1e-11 (both exact, precision 0); one 16-qubit
+> evaluation drops from about 0.6–1.0 s to about 0.05–0.1 s. Sampled counts and COBYLA paths for a
+> given seed differ, because Aer uses a different random generator and COBYLA amplifies
+> 1e-12 energy differences. The files in `results/qaoa_real/` were produced with the old
+> primitives. They stay reproducible: `run_qaoa(..., simulator="reference")`,
+> `python -m atsp.qaoa.real_experiment --simulator reference` and
+> `real_experiment.rerun_from_record` select them again. Re-running recorded runs this way
+> reproduced every stored field (see
+> [`qaoa_cleanup_and_backend_maintenance.md`](qaoa_cleanup_and_backend_maintenance.md)).
 
 **[Validated]** all 24 routes decode with their distance. Empty, missing-city, duplicate-city,
 empty-position and shared-position strings get no route and no cost. Reading the optimal string without
@@ -293,3 +309,8 @@ It has not been tested separately.
 Suggested next steps: more seeds and restarts, a larger p = 2 budget, starting p = 2 from the best p = 1
 angles (`initial_betas` / `initial_gammas`), and checking whether distance preference improves for p ≥ 3 or with a
 constraint-preserving mixer.
+
+> **Since these experiments:** starting each depth from the previous one is implemented as layerwise
+> INTERP initialization (`run_qaoa(..., initialization="layerwise")`, `optimizer.optimize_layerwise`).
+> It has a 16-qubit smoke test but has **not** been used in the penalty experiment, so no result above
+> depends on it.

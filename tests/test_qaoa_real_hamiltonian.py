@@ -37,11 +37,11 @@ from atsp.qaoa.encoding import (
     variable_city_position,
     variable_index,
 )
-from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.ising import calculate_ising_energy, qubo_to_ising
 from atsp.qaoa.objective import calculate_route_cost, route_cost_qubo
 from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 
 N = 5  # locations
 M = 4  # non-start cities = positions
@@ -282,7 +282,10 @@ def test_penalty_analysis(analysis, real):
     assert analysis.min_invalid_penalty == 2
     assert analysis.penalty_weight_bound == pytest.approx(29.4115)
     assert analysis.suggested_penalty_weight == pytest.approx(36.764375)
-    assert analysis.suggested_penalty_weight * analysis.min_invalid_penalty > analysis.max_valid_cost
+    assert (
+        analysis.suggested_penalty_weight * analysis.min_invalid_penalty
+        > analysis.max_valid_cost
+    )
 
 
 def test_penalty_analysis_rejects_bad_input(real):

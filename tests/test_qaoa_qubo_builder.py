@@ -10,8 +10,8 @@ from atsp.bruteforce import solve_brute_force
 from atsp.core import TOY_MATRIX_PATH, all_tours, is_valid_tour, load_matrix, tour_cost
 from atsp.qaoa.constraints import calculate_city_penalty, calculate_position_penalty
 from atsp.qaoa.encoding import decode_assignment, encode_tour, is_valid_assignment
-from atsp.qaoa.qubo_builder import TOY_PENALTY_WEIGHT, build_qubo, calculate_qubo_energy
 from atsp.qaoa.objective import calculate_route_cost
+from atsp.qaoa.qubo_builder import TOY_PENALTY_WEIGHT, build_qubo, calculate_qubo_energy
 
 LAMBDA = 20
 

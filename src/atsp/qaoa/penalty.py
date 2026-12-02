@@ -15,9 +15,17 @@ invalid assignments. Why:
 The bound is sufficient, not necessary: it ignores that most invalid assignments also have
 C(x) > 0. The suggested weight (margin * bound) is a provisional engineering choice, not the best
 lambda for QAOA: a larger lambda also makes the route costs a smaller part of the energy.
+
+Field names: penalty_weight_bound and suggested_penalty_weight were called lower_bound and
+candidate before the cleanup (results/qaoa_real/penalty_analysis.json still uses those).
+PenaltyAnalysis.from_dict reads both spellings; to_dict writes the current names and, by
+default, the legacy ones as aliases. The legacy attributes remain as deprecated properties.
 """
 
-from dataclasses import dataclass
+import warnings
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, fields
+from typing import Any
 
 import numpy as np
 
@@ -28,6 +36,12 @@ from atsp.qaoa.encoding import all_assignments, num_variables
 
 MAX_VARIABLES = 16  # 2^16 = 65,536 assignments; 6 locations would already need 2^25
 DEFAULT_MARGIN = 1.25  # 25% above the sufficient bound
+
+# Legacy field name -> current field name (results written before the cleanup).
+LEGACY_FIELD_NAMES = {
+    "lower_bound": "penalty_weight_bound",
+    "candidate": "suggested_penalty_weight",
+}
 
 
 @dataclass(frozen=True)
@@ -43,6 +57,61 @@ class PenaltyAnalysis:
     penalty_weight_bound: float  # C_max / P_min; lambda must be strictly larger
     margin: float
     suggested_penalty_weight: float  # margin * penalty_weight_bound
+
+    @property
+    def lower_bound(self) -> float:
+        """Deprecated name of penalty_weight_bound."""
+        warnings.warn(
+            "PenaltyAnalysis.lower_bound is deprecated; use penalty_weight_bound.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.penalty_weight_bound
+
+    @property
+    def candidate(self) -> float:
+        """Deprecated name of suggested_penalty_weight."""
+        warnings.warn(
+            "PenaltyAnalysis.candidate is deprecated; use suggested_penalty_weight.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.suggested_penalty_weight
+
+    def to_dict(self, legacy_aliases: bool = True) -> dict[str, Any]:
+        """JSON-friendly dict with the current field names.
+
+        With legacy_aliases, lower_bound and candidate are added with the same values, so
+        readers written for the old files keep working.
+        """
+        data = asdict(self)
+        if legacy_aliases:
+            for legacy, current in LEGACY_FIELD_NAMES.items():
+                data[legacy] = data[current]
+        return data
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "PenaltyAnalysis":
+        """Inverse of to_dict; also reads the legacy names.
+
+        Raises ValueError if a current and a legacy name are both present with different
+        values, or if a field is missing.
+        """
+        values = dict(data)
+        for legacy, current in LEGACY_FIELD_NAMES.items():
+            if legacy not in values:
+                continue
+            old = values.pop(legacy)
+            if current in values and values[current] != old:
+                raise ValueError(
+                    f"{legacy} = {old} contradicts {current} = {values[current]}."
+                )
+            values.setdefault(current, old)
+        names = [f.name for f in fields(cls)]
+        missing = [name for name in names if name not in values]
+        if missing:
+            raise ValueError(f"Penalty analysis is missing {missing}.")
+        return cls(**{name: values[name] for name in names})
 
 
 def analyze_penalty(

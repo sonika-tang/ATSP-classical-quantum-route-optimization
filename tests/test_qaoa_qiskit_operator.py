@@ -8,9 +8,9 @@ from qiskit.quantum_info import SparsePauliOp
 
 from atsp.core import TOY_MATRIX_PATH, all_tours, load_matrix, tour_cost
 from atsp.qaoa.encoding import all_assignments, decode_assignment, encode_tour
-from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.ising import IsingModel, calculate_ising_energy, qubo_to_ising
 from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op, z_label
+from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 
 TOL = 1e-9
 N = 9
