@@ -32,15 +32,16 @@ precision 0, so <H_C> is exact); simulator="reference" selects qiskit's Statevec
 or pass any V2 estimator explicitly.
 """
 
+import math
+import time
 import warnings
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from qiskit import QuantumCircuit
 from qiskit.primitives import BaseEstimatorV2
 from qiskit.quantum_info import SparsePauliOp
-from scipy.optimize import OptimizeResult, minimize
 
 from atsp.qaoa.circuit import (
     BETA_NAME,
@@ -50,9 +51,29 @@ from atsp.qaoa.circuit import (
     parameter_kind,
     split_params,
 )
+from atsp.qaoa.optimizers import (
+    CONVERGED,
+    MAX_EVALUATIONS,
+    MAX_ITERATIONS,
+    OTHER_TERMINATION,
+    RUNNERS,
+    CobylaConfig,
+    ObjectiveEvaluator,
+    OptimizerConfig,
+    SpsaConfig,
+    classify_termination,
+)
 from atsp.qaoa.primitives import make_estimator, resolve_simulator
 
-OPTIMIZER = "COBYLA"
+__all__ = [
+    "CONVERGED",
+    "MAX_EVALUATIONS",
+    "MAX_ITERATIONS",
+    "OTHER_TERMINATION",
+    "classify_termination",
+]
+
+OPTIMIZER = "COBYLA"  # the default optimizer (see optimizers.OptimizerName for all)
 BETA_RANGE = (0.0, np.pi)  # the RX(2 beta) mixer repeats every pi in beta
 GAMMA_RANGE = (0.0, 2 * np.pi)
 
@@ -62,11 +83,6 @@ LAYERWISE_INIT = (
     "layerwise"  # optimize_layerwise: p = 1, 2, ..., each from INTERP of the last
 )
 INITIALIZATIONS = (RANDOM_INIT, LAYERWISE_INIT)
-
-# How an optimizer run ended (OptimizerRun.termination).
-CONVERGED = "converged"
-MAX_EVALUATIONS = "max_evaluations"
-OTHER_TERMINATION = "other"
 
 Seed = int | np.random.SeedSequence | None
 
@@ -94,28 +110,34 @@ def expected_energy(
 
 @dataclass(frozen=True)
 class OptimizerRun:
-    """One COBYLA run (one restart). Returning parameters does NOT mean it converged."""
+    """One optimizer run (one restart). Returning parameters does NOT mean it converged.
+
+    energy is the shared objective at `params`: the value recorded when the optimizer
+    evaluated that point, or, if it never did (SPSA, Adam or a budget stop), an independent
+    evaluation after the run (energy_source = "verified"). The optimizer's own report of its
+    best value is never used.
+    """
 
     initial_params: np.ndarray  # circuit.parameters order
     params: np.ndarray  # circuit.parameters order
     initial_energy: float
     energy: float  # final objective value (physical units)
-    nfev: int
-    success: bool  # as reported by scipy
+    nfev: int  # objective evaluations E(theta)
+    success: bool  # as reported by the optimizer
     status: int
     message: str
-    termination: str  # CONVERGED, MAX_EVALUATIONS or OTHER_TERMINATION
-
-
-def classify_termination(
-    result: OptimizeResult, maxiter: int, history: Sequence[float]
-) -> str:
-    """CONVERGED only if scipy reports success and every evaluated energy was finite."""
-    if result.success and np.isfinite(history).all():
-        return CONVERGED
-    if not result.success and result.nfev >= maxiter:
-        return MAX_EVALUATIONS
-    return OTHER_TERMINATION
+    termination: str  # CONVERGED, MAX_EVALUATIONS, MAX_ITERATIONS or OTHER_TERMINATION
+    optimizer: str = OPTIMIZER
+    config: dict = field(default_factory=dict)  # optimizers.<Name>Config.to_dict()
+    iterations: int | None = None
+    gradient_evaluations: int = 0
+    gradient_circuit_executions: int = 0
+    circuit_executions: int | None = None  # charged against `budget`
+    primitive_calls: int | None = None
+    budget: int | None = None
+    energy_source: str = "recorded"  # or "verified"
+    optimizer_seed: int | None = None  # SPSA's perturbation seed
+    execution_time_s: float | None = None
 
 
 @dataclass
@@ -179,10 +201,14 @@ class QAOAOptimizationResult:
         return [len(history) for history in self.energy_history]
 
 
-def _random_initial_point(
+def random_initial_point(
     circuit: QuantumCircuit, rng: np.random.Generator
 ) -> np.ndarray:
-    """beta from BETA_RANGE, gamma from GAMMA_RANGE, in circuit.parameters order."""
+    """beta from BETA_RANGE, gamma from GAMMA_RANGE, in circuit.parameters order.
+
+    optimize draws restart starts with this from default_rng(seed); experiments that must give
+    several optimizers the same start draw it the same way.
+    """
     point = []
     for parameter in circuit.parameters:
         low, high = (
@@ -192,19 +218,7 @@ def _random_initial_point(
     return np.array(point)
 
 
-def _recorded_energy(
-    params: np.ndarray, points: Sequence[np.ndarray], history: Sequence[float]
-) -> float | None:
-    """The energy this run evaluated at params, or None if params was never evaluated.
-
-    OptimizerRun.energy comes from here, not from scipy's result.fun: COBYLA reports a NaN or
-    +inf objective as fun = 1e30 and -inf as fun = -1.8e308, finite numbers that would hide
-    the failure (and -1.8e308 would win the best-run selection).
-    """
-    for point, energy in zip(reversed(points), reversed(history), strict=True):
-        if np.array_equal(point, params):
-            return energy
-    return None
+_random_initial_point = random_initial_point  # former private name (tests import it)
 
 
 def optimize(
@@ -218,69 +232,124 @@ def optimize(
     simulator: str | None = None,
     initial_betas: Sequence[float] | None = None,
     initial_gammas: Sequence[float] | None = None,
+    optimizer: OptimizerConfig | None = None,
 ) -> QAOAOptimizationResult:
-    """Minimize expected_energy with COBYLA from `restarts` seeded random starts; keep the best.
+    """Minimize expected_energy from `restarts` seeded starts; keep the best.
 
-    Pass the UNSCALED cost_op so energies are in real cost units. maxiter is COBYLA's limit on
-    objective evaluations per restart. With initial_betas and initial_gammas (one per layer,
-    normalized gammas) the first restart starts there; later restarts are random. seed may be
-    an int or a np.random.SeedSequence. Give either an estimator or a simulator name
-    (primitives.SIMULATORS), not both; neither means Aer.
+    optimizer: an optimizers.<Name>Config (default CobylaConfig(), the original behaviour).
+    maxiter is the per-restart budget of CIRCUIT EXECUTIONS shared by every optimizer (for
+    COBYLA: its maximum number of objective evaluations, as before).
+
+    Pass the UNSCALED cost_op so energies are in real cost units. With initial_betas and
+    initial_gammas (one per layer, normalized gammas) the first restart starts there; later
+    restarts are random. Start points depend only on `seed`, never on the optimizer, so every
+    optimizer gets the same starts. seed may be an int or a np.random.SeedSequence. Give either
+    an estimator or a simulator name (primitives.SIMULATORS), not both; neither means Aer.
     """
     if restarts < 1:
         raise ValueError(f"restarts must be at least 1, got {restarts}.")
+    if maxiter < 1:
+        raise ValueError(f"maxiter (evaluation budget) must be >= 1, got {maxiter}.")
     if (initial_betas is None) != (initial_gammas is None):
         raise ValueError("Pass both initial_betas and initial_gammas, or neither.")
+    config = CobylaConfig() if optimizer is None else optimizer
     name = resolve_simulator(simulator, estimator)
     start = None
     if initial_betas is not None and initial_gammas is not None:
         start = join_params(circuit, initial_betas, initial_gammas)
-    rng = np.random.default_rng(seed)
+    root = (
+        seed
+        if isinstance(seed, np.random.SeedSequence)
+        else np.random.SeedSequence(seed)
+    )
+    rng = np.random.default_rng(
+        root
+    )  # start points: the same stream as default_rng(seed)
     estimator = make_estimator(name) if estimator is None else estimator
 
     histories: list[list[float]] = []
     runs: list[OptimizerRun] = []
 
     for restart in range(restarts):
-        history: list[float] = []
-        points: list[np.ndarray] = []
-
-        def objective(
-            params: np.ndarray,
-            history: list[float] = history,
-            points: list[np.ndarray] = points,
-        ) -> float:
-            energy = expected_energy(circuit, params, cost_op, estimator)
-            history.append(energy)
-            points.append(np.array(params, dtype=float))
-            return energy
-
         if restart == 0 and start is not None:
             x0 = start
         else:
             x0 = _random_initial_point(circuit, rng)
-        result = minimize(objective, x0, method=OPTIMIZER, options={"maxiter": maxiter})
-        params = np.array(result.x, dtype=float)
-        energy = _recorded_energy(params, points, history)
-        if energy is None:  # not an evaluated point (not expected from COBYLA)
-            energy = expected_energy(circuit, params, cost_op, estimator)
-
-        histories.append(history)
-        runs.append(
-            OptimizerRun(
-                initial_params=np.array(x0, dtype=float),
-                params=params,
-                initial_energy=history[0],
-                energy=energy,
-                nfev=int(result.nfev),
-                success=bool(result.success),
-                status=int(result.status),
-                message=str(result.message),
-                termination=classify_termination(result, maxiter, history),
+        optimizer_seed = None
+        if isinstance(config, SpsaConfig):  # own stream, so start points stay identical
+            optimizer_seed = (
+                config.seed
+                if config.seed is not None
+                else int(root.spawn(1)[0].generate_state(1)[0])
             )
+        run, history = _run_once(
+            circuit, cost_op, estimator, config, x0, maxiter, optimizer_seed
         )
+        runs.append(run)
+        histories.append(history)
 
     return QAOAOptimizationResult(runs=runs, energy_history=histories)
+
+
+def _run_once(
+    circuit, cost_op, estimator, config, x0, budget, optimizer_seed
+) -> tuple[OptimizerRun, list[float]]:
+    """One restart through the shared ObjectiveEvaluator: (run, every evaluated energy)."""
+    evaluator = ObjectiveEvaluator(circuit, cost_op, estimator, budget)
+    started = time.perf_counter()
+    outcome = RUNNERS[config.name](
+        config,
+        evaluator,
+        np.array(x0, dtype=float),
+        np.random.default_rng(optimizer_seed),
+    )
+    elapsed = time.perf_counter() - started
+
+    params = np.asarray(outcome.params, dtype=float)
+    termination, message, success = (
+        outcome.termination,
+        outcome.message,
+        outcome.success,
+    )
+    energy_source = "recorded"
+    if params.shape != (circuit.num_parameters,) or not np.isfinite(params).all():
+        energy = (
+            math.nan
+        )  # never selected as best (best_run ignores non-finite energies)
+        termination, success = OTHER_TERMINATION, False
+        message = f"Invalid final parameters {params.tolist()}. {message}"
+    else:
+        energy = evaluator.recorded_energy(params)
+        if energy is None:  # the optimizer never evaluated its own answer: check it now
+            energy = expected_energy(circuit, params, cost_op, estimator)
+            energy_source = "verified"
+    initial_energy = evaluator.recorded_energy(np.array(x0, dtype=float))
+    if initial_energy is None:
+        initial_energy = evaluator.history[0] if evaluator.history else math.nan
+
+    run = OptimizerRun(
+        initial_params=np.array(x0, dtype=float),
+        params=params,
+        initial_energy=initial_energy,
+        energy=energy,
+        nfev=evaluator.objective_evaluations,
+        success=success,
+        status=outcome.status,
+        message=message,
+        termination=termination,
+        optimizer=str(config.name),
+        config=config.to_dict(),
+        iterations=outcome.iterations,
+        gradient_evaluations=evaluator.gradient_evaluations,
+        gradient_circuit_executions=evaluator.gradient_circuit_executions,
+        circuit_executions=evaluator.circuit_executions,
+        primitive_calls=evaluator.primitive_calls,
+        budget=budget,
+        energy_source=energy_source,
+        optimizer_seed=optimizer_seed,
+        execution_time_s=elapsed,
+    )
+    return run, evaluator.history
 
 
 # ------------------------------------------------------- layerwise initialization
@@ -341,6 +410,7 @@ def optimize_layerwise(
     estimator: BaseEstimatorV2 | None = None,
     simulator: str | None = None,
     deeper_restarts: int | None = None,
+    optimizer: OptimizerConfig | None = None,
 ) -> list[LayerwiseStep]:
     """Optimize p = 1 .. max_reps, starting each p > 1 from INTERP of the previous best angles.
 
@@ -367,6 +437,7 @@ def optimize_layerwise(
             estimator=estimator,
             initial_betas=None if start is None else start[0],
             initial_gammas=None if start is None else start[1],
+            optimizer=optimizer,
         )
         steps.append(LayerwiseStep(reps, circuit, scale, optimization))
         start = interpolate_angles(*split_params(circuit, optimization.best_params))

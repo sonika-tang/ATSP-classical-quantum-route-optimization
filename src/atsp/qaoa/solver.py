@@ -39,13 +39,13 @@ from atsp.qaoa.encoding import decode_assignment, is_valid_assignment, num_varia
 from atsp.qaoa.optimizer import (
     INITIALIZATIONS,
     LAYERWISE_INIT,
-    OPTIMIZER,
     RANDOM_INIT,
     LayerwiseStep,
     QAOAOptimizationResult,
     optimize,
     optimize_layerwise,
 )
+from atsp.qaoa.optimizers import OptimizerConfig
 from atsp.qaoa.primitives import (
     make_estimator,
     make_sampler,
@@ -255,13 +255,23 @@ class QAOARunResult:
             "scale": self.scale,
             "seed": self.seed,
             "simulator": self.simulator.get("simulator"),
-            "optimizer": OPTIMIZER,
+            "optimizer": run.optimizer,
+            "optimizer_config": run.config,
             "initialization": self.initialization,
             "success": run.success,
             "status": run.status,
             "message": run.message,
             "termination": run.termination,
-            "nfev": run.nfev,  # of the best restart
+            "nfev": run.nfev,  # objective evaluations of the best restart
+            "iterations": run.iterations,
+            "gradient_evaluations": run.gradient_evaluations,
+            "gradient_circuit_executions": run.gradient_circuit_executions,
+            "circuit_executions": run.circuit_executions,  # charged against the budget
+            "primitive_calls": run.primitive_calls,
+            "evaluation_budget": run.budget,
+            "energy_source": run.energy_source,
+            "optimizer_seed": run.optimizer_seed,
+            "optimizer_time_s": run.execution_time_s,
             "total_evaluations": self.optimization.num_evaluations,  # all restarts, this p
             "chain_evaluations": self.chain_evaluations,  # including shallower layerwise depths
             "betas": self.betas.tolist(),
@@ -288,8 +298,12 @@ def run_qaoa(
     simulator: str | None = None,
     estimator: BaseEstimatorV2 | None = None,
     sampler: BaseSamplerV2 | None = None,
+    optimizer: OptimizerConfig | None = None,
 ) -> QAOARunResult:
     """Cost Hamiltonian -> circuit -> optimize -> sample the best angles -> decode -> metrics.
+
+    optimizer: an optimizers.<Name>Config; default COBYLA (the original behaviour). maxiter is
+    the per-restart budget of circuit executions shared by every optimizer.
 
     `reps` is the QAOA depth p. penalty_weight is required (no toy default here); None raises
     ValueError. initialization: RANDOM_INIT optimizes depth p from seeded random starts (or
@@ -331,6 +345,7 @@ def run_qaoa(
             maxiter=maxiter,
             seed=seed,
             estimator=estimator,
+            optimizer=optimizer,
         )
         circuit, scale, optimization = (
             layers[-1].circuit,
@@ -348,6 +363,7 @@ def run_qaoa(
             estimator=estimator,
             initial_betas=initial_betas,
             initial_gammas=initial_gammas,
+            optimizer=optimizer,
         )
     counts = sample_counts(circuit, optimization.best_params, shots, sampler=sampler)
     decoded = decode_counts(counts, matrix)
