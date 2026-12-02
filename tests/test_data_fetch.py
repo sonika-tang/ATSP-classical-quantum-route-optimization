@@ -12,7 +12,9 @@ from atsp import data_fetch
 from atsp.core import load_matrix
 
 # Three fake locations. The spaces after the commas mimic the real locations.csv.
-LOCATIONS_CSV = "name,lat,lon\nStart,11.60, 104.90\nMarket, 11.57, 104.92\nPalace,11.56,104.93\n"
+LOCATIONS_CSV = (
+    "name,lat,lon\nStart,11.60, 104.90\nMarket, 11.57, 104.92\nPalace,11.56,104.93\n"
+)
 NAMES = ["Start", "Market", "Palace"]
 
 # Asymmetric distances in METERS, row = from, column = to (as OSRM returns them).
@@ -147,7 +149,9 @@ def test_counts_asymmetric_pairs(paths, fake_server, capsys):
 
 
 def test_symmetric_matrix_warns_but_saves(paths, fake_server):
-    fake_server.response = FakeResponse(ok_payload([[0, 1000, 2000], [1000, 0, 3000], [2000, 3000, 0]]))
+    fake_server.response = FakeResponse(
+        ok_payload([[0, 1000, 2000], [1000, 0, 3000], [2000, 3000, 0]])
+    )
     with pytest.warns(UserWarning, match="symmetric"):
         data_fetch.fetch_matrix(**paths)
     assert paths["matrix_path"].exists()
@@ -159,15 +163,26 @@ def test_symmetric_matrix_warns_but_saves(paths, fake_server):
 @pytest.mark.parametrize(
     "response, expected_in_message",
     [
-        (FakeResponse({"code": "InvalidQuery", "message": "Query string malformed"}), "InvalidQuery"),
+        (
+            FakeResponse({"code": "InvalidQuery", "message": "Query string malformed"}),
+            "InvalidQuery",
+        ),
         (FakeResponse({"code": "NoTable", "message": "No table found"}), "NoTable"),
-        (FakeResponse(None, status_code=429, text="Too Many Requests"), "Too Many Requests"),
+        (
+            FakeResponse(None, status_code=429, text="Too Many Requests"),
+            "Too Many Requests",
+        ),
         (FakeResponse({"code": "InvalidUrl"}, status_code=400), "400"),
-        (FakeResponse(None, status_code=200, text="<html>oops</html>"), "<html>oops</html>"),
+        (
+            FakeResponse(None, status_code=200, text="<html>oops</html>"),
+            "<html>oops</html>",
+        ),
     ],
     ids=["invalid-query", "no-table", "http-429", "http-400", "not-json"],
 )
-def test_bad_response_raises_and_saves_nothing(paths, fake_server, response, expected_in_message):
+def test_bad_response_raises_and_saves_nothing(
+    paths, fake_server, response, expected_in_message
+):
     fake_server.response = response
     with pytest.raises(data_fetch.OSRMError, match=expected_in_message):
         data_fetch.fetch_matrix(**paths)
@@ -176,7 +191,9 @@ def test_bad_response_raises_and_saves_nothing(paths, fake_server, response, exp
 
 
 def test_null_distance_raises(paths, fake_server):
-    fake_server.response = FakeResponse(ok_payload([[0, None, 4200], [2300, 0, 1250], [3900, 1250, 0]]))
+    fake_server.response = FakeResponse(
+        ok_payload([[0, None, 4200], [2300, 0, 1250], [3900, 1250, 0]])
+    )
     with pytest.raises(ValueError, match="move that point closer to a road") as error:
         data_fetch.fetch_matrix(**paths)
     assert "'Start' -> 'Market'" in str(error.value)
@@ -184,7 +201,9 @@ def test_null_distance_raises(paths, fake_server):
 
 
 def test_nonzero_diagonal_raises(paths, fake_server):
-    fake_server.response = FakeResponse(ok_payload([[0, 1500, 4200], [2300, 7, 1250], [3900, 1250, 0]]))
+    fake_server.response = FakeResponse(
+        ok_payload([[0, 1500, 4200], [2300, 7, 1250], [3900, 1250, 0]])
+    )
     with pytest.raises(ValueError, match="Diagonal"):
         data_fetch.fetch_matrix(**paths)
     assert not paths["matrix_path"].exists()
@@ -197,7 +216,9 @@ def test_wrong_shape_raises(paths, fake_server):
 
 
 def test_zero_distance_between_different_locations_raises(paths, fake_server):
-    fake_server.response = FakeResponse(ok_payload([[0, 0, 4200], [2300, 0, 1250], [3900, 1250, 0]]))
+    fake_server.response = FakeResponse(
+        ok_payload([[0, 0, 4200], [2300, 0, 1250], [3900, 1250, 0]])
+    )
     with pytest.raises(ValueError, match="same road point"):
         data_fetch.fetch_matrix(**paths)
 
@@ -215,7 +236,9 @@ def test_meta_contents(paths, fake_server):
     assert meta["metric"] == "distance"
     assert meta["units"] == "km"
     # Request URL is stored without the coordinates.
-    assert meta["request_url"].startswith("https://router.project-osrm.org/table/v1/driving/")
+    assert meta["request_url"].startswith(
+        "https://router.project-osrm.org/table/v1/driving/"
+    )
     assert "104.9" not in meta["request_url"] and "11.6" not in meta["request_url"]
     # fetched_at is an ISO timestamp with a timezone offset.
     assert datetime.fromisoformat(meta["fetched_at"]).tzinfo is not None
@@ -226,7 +249,15 @@ def test_meta_contents(paths, fake_server):
         {"name": "Palace", "lat": 11.56, "lon": 104.93},
     ]
     # Same keys that tests/test_data_files.py requires of the real file.
-    assert {"source", "attribution", "fetched_at", "profile", "metric", "units", "locations"} <= meta.keys()
+    assert {
+        "source",
+        "attribution",
+        "fetched_at",
+        "profile",
+        "metric",
+        "units",
+        "locations",
+    } <= meta.keys()
 
 
 def test_real_locations_file_builds_a_valid_url():

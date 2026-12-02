@@ -1,27 +1,23 @@
 """Exact classical solver: check every tour (core.all_tours + core.tour_cost) and return
 the optimal tour and its cost. This is the reference answer the quantum solvers are compared against."""
 
-
 import csv
 from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from atsp.core import (
-    PHNOM_PENH_MATRIX_PATH,
-    RESULTS_DIR,
     START,
+    Tour,
     all_tours,
-    load_matrix,
+    check_matrix,
     is_valid_tour,
     tour_cost,
-    check_matrix,
-    Tour
 )
 
 CSV_COLUMNS = ["rank", "route", "route_indices", "distance"]
+
 
 def solve_brute_force(matrix: np.ndarray):
     """
@@ -55,10 +51,7 @@ def solve_brute_force(matrix: np.ndarray):
         all_results.append((tour, cost))
 
     # 5. Find the route with the minimum distance
-    best_tour, best_cost = min(
-        all_results,
-        key=lambda result: result[1]
-    )
+    best_tour, best_cost = min(all_results, key=lambda result: result[1])
 
     # 6. Return all results and the best route
     return best_tour, best_cost, all_results
@@ -68,7 +61,6 @@ def save_results_csv(
     all_results: Sequence[tuple[Tour, float]],
     output_path: str | Path,
     location_names: Sequence[str] | None = None,
-    decimals: int = 6,
 ) -> Path:
     """
     Save every evaluated route to a CSV file, shortest route first.
@@ -78,8 +70,6 @@ def save_results_csv(
         output_path: Where to write the CSV. Missing folders are created.
         location_names: Optional names for cities 0..n-1, e.g. ["A", "B", "C", "D"].
             Without names, the route column shows the city numbers.
-        decimals: Distances are rounded to this many decimals when written, which removes
-            float noise such as 44.650999999999996 (sorting uses the exact values).
 
     Returns:
         The path of the saved CSV file.
@@ -92,7 +82,7 @@ def save_results_csv(
         rank:          1 = shortest route.
         route:         Readable route with the start city at both ends, e.g. A -> B -> C -> D -> A.
         route_indices: The same route as city numbers, e.g. 0-1-2-3-0.
-        distance:      Total route distance (taken from all_results, not recomputed), rounded.
+        distance:      Total route distance (taken from all_results, not recomputed).
     """
 
     # 1. Validate the results
@@ -102,7 +92,9 @@ def save_results_csv(
     n = len(all_results[0][0]) + 1  # tours leave out the start city
     for tour, cost in all_results:
         if not is_valid_tour(tour, n):
-            raise ValueError(f"{tuple(tour)} is not a valid tour for n = {n} locations.")
+            raise ValueError(
+                f"{tuple(tour)} is not a valid tour for n = {n} locations."
+            )
 
     # 2. Validate the location names
     if location_names is None:
@@ -110,14 +102,11 @@ def save_results_csv(
     else:
         names = [str(name) for name in location_names]
         if len(names) != n:
-            raise ValueError(
-                f"Expected {n} location names, got {len(names)}: {names}."
-            )
+            raise ValueError(f"Expected {n} location names, got {len(names)}: {names}.")
 
     # 3. Sort by distance (ties keep a fixed order by tour)
     sorted_results = sorted(
-        all_results,
-        key=lambda result: (result[1], tuple(result[0]))
+        all_results, key=lambda result: (result[1], tuple(result[0]))
     )
 
     # 4. Create the output folder if needed
@@ -131,41 +120,13 @@ def save_results_csv(
 
         for rank, (tour, cost) in enumerate(sorted_results, start=1):
             route = [START, *tour, START]  # e.g. [0, 1, 2, 3, 0]
-            writer.writerow([
-                rank,
-                " -> ".join(names[city] for city in route),
-                "-".join(str(city) for city in route),
-                round(float(cost), decimals),
-            ])
+            writer.writerow(
+                [
+                    rank,
+                    " -> ".join(names[city] for city in route),
+                    "-".join(str(city) for city in route),
+                    float(cost),
+                ]
+            )
 
     return output_path
-
-
-REAL_RESULTS_PATH = RESULTS_DIR / "brute_force_real.csv"
-
-
-def matrix_labels(path: str | Path) -> list[str]:
-    """Location names of a matrix CSV, in row/column order (load_matrix checks rows == columns)."""
-    return [str(label) for label in pd.read_csv(path, index_col=0, encoding="utf-8").index]
-
-
-def main() -> None:
-    """Solve the real Phnom Penh matrix and save all routes to results/brute_force_real.csv.
-
-    Run with:  python -m atsp.bruteforce
-    """
-    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
-    names = matrix_labels(PHNOM_PENH_MATRIX_PATH)
-
-    best_tour, best_cost, all_results = solve_brute_force(matrix)
-    csv_path = save_results_csv(all_results, REAL_RESULTS_PATH, names)
-
-    best_route = [START, *best_tour, START]
-    print(f"Locations: {len(names)}  |  routes evaluated: {len(all_results)}")
-    print("Best route:", " -> ".join(names[city] for city in best_route))
-    print(f"Minimum distance: {best_cost:.3f} km")
-    print("Saved all routes to:", csv_path)
-
-
-if __name__ == "__main__":
-    main()

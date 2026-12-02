@@ -46,7 +46,7 @@ def decode_tour(bitstring, num_cities):
     # Split the bitstring into 2-bit codes
     cities = []
     for i in range(0, len(bitstring), 2):
-        code = bitstring[i:i + 2]
+        code = bitstring[i : i + 2]
         city = int(code, 2) + 1
         cities.append(city)
 
