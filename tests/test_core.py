@@ -131,9 +131,13 @@ MODULES = [
     "atsp.grover.encoding",
     "atsp.grover.oracle",
     "atsp.grover.diffuser",
+    "atsp.grover.start_state",
     "atsp.grover.solver",
+    "atsp.grover.draw",
     "atsp.eval",
     "atsp.eval.metrics",
+    "atsp.eval.compare",
+    "atsp.eval.queries",
 ]
 
 

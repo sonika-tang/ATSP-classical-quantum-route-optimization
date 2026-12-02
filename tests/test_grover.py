@@ -126,9 +126,10 @@ def test_lookup_oracle_real_data_marks_only_the_optimum():
 
 
 def test_optimal_iterations():
-    assert optimal_iterations(2, 6) == 4   # toy, K = 13
-    assert optimal_iterations(1, 6) == 6   # toy, K = 10
-    assert optimal_iterations(1, 8) == 12  # real, one good tour
+    assert optimal_iterations(2, 64) == 4  # toy, K = 13, all bitstrings
+    assert optimal_iterations(1, 64) == 6  # toy, K = 10
+    assert optimal_iterations(1, 256) == 12  # real, one good tour, all bitstrings
+    assert optimal_iterations(1, 24) == 3  # real, one good tour, valid tours only
 
 
 def test_grover_finds_a_good_toy_tour():

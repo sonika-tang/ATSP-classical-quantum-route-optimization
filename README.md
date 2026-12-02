@@ -58,8 +58,9 @@ atsp-quantum/
 │   ├── data_fetch.py       fetch the Phnom Penh distance matrix
 │   ├── bruteforce.py       exact solver
 │   ├── qaoa/               hamiltonian.py, solver.py
-│   ├── grover/             encoding.py, oracle.py, diffuser.py, solver.py
-│   └── eval/               metrics.py
+│   ├── grover/             encoding.py, oracle.py (the real oracle), start_state.py, diffuser.py,
+│   │                       solver.py (run on the real data), draw.py (print the circuit)
+│   └── eval/               metrics.py, compare.py, queries.py
 ├── notebooks/              experiments and plots
 ├── results/                saved outputs (CSV, figures)
 └── tests/                  one test file per module
@@ -69,7 +70,10 @@ atsp-quantum/
     ├── test_bruteforce.py
     ├── test_qaoa.py
     ├── test_grover.py
-    └── test_metrics.py
+    ├── test_oracle.py      the real oracle must mark exactly the brute-force tours
+    ├── test_metrics.py
+    ├── test_compare.py
+    └── test_queries.py
 ```
 
 ## Setup
@@ -118,6 +122,42 @@ python -m atsp.data_fetch
 
 It makes a single request and never retries. The demo server is shared and rate-limited, so run it only
 when the locations change, and commit the resulting files so nobody else has to fetch them.
+
+## Running the experiments
+
+```bash
+python -m atsp.bruteforce        # all 24 real routes
+python -m atsp.grover.solver     # Grover with the real oracle, K = shortest tour (~30 s)
+python -m atsp.grover.solver 4   # the same with K = 4th shortest tour: 4 good tours
+python -m atsp.grover.draw       # print the real oracle and Grover circuit (images need pylatexenc)
+python -m atsp.eval.compare      # brute force vs Grover, same metrics (~2 min)
+python -m atsp.eval.queries      # looks at the cost function, real data and as n grows (~1 min)
+```
+
+## Grover: the real oracle
+
+`grover/oracle.py` gets only the distance matrix and K (taken from brute force) and marks every valid
+tour with cost ≤ K. On the real data (1 m exact, 25 qubits) it marks exactly the brute-force tours out
+of all 256 bitstrings; `tests/test_oracle.py` checks this.
+
+One **look** = working out the cost of one tour. An oracle call works it out and undoes it (2 looks);
+checking the measured tour is 1 more. Real data, K = 44.085 km (1 good tour of 24):
+
+| Method                              | Oracle calls | Looks (average) | Chance of the shortest tour |
+|-------------------------------------|--------------|-----------------|-----------------------------|
+| Brute force, all tours              | -            | 24              | 100%                        |
+| Brute force, stops at K             | -            | 12.5            | 100%                        |
+| Grover, all 256 bitstrings          | 12           | 25              | 100%                        |
+| **Grover, 24 valid tours**          | **3**        | **7.1**         | **98.6% per run**           |
+
+The graph `results/looks.png` (right side) is computed for N = (n-1)! tours and one good tour:
+brute force needs N looks; Grover needs (2r + 1) / p with r = floor(π / 4θ), p = sin²((2r + 1)θ) and
+sin θ = 1/√N [1], [2]. The dots are simulated with the real circuit (n = 4 and 5, real distances) and
+lie on the line. From n = 6 the circuit needs about 33 qubits, too many to simulate on a laptop, so
+there the line is the formula only.
+
+What Grover does **not** win at n = 5: time (a simulator is far slower than brute force) and gates
+(10,294 CX against 120 additions). The gain is in looks, and it grows with n.
 
 ## Running the tests
 
