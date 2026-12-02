@@ -86,6 +86,37 @@ copies): `circuit.build_cost_hamiltonian` and `circuit.identity_offset` are now 
 `optimizer.SIMULATOR_METHOD` is now `primitives.AER_METHOD`; `optimizer.make_estimator` is
 defined in `primitives` (and still importable from `optimizer`).
 
+## Classical optimizers (later addition)
+
+Five optimizers can now drive the same QAOA objective; see
+[`qaoa_optimizers.md`](qaoa_optimizers.md). All changes are additive, and COBYLA stays the
+default with identical results.
+
+- **`optimize`, `optimize_layerwise`, `run_qaoa`** accept `optimizer=` (an
+  `atsp.qaoa.optimizers.<Name>Config`; default `CobylaConfig()`). `maxiter` is now described
+  as the per-restart budget of circuit executions. For COBYLA that is the same number as
+  before.
+- **`OptimizerRun`** gains defaulted fields: `optimizer`, `config`, `iterations`,
+  `gradient_evaluations`, `gradient_circuit_executions`, `circuit_executions`,
+  `primitive_calls`, `budget`, `energy_source`, `optimizer_seed`, `execution_time_s`.
+  Existing constructors keep working.
+- **Constants and `classify_termination`** are defined in `atsp.qaoa.optimizers` and still
+  importable from `atsp.qaoa.optimizer`. There is a new termination `MAX_ITERATIONS` (the
+  optimizer's own iteration limit, as opposed to `MAX_EVALUATIONS`, the budget).
+- **`QAOARunResult.report()["optimizer"]`** is the optimizer actually used, no longer a
+  constant. New report keys: `optimizer_config`, `iterations`, `gradient_evaluations`,
+  `gradient_circuit_executions`, `circuit_executions`, `primitive_calls`,
+  `evaluation_budget`, `energy_source`, `optimizer_seed`, `optimizer_time_s`.
+- **API:** `config.qaoa.optimizer` accepts `{"name": ..., ...settings}`; the string `"COBYLA"`
+  still works. `/api/capabilities` → `algorithms.qaoa.optimizers` lists five names (it was
+  `["COBYLA"]`). `maxiter`'s upper bound rose from 1,000 to 5,000, because one exact Adam
+  gradient costs 232 executions.
+- **`optimizer._random_initial_point`** is now public as `random_initial_point`; the old name
+  remains an alias.
+- **Result files:** historical result files are unchanged and still read as before; they record
+  `optimizer: COBYLA`. The comparison experiment writes its own schema,
+  `atsp.qaoa.optimizer_comparison/1`, to a new folder.
+
 ## New API
 
 ```python
