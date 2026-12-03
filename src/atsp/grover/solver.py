@@ -1,4 +1,5 @@
 """Grover on the real data: assemble the circuit, run it on the simulator, compare with brute force.
+Prints the result (nothing is saved; results/grover_experiments/shots.png shows the same as a chart).
 
 K is taken from brute force. Brute force also gives the number of good tours, which sets the number
 of iterations, and checks the result. The oracle itself only gets the distance matrix and K.
@@ -17,7 +18,7 @@ from qiskit import ClassicalRegister, QuantumCircuit, transpile
 from qiskit_aer import AerSimulator
 
 from atsp.bruteforce import solve_brute_force
-from atsp.core import PHNOM_PENH_MATRIX_PATH, RESULTS_DIR, START, Tour, load_matrix
+from atsp.core import PHNOM_PENH_MATRIX_PATH, START, Tour, load_matrix
 from atsp.eval.metrics import circuit_resources, grover_success_probability
 from atsp.grover.diffuser import diffuser
 from atsp.grover.encoding import decode_tour, encode_tour
@@ -26,7 +27,6 @@ from atsp.grover.start_state import tour_diffuser, tour_state
 
 BASIS_GATES = ["cx", "rz", "sx", "x"]  # common basis so gate counts are comparable across solvers
 SHOTS, SEED = 4096, 7
-REAL_RESULTS_CSV = RESULTS_DIR / "grover_real.csv"
 
 
 # ---------------------------------------------------------------- K and the theory
@@ -82,10 +82,13 @@ def grover_circuit(
     return circuit
 
 
-def threshold_search(matrix: np.ndarray, K: float, valid_only: bool = True) -> tuple[QuantumCircuit, int]:
+def threshold_search(
+    matrix: np.ndarray, K: float, valid_only: bool = True, scale: int = 1000
+) -> tuple[QuantumCircuit, int]:
     """The measured Grover circuit that looks for a tour with cost <= K, and its oracle calls.
 
     valid_only: search the (n-1)! valid tours; otherwise all 2^(2(n-1)) bitstrings.
+    scale: distance units per km inside the oracle (1000 = metres, see oracle.to_units).
     """
     n, m = len(matrix), 2 * (len(matrix) - 1)
     num_good = len(good_tours(matrix, K))
@@ -93,21 +96,33 @@ def threshold_search(matrix: np.ndarray, K: float, valid_only: bool = True) -> t
         raise ValueError(f"No tour has cost <= {K}.")
     calls = optimal_iterations(num_good, factorial(n - 1) if valid_only else 2**m)
     start, reflect = (tour_state(n), tour_diffuser(n)) if valid_only else (None, None)
-    return grover_circuit(threshold_oracle(matrix, K), m, calls, start=start, reflect=reflect), calls
+    return grover_circuit(threshold_oracle(matrix, K, scale), m, calls, start=start, reflect=reflect), calls
 
 
 # ---------------------------------------------------------------- running
 
 
-def run_circuit(circuit: QuantumCircuit, shots: int = SHOTS, seed: int | None = SEED) -> dict[str, int]:
-    """Measured bitstring counts from the Aer simulator."""
-    simulator = AerSimulator(method="statevector", seed_simulator=seed)
+def fastest_method(valid_only: bool) -> str:
+    """The fastest Aer simulator for our search (results/grover_experiments/simulators.png).
+
+    Valid tours only: matrix product state. At most (n-1)! tours are ever in superposition, so the MPS
+    stays small (bond dimension 24 at n = 5): 3.6 s instead of 23.9 s, same answer.
+    All bitstrings: statevector. With 256 bitstrings in superposition the MPS grows and becomes slower.
+    """
+    return "matrix_product_state" if valid_only else "statevector"
+
+
+def run_circuit(
+    circuit: QuantumCircuit, shots: int = SHOTS, seed: int | None = SEED, method: str = "statevector", **options
+) -> dict[str, int]:
+    """Measured bitstring counts from the Aer simulator. `options` go to AerSimulator (e.g. precision)."""
+    simulator = AerSimulator(method=method, seed_simulator=seed, **options)
     return simulator.run(transpile(circuit, simulator, optimization_level=1), shots=shots).result().get_counts()
 
 
-def exact_data(circuit: QuantumCircuit) -> dict:
+def exact_data(circuit: QuantumCircuit, method: str = "statevector") -> dict:
     """Exact data saved by a circuit's save_... instructions (no shots)."""
-    simulator = AerSimulator(method="statevector")
+    simulator = AerSimulator(method=method)
     return simulator.run(transpile(circuit, simulator, optimization_level=1)).result().data()
 
 
@@ -122,17 +137,24 @@ def marked_bitstrings(oracle: QuantumCircuit, num_qubits: int) -> set[str]:
     return {format(i, f"0{num_qubits}b") for i in np.flatnonzero(amplitudes[: 2**num_qubits].real < 0)}
 
 
-def success_by_calls(matrix: np.ndarray, K: float, max_calls: int) -> list[float]:
-    """Exact chance of measuring a good tour after 0, 1, ..., max_calls oracle calls (valid tours)."""
+def success_by_calls(
+    matrix: np.ndarray, K: float, max_calls: int, valid_only: bool = True, method: str | None = None
+) -> list[float]:
+    """Exact chance of measuring a good tour after 0, 1, ..., max_calls oracle calls.
+
+    valid_only: start from the valid tours (as threshold_search does); otherwise from all bitstrings.
+    method: the Aer simulator; by default the fastest one for this start (fastest_method).
+    """
     n, m = len(matrix), 2 * (len(matrix) - 1)
-    oracle, reflect = threshold_oracle(matrix, K), tour_diffuser(n)
-    circuit = grover_circuit(oracle, m, 0, measure=False, start=tour_state(n), reflect=reflect)
+    oracle = threshold_oracle(matrix, K)
+    start, reflect = (tour_state(n), tour_diffuser(n)) if valid_only else (None, diffuser(m))
+    circuit = grover_circuit(oracle, m, 0, measure=False, start=start, reflect=reflect)
     circuit.save_probabilities(range(m), label="0")
     for call in range(1, max_calls + 1):
         circuit.compose(oracle, inplace=True)
         circuit.compose(reflect, range(reflect.num_qubits), inplace=True)
         circuit.save_probabilities(range(m), label=str(call))
-    data = exact_data(circuit)
+    data = exact_data(circuit, method or fastest_method(valid_only))
     good = [int(encode_tour(tour, n), 2) for tour in good_tours(matrix, K)]
     return [float(data[str(call)][good].sum()) for call in range(max_calls + 1)]
 
@@ -194,7 +216,7 @@ def main(rank: int = 1) -> None:
     oracle = threshold_oracle(matrix, K)
     marked = marked_bitstrings(oracle, m)
     circuit, calls = threshold_search(matrix, K)
-    counts = run_circuit(circuit)
+    counts = run_circuit(circuit, method=fastest_method(valid_only=True))
     table = route_table(matrix, K, marked, counts)
     success = success_probability(counts, good_tours(matrix, K), n)
 
@@ -205,9 +227,6 @@ def main(rank: int = 1) -> None:
     print(f"The oracle marks {len(marked)} of {2**m} bitstrings")
     print(f"Brute force: {len(table)} tours checked")
     print(f"Grover: {calls} oracle calls, {success:.1%} of {SHOTS} shots are a tour with cost <= K")
-    if rank == 1:
-        table.to_csv(REAL_RESULTS_CSV, index=False)
-        print("Saved:", REAL_RESULTS_CSV)
 
 
 if __name__ == "__main__":

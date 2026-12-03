@@ -137,7 +137,7 @@ MODULES = [
     "atsp.eval",
     "atsp.eval.metrics",
     "atsp.eval.compare",
-    "atsp.eval.queries",
+    "atsp.eval.experiments",
 ]
 
 

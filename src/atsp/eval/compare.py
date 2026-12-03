@@ -1,7 +1,14 @@
-"""Brute force and Grover on the real data, scored with the same metrics. QAOA is added later.
+"""Brute force vs Grover on the real data, measured the same way. QAOA is added later.
 
-`looks` counts how often a tour's cost is worked out. An oracle call works it out and undoes it, so
-it counts as 2 looks. The measured tour is checked (1 look) and Grover is repeated if it is not <= K.
+1 look = working out the cost of one tour. An oracle call works it out and undoes it, so it counts as
+2 looks; checking the measured tour is 1 more look, and Grover is repeated if that tour is not <= K.
+
+Saves two files to present:
+    results/brute_force_vs_grover.csv   one row per method: looks, success, best route, time, gates
+    results/looks.png                   left: chance of the shortest tour after the same number of looks
+                                        right: looks needed as the number of places n grows
+
+Run with:  python -m atsp.eval.compare     (~1.5 min)
 """
 
 from collections.abc import Mapping
@@ -10,6 +17,8 @@ from time import perf_counter
 
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from qiskit import QuantumCircuit
 
 from atsp.bruteforce import solve_brute_force
@@ -18,15 +27,21 @@ from atsp.eval.metrics import optimality_gap, valid_tour_rate
 from atsp.grover.oracle import COST_TOLERANCE, good_tours
 from atsp.grover.solver import (
     SHOTS,
+    fastest_method,
     found_tours,
+    optimal_iterations,
     route_text,
     run_circuit,
+    success_by_calls,
+    theory_success,
     threshold,
     threshold_search,
     transpiled_resources,
 )
 
 COMPARISON_CSV = RESULTS_DIR / "brute_force_vs_grover.csv"
+LOOKS_PNG = RESULTS_DIR / "looks.png"
+BLUE, ORANGE, GRAY, INK, MUTED, GRID = "#257de0", "#f47230", "#8a8a8a", "#191919", "#666666", "#e7e7e7"
 
 
 def classical_looks(num_good: int, num_tours: int) -> float:
@@ -80,7 +95,7 @@ def grover_row(matrix: np.ndarray, K: float, valid_only: bool) -> dict:
     n = len(matrix)
     start = perf_counter()
     circuit, calls = threshold_search(matrix, K, valid_only)
-    counts = found_tours(run_circuit(circuit), n)
+    counts = found_tours(run_circuit(circuit, method=fastest_method(valid_only)), n)
     seconds = perf_counter() - start
     space = f"{factorial(n - 1)} valid tours" if valid_only else f"all {4 ** (n - 1)} bitstrings"
     unmeasured = circuit.remove_final_measurements(inplace=False)
@@ -96,16 +111,97 @@ def comparison(matrix: np.ndarray, K: float) -> pd.DataFrame:
     return table[first + [column for column in table if column not in first]]
 
 
-def main() -> None:
-    """Save results/brute_force_vs_grover.csv. K is the brute-force optimum, the hardest threshold.
+# ---------------------------------------------------------------- looks: the metric Grover wins
 
-    Run with:  python -m atsp.eval.compare
-    """
+
+def brute_force_success(looks: int, num_tours: int) -> float:
+    """Best classical chance of naming the one good tour: check `looks` tours, then guess."""
+    return min(looks + 1, num_tours) / num_tours
+
+
+def real_table(matrix: np.ndarray, max_calls: int = 5) -> pd.DataFrame:
+    """Real data, K = the shortest tour: chance of the shortest tour for Grover (real circuit, exact)
+    and for brute force after the same number of looks."""
+    num_tours = factorial(len(matrix) - 1)
+    grover = success_by_calls(matrix, threshold(matrix), max_calls)
+    return pd.DataFrame(
+        {"oracle_calls": calls, "looks": 2 * calls, "grover": success,
+         "brute_force": brute_force_success(2 * calls, num_tours)}
+        for calls, success in enumerate(grover)
+    )
+
+
+def growth_table(matrix: np.ndarray, largest_n: int = 15) -> pd.DataFrame:
+    """Average looks to find the one shortest tour as n grows: brute force (N+1)/2 and N, Grover
+    (2r+1)/p with r = floor(pi/4 theta), p = sin^2((2r+1) theta), sin theta = 1/sqrt(N). Where the real
+    circuit can be simulated (the first 4 and all 5 places), also Grover simulated."""
+    rows = []
+    for n in range(4, largest_n + 1):
+        tours = factorial(n - 1)
+        calls = optimal_iterations(1, tours)
+        row = {"n": n, "brute_force": tours, "brute_force_stops_at_K": classical_looks(1, tours),
+               "grover_calls": calls, "grover": grover_looks(calls, theory_success(1, tours, calls))}
+        if n <= len(matrix):
+            places = matrix[:n, :n]
+            row["grover_simulated"] = grover_looks(calls, success_by_calls(places, threshold(places), calls)[-1])
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def tidy(axes: Axes, legend: str | None = "best", grid: str = "y") -> None:
+    """The look of every chart: light grid, no top/right frame, legend without a box."""
+    axes.grid(axis=grid, color=GRID, linewidth=1)
+    axes.set_axisbelow(True)
+    axes.spines[["top", "right"]].set_visible(False)
+    if legend:
+        axes.legend(frameon=False, loc=legend)
+
+
+def looks_chart(real: pd.DataFrame, growth: pd.DataFrame, num_tours: int) -> Figure:
+    figure = Figure(figsize=(13, 5), facecolor="white")
+    left, right = figure.subplots(1, 2)
+    dots = {"marker": "o", "markersize": 8, "markeredgecolor": "white", "markeredgewidth": 2}
+
+    looks = np.arange(num_tours)
+    left.plot(looks, (looks + 1) / num_tours, color=GRAY, linewidth=2, label="brute force: check tours, then guess")
+    left.plot(real["looks"], real["grover"], color=BLUE, linewidth=2, **dots, label="Grover, real circuit")
+    best = real.loc[real["grover"].idxmax()]
+    left.annotate(f"{best['grover']:.0%} after {best['looks']:.0f} looks\n(brute force: {best['brute_force']:.0%})",
+                  (best["looks"], best["grover"]), xytext=(70, 0), textcoords="offset points", va="top", color=INK,
+                  arrowprops={"arrowstyle": "-", "color": MUTED})
+    left.set(xlabel="looks (tour costs worked out)", ylabel="chance of naming the shortest tour", ylim=(0, 1.05),
+             title=f"Real data, 1 good tour of {num_tours}: Grover is sure after 6 looks")
+
+    right.plot(growth["n"], growth["brute_force_stops_at_K"], color=GRAY, linewidth=2,
+               label="brute force, stops at the good tour: (N+1)/2")
+    right.plot(growth["n"], growth["grover"], color=BLUE, linewidth=2, label="Grover: (2r+1)/p, formula")
+    right.plot(growth["n"], growth["grover_simulated"], color=BLUE, linestyle="none", **dots,
+               label="Grover: simulated with the real circuit")
+    last = growth.iloc[-1]
+    for column in ("brute_force_stops_at_K", "grover"):
+        right.annotate(f"{last[column]:,.0f}", (last["n"], last[column]), xytext=(-8, 6),
+                       textcoords="offset points", ha="right", color=INK)
+    right.set(xlabel="number of places n (N = (n-1)! tours)", ylabel="average looks (log scale)", yscale="log",
+              ylim=(1, 1e12), xticks=growth["n"], title="The gap grows with n: about √N against N/2")
+    tidy(left, "lower right")
+    tidy(right, "upper left")
+    figure.tight_layout()
+    return figure
+
+
+def main() -> None:
+    """Save results/brute_force_vs_grover.csv and results/looks.png. K = the brute-force optimum."""
     matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
     K = threshold(matrix)
     table = comparison(matrix, K)
     table.to_csv(COMPARISON_CSV, index=False, float_format="%.6g")
     print(f"Real data, K = {K:.3f} km (brute force)\n{table.to_string(index=False)}")
+
+    real, growth = real_table(matrix), growth_table(matrix)
+    print(real.to_string(index=False, float_format="%.4f"))
+    print(growth.to_string(index=False, float_format="{:,.2f}".format))
+    looks_chart(real, growth, factorial(len(matrix) - 1)).savefig(LOOKS_PNG, dpi=150)
+    print("Saved:", COMPARISON_CSV, LOOKS_PNG)
 
 
 if __name__ == "__main__":

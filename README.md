@@ -60,9 +60,10 @@ atsp-quantum/
 │   ├── qaoa/               hamiltonian.py, solver.py
 │   ├── grover/             encoding.py, oracle.py (the real oracle), start_state.py, diffuser.py,
 │   │                       solver.py (run on the real data), draw.py (print the circuit)
-│   └── eval/               metrics.py, compare.py, queries.py
+│   └── eval/               metrics.py, compare.py (brute force vs Grover),
+│                           experiments.py (Grover design: simulators, shots, qubits, ...)
 ├── notebooks/              experiments and plots
-├── results/                saved outputs (CSV, figures)
+├── results/                outputs to present: tables (CSV), charts (PNG), circuits/, grover_experiments/
 └── tests/                  one test file per module
     ├── test_core.py
     ├── test_data_files.py  format checks for everything in data/
@@ -73,7 +74,7 @@ atsp-quantum/
     ├── test_oracle.py      the real oracle must mark exactly the brute-force tours
     ├── test_metrics.py
     ├── test_compare.py
-    └── test_queries.py
+    └── test_experiments.py
 ```
 
 ## Setup
@@ -127,11 +128,12 @@ when the locations change, and commit the resulting files so nobody else has to 
 
 ```bash
 python -m atsp.bruteforce        # all 24 real routes
-python -m atsp.grover.solver     # Grover with the real oracle, K = shortest tour (~30 s)
+python -m atsp.grover.solver     # Grover with the real oracle, K = shortest tour; prints the result (~15 s)
 python -m atsp.grover.solver 4   # the same with K = 4th shortest tour: 4 good tours
 python -m atsp.grover.draw       # print the real oracle and Grover circuit (images need pylatexenc)
-python -m atsp.eval.compare      # brute force vs Grover, same metrics (~2 min)
-python -m atsp.eval.queries      # looks at the cost function, real data and as n grows (~1 min)
+python -m atsp.eval.compare      # brute force vs Grover: brute_force_vs_grover.csv and looks.png (~1.5 min)
+python -m atsp.eval.experiments  # Grover design: 5 charts in results/grover_experiments/ (~10 min)
+python -m atsp.eval.experiments shots   # only one of them
 ```
 
 ## Grover: the real oracle
@@ -148,7 +150,7 @@ checking the measured tour is 1 more. Real data, K = 44.085 km (1 good tour of 2
 | Brute force, all tours              | -            | 24              | 100%                        |
 | Brute force, stops at K             | -            | 12.5            | 100%                        |
 | Grover, all 256 bitstrings          | 12           | 25              | 100%                        |
-| **Grover, 24 valid tours**          | **3**        | **7.1**         | **98.6% per run**           |
+| **Grover, 24 valid tours**          | **3**        | **7.1**         | **98.3% per run** (exact; 98.1% of 4096 shots) |
 
 The graph `results/looks.png` (right side) is computed for N = (n-1)! tours and one good tour:
 brute force needs N looks; Grover needs (2r + 1) / p with r = floor(π / 4θ), p = sin²((2r + 1)θ) and
