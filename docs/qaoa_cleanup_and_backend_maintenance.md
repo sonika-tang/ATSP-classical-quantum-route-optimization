@@ -26,7 +26,7 @@ matrix
   -> ising.qubo_to_ising                E0, h_i, J_ij
   -> qiskit_operator.ising_to_sparse_pauli_op
      (qiskit_operator.build_cost_hamiltonian chains the three)
-  -> circuit.build_qaoa_circuit         ansatz of cost_op / scale, transpiled
+  -> circuit.build_qaoa_circuit         ansatz of cost_op / scale, transpiled (docs/qaoa_circuit.md)
   -> optimizer.optimize / optimize_layerwise   COBYLA on <H_C>
   -> solver.sample_counts -> decode_counts -> compute_metrics
      (solver.run_qaoa does all of it)
@@ -37,7 +37,8 @@ experiments/optimizer_simulator_benchmark.py   the optimizer × simulator benchm
 
 Dependencies point one way: `qubo_builder` → `ising` → `qiskit_operator` → `circuit` →
 `optimizer` → `solver` → `experiments.optimizer_simulator_benchmark`, with `primitives` used by
-`optimizer`, `solver` and the benchmark. There are no import cycles.
+`optimizer`, `solver` and the benchmark. There are no import cycles: the scale rule is
+`qiskit_operator.hamiltonian_scale`, so `qiskit_operator` never imports `circuit`.
 
 Moves made in this round, and why:
 

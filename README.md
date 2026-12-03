@@ -241,6 +241,7 @@ on both simulators, e.g. `run_qaoa(..., optimizer=SpsaConfig(), simulator="aer" 
 | [`docs/qaoa_cleanup_and_backend_maintenance.md`](docs/qaoa_cleanup_and_backend_maintenance.md) | simulators, reproducibility, result schema |
 | [`docs/qaoa_api_migration.md`](docs/qaoa_api_migration.md) | renamed / moved QAOA functions (deprecation aliases) |
 | [`docs/qaoa_qubo_to_ising.md`](docs/qaoa_qubo_to_ising.md) | QUBO → Ising → `SparsePauliOp` reference: coefficients, energy offset, qubit / bitstring order |
+| [`docs/qaoa_circuit.md`](docs/qaoa_circuit.md) | QAOA circuit: initial state, cost and mixer layers, scaling, parameter order, Estimator vs Sampler circuits, resource counts |
 | `docs/qaoa_toy_*_milestone.md`, [`docs/qaoa_real_hamiltonian_milestone.md`](docs/qaoa_real_hamiltonian_milestone.md) | step-by-step derivations: QUBO → Ising → Qiskit Hamiltonian |
 | [`docs/project_cleanup_report.md`](docs/project_cleanup_report.md) | repository audit and cleanup (December 2026) |
 

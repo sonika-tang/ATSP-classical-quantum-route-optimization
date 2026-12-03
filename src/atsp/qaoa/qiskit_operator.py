@@ -10,13 +10,14 @@ Responsibilities (pipeline: matrix -> qubo_builder.build_qubo -> ising.qubo_to_i
     qubo.py / qubo_builder.py   QUBO coefficients (c, a_i, b_ij)          plain Python
     ising.py                    x = (1 - Z)/2 conversion -> (E0, h_i, J_ij)  plain Python
     qiskit_operator.py          (E0, h, J) -> SparsePauliOp; bit order; energies of an operator
-    circuit.py                  QAOA circuit from cost_op / scale (not changed here)
+    circuit.py                  QAOA circuit from cost_op / scale (scale: hamiltonian_scale here)
 
 Energies. Four quantities are kept apart, and the offset is applied exactly ONCE:
     1. operator part   H' = sum h_i Z_i + sum J_ij Z_i Z_j            without_identity(op)
     2. offset          E0, the identity coefficient                     identity_offset(op)
     3. QUBO energy     Q(x) = E0 + <x|H'|x> = <x|H_C|x>                  operator_energy(op, x)
-    4. circuit scale   s = max |coefficient| of H'; the circuit evolves exp(-i gamma H_C / s)
+    4. circuit scale   s = max |coefficient| of H' (hamiltonian_scale); the circuit evolves
+                       exp(-i gamma H_C / s)
 The operator built here ALWAYS contains the identity term, so an estimator evaluating
 <psi|H_C|psi> already returns real cost units (km) with E0 included; never add E0 again.
 Inside the circuit the identity only contributes a global phase exp(-i gamma E0 / s), which no
@@ -132,6 +133,25 @@ def without_identity(cost_op: SparsePauliOp) -> SparsePauliOp:
     return cost_op[~identity_mask(cost_op)]
 
 
+def hamiltonian_scale(cost_op: SparsePauliOp) -> float:
+    """The circuit scale s: the largest |coefficient| over the NON-identity terms of cost_op.
+
+    This is the one scaling rule of the project. circuit.build_qaoa_circuit evolves
+    exp(-i gamma cost_op / s) and CostHamiltonian.scale returns the same value. The identity
+    (offset E0) is excluded, so s depends only on h_i and J_ij: 24.25 for the toy matrix at
+    lambda = 20, 88.2045 for the real matrix at lambda = 36.764375. Energies are never divided
+    by s; it only sets the gamma angle convention (gamma_physical = gamma / s).
+
+    Raises ValueError if cost_op has no non-zero non-identity term (nothing to optimize).
+    """
+    scale = float(np.abs(cost_op.coeffs[~identity_mask(cost_op)]).max(initial=0.0))
+    if scale == 0:
+        raise ValueError(
+            "cost_op has no non-zero non-identity terms; nothing to optimize."
+        )
+    return scale
+
+
 # ------------------------------------------------------------------ bit order
 
 
@@ -238,13 +258,9 @@ class CostHamiltonian:
 
     @property
     def scale(self) -> float:
-        """The factor circuit.build_qaoa_circuit divides by (max |non-identity coefficient|).
-
-        circuit.py owns the rule; it is imported lazily because circuit imports this module.
-        """
-        from atsp.qaoa.circuit import _scale_factor
-
-        return _scale_factor(self.operator)
+        """The circuit scale s (hamiltonian_scale of `operator`): the factor
+        circuit.build_qaoa_circuit divides by. Energies stay unscaled."""
+        return hamiltonian_scale(self.operator)
 
     def qubit_variables(self) -> list[tuple[int, int, int]]:
         """(qubit, city, zero-based position) for every qubit, from encoding.py's mapping."""

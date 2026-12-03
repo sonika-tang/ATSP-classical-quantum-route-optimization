@@ -22,7 +22,7 @@ distance matrix ─► qubo_builder.build_qubo      QUBO(c, a_i, b_ij)          
 | `qubo_builder.py` | C_route + λ(P_position + P_location), after strict matrix validation. |
 | `ising.py` | The substitution x = (1 − Z)/2 and the `IsingModel`. No Qiskit. |
 | `qiskit_operator.py` | `IsingModel` → `SparsePauliOp`, the bit-order convention, operator energies, and the `CostHamiltonian` bundle. |
-| `circuit.py` | Builds the QAOA circuit from `H_C / s` (unchanged by this refactoring). |
+| `circuit.py` | Builds the QAOA circuit from `H_C / s`; accepts a `CostHamiltonian` or a `SparsePauliOp` (see [qaoa_circuit.md](qaoa_circuit.md)). |
 
 `ising.py` and `qiskit_operator.py` stay separate on purpose. The mathematics can be tested
 without Qiskit, and the Qiskit conventions can be tested on hand-made Ising models.
@@ -60,7 +60,7 @@ For the real instance (λ = 36.764375):
 | 1 | Operator part H′ = Σ hᵢZᵢ + Σ J_{ij}ZᵢZⱼ | `without_identity(op)`, `CostHamiltonian.operator_without_identity` |
 | 2 | Offset E₀ (the identity coefficient) | `identity_offset(op)`, `CostHamiltonian.offset`, `IsingModel.offset` |
 | 3 | QUBO energy Q(x) = E₀ + ⟨x\|H′\|x⟩ = ⟨x\|H_C\|x⟩ | `operator_energy(op, bits)`, `calculate_ising_energy(bits, ising)`, `calculate_qubo_energy` |
-| 4 | Circuit scale s: the circuit evolves exp(−iγ H_C/s) | `circuit.build_qaoa_circuit` returns it; `CostHamiltonian.scale` |
+| 4 | Circuit scale s: the circuit evolves exp(−iγ H_C/s) | `hamiltonian_scale(op)` (the one rule); `CostHamiltonian.scale`; returned by `circuit.build_qaoa_circuit` |
 
 - The operator `H_C` built by `ising_to_sparse_pauli_op` **always contains** E₀·I. An estimator
   evaluating ⟨ψ|H_C|ψ⟩ therefore returns real cost units (km) with the offset already included.
@@ -123,7 +123,8 @@ h.qubo, h.ising  # the coefficient layers it came from
 
 `CostHamiltonian` stores nothing twice. The offset, qubit count and scale are read from the
 operator, and its constructor rejects an operator whose identity term or size disagrees with the
-Ising model. `circuit.py` still owns the scale rule; `CostHamiltonian.scale` calls it.
+Ising model. The scale rule is the public `qiskit_operator.hamiltonian_scale`; `CostHamiltonian.scale`
+and `circuit.py` both call it, so `qiskit_operator` never imports `circuit`.
 
 ## 6. Verification (tests)
 

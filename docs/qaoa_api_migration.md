@@ -16,7 +16,7 @@ changes").
 | `qubo_builder.py` (formerly `hamiltonian.py`, now retired) | Classical QUBO: route cost + λ × penalties, `calculate_qubo_energy` |
 | `ising.py` | QUBO → Ising (`E0`, `h`, `J`) |
 | `qiskit_operator.py` | Ising → `SparsePauliOp`; `build_cost_hamiltonian`, `identity_offset` |
-| `circuit.py` | Scaled ansatz, transpilation, β/γ parameter helpers, circuit resources |
+| `circuit.py` | Scaled ansatz from a `CostHamiltonian` or `SparsePauliOp`, transpilation, β/γ parameter helpers, Sampler circuit (`measured_circuit`), labelled resource counts ([qaoa_circuit.md](qaoa_circuit.md)) |
 | `optimizer.py` | COBYLA, termination reporting, layerwise INTERP initialization |
 | `primitives.py` (new) | Simulator selection: `make_estimator`, `make_sampler`, provenance |
 | `solver.py` | Sampling, decoding, metrics, `run_qaoa` |

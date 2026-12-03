@@ -106,6 +106,9 @@ The existing solver was extended, not duplicated. It already accepted any diagon
 
 ## 5. Circuit construction
 
+The current circuit reference (CostHamiltonian input, Estimator vs Sampler circuits, labelled
+resource counts for p = 1–3) is [qaoa_circuit.md](qaoa_circuit.md); the figures below agree with it.
+
 `build_qaoa_ansatz` returns the logical circuit and `build_qaoa_circuit` transpiles it to
 `cx, rz, sx, x`:
 

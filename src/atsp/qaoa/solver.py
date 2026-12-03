@@ -33,6 +33,7 @@ from atsp.qaoa.circuit import (
     build_qaoa_circuit,
     check_params,
     circuit_resources_with_gate_counts,
+    measured_circuit,
     split_params,
 )
 from atsp.qaoa.encoding import decode_assignment, is_valid_assignment, num_variables
@@ -71,7 +72,8 @@ def sample_counts(
     The sampler is built from `simulator` (default Aer) and `seed`, or passed in already
     configured; an injected sampler keeps its own seed, so seed and simulator must then be
     omitted. Returns Qiskit counts: bitstrings with qubit 0 as the RIGHTMOST character.
-    The input circuit is not modified.
+    `circuit` is the estimator circuit (no measurements); circuit.measured_circuit adds them to
+    a copy, so the input circuit is not modified.
     """
     if shots < 1:
         raise ValueError(f"shots must be at least 1, got {shots}.")
@@ -81,7 +83,7 @@ def sample_counts(
         )
     name = resolve_simulator(simulator, sampler=sampler)
     params = check_params(circuit, params)
-    measured = circuit.measure_all(inplace=False)
+    measured = measured_circuit(circuit)  # the sampler copy; raises if already measured
     sampler = make_sampler(name, seed) if sampler is None else sampler
     result = sampler.run([(measured, params)], shots=shots).result()
     return dict(result[0].data.meas.get_counts())
