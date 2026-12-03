@@ -24,9 +24,24 @@ expectation value of one circuit at one parameter point. Every optimizer gets th
 
 Angles are never wrapped or clipped: beta has period pi and the normalized gamma has no simple
 period (it multiplies non-integer coefficients), so optimizers move freely in R^P.
+
+Interface (one for all three optimizers):
+    config     an immutable <Name>Config (CobylaConfig, SpsaConfig, AdamConfig); validated on
+               construction; config.to_dict() is what results record; config.stochastic says
+               whether the optimizer draws random numbers (SPSA only).
+    run        run_optimizer(config, evaluator, x0, rng) -> Outcome dispatches to the runner
+               registered in RUNNERS (run_cobyla, run_spsa, run_adam). Every runner has that
+               signature, touches the objective ONLY through the evaluator, and reports how
+               it ended in an Outcome. optimizer.optimize turns an Outcome plus the
+               evaluator's counters into an OptimizerRun.
+    objective  ObjectiveEvaluator(circuit, cost_op, estimator, budget). `cost_op` is a
+               qiskit_operator.CostHamiltonian (preferred) or a bare SparsePauliOp; either way
+               the UNSCALED operator (identity offset included once, circuit.cost_operator)
+               is evaluated, so every energy is in real cost units.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from typing import ClassVar
@@ -34,10 +49,9 @@ from typing import ClassVar
 import numpy as np
 from qiskit import QuantumCircuit
 from qiskit.primitives import BaseEstimatorV2
-from qiskit.quantum_info import SparsePauliOp
 from scipy.optimize import minimize
 
-from atsp.qaoa.circuit import check_params
+from atsp.qaoa.circuit import HamiltonianInput, check_params, cost_operator
 from atsp.qaoa.gradients import (
     FINITE_DIFFERENCE,
     GRADIENT_METHODS,
@@ -72,6 +86,9 @@ def _check(condition: bool, message: str) -> None:
 class _Config:
     name: ClassVar[OptimizerName]
     uses_gradient: ClassVar[bool] = False
+    # True if the runner draws from its rng; optimizer.optimize then gives it its own seeded
+    # stream (recorded as OptimizerRun.optimizer_seed), separate from the start-point stream.
+    stochastic: ClassVar[bool] = False
 
     def __post_init__(self):
         for key, value in asdict(self).items():
@@ -106,6 +123,7 @@ class SpsaConfig(_Config):
     """
 
     name: ClassVar = OptimizerName.SPSA
+    stochastic: ClassVar = True
     maxiter: int = 100
     learning_rate: float | None = None  # a
     perturbation: float = 0.2  # c
@@ -200,10 +218,18 @@ class BudgetExhausted(RuntimeError):
 
 @dataclass
 class ObjectiveEvaluator:
-    """The one QAOA objective every optimizer calls, with budget and counters."""
+    """The one QAOA objective every optimizer calls, with budget and counters.
+
+    E(theta) = <psi(theta)| H_C |psi(theta)> of `circuit` (the estimator circuit from
+    circuit.build_qaoa_circuit, theta in circuit.parameters order). `cost_op` may be given as
+    a CostHamiltonian or a SparsePauliOp; it is stored as the UNSCALED operator
+    (circuit.cost_operator), identity offset included, so the offset is counted exactly once
+    and never added again. Every objective value, batch and gradient goes through here, so
+    the budget check and the counters cannot be bypassed by an optimizer.
+    """
 
     circuit: QuantumCircuit
-    cost_op: SparsePauliOp
+    cost_op: HamiltonianInput
     estimator: BaseEstimatorV2
     max_evaluations: int
     history: list[float] = field(default_factory=list)  # every E(theta), in order
@@ -215,9 +241,18 @@ class ObjectiveEvaluator:
     budget_exhausted: bool = False
     _gate_map: object = None
 
+    def __post_init__(self):
+        self.cost_op = cost_operator(self.cost_op)  # always the bare, unscaled operator
+
     @property
     def circuit_executions(self) -> int:
+        """Charged against max_evaluations: objective evaluations + gradient circuits."""
         return self.objective_evaluations + self.gradient_circuit_executions
+
+    def record_gradient_estimate(self) -> None:
+        """Count a gradient estimated by the optimizer itself from objective values it has
+        already paid for (SPSA's two-point estimate); costs no extra circuit execution."""
+        self.gradient_evaluations += 1
 
     def _reserve(self, executions: int) -> None:
         if self.circuit_executions + executions > self.max_evaluations:
@@ -288,15 +323,24 @@ class ObjectiveEvaluator:
 
 @dataclass
 class Outcome:
-    """What an adapter returns; optimizer.optimize turns it into an OptimizerRun."""
+    """What a runner returns; optimizer.optimize turns it into an OptimizerRun.
 
-    params: np.ndarray
+    Only how the run ended: the energies and counters come from the ObjectiveEvaluator, never
+    from the optimizer's own report. status: 0 converged, 1 iteration limit, 2 failure
+    (non-finite values), -1 budget stop; COBYLA keeps scipy's status codes.
+    """
+
+    params: np.ndarray  # returned angles, circuit.parameters order
     success: bool
     status: int
     message: str
-    termination: str
-    iterations: int | None
-    seed: int | None = None
+    termination: str  # CONVERGED, MAX_EVALUATIONS, MAX_ITERATIONS or OTHER_TERMINATION
+    iterations: int | None  # completed optimizer steps (None if unknown)
+
+
+Runner = Callable[
+    [OptimizerConfig, ObjectiveEvaluator, np.ndarray, np.random.Generator], Outcome
+]
 
 
 def _best_evaluated(ev: ObjectiveEvaluator, fallback: np.ndarray) -> np.ndarray:
@@ -314,6 +358,18 @@ def _budget_outcome(ev: ObjectiveEvaluator, params: np.ndarray, iterations) -> O
         message=f"Stopped: evaluation budget of {ev.max_evaluations} circuit executions "
         "reached.",
         termination=MAX_EVALUATIONS,
+        iterations=iterations,
+    )
+
+
+def _failure_outcome(params: np.ndarray, message: str, iterations: int) -> Outcome:
+    """A run stopped by a non-finite value; the offending step is never applied."""
+    return Outcome(
+        params=params,
+        success=False,
+        status=2,
+        message=message,
+        termination=OTHER_TERMINATION,
         iterations=iterations,
     )
 
@@ -375,17 +431,12 @@ def run_spsa(cfg: SpsaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
             plus, minus = ev.energies(
                 np.stack([theta + c_k * delta, theta - c_k * delta])
             )
-            ev.gradient_evaluations += 1  # one stochastic gradient ESTIMATE
+            ev.record_gradient_estimate()  # one stochastic gradient ESTIMATE
             with np.errstate(invalid="ignore"):  # non-finite values are rejected below
                 estimate = (plus - minus) / (2 * c_k) * delta  # 1 / delta_i == delta_i
             if not np.isfinite(estimate).all():
-                return Outcome(
-                    theta,
-                    False,
-                    2,
-                    "Non-finite SPSA gradient estimate.",
-                    OTHER_TERMINATION,
-                    done,
+                return _failure_outcome(
+                    theta, "Non-finite SPSA gradient estimate.", done
                 )
             candidate = theta - a_k * estimate
             if cfg.blocking:
@@ -428,24 +479,47 @@ def run_adam(cfg: AdamConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
             ev.energy(theta)  # monitor every iterate (it is also the returned point)
             if np.linalg.norm(step) < cfg.tol:
                 return Outcome(
-                    theta, True, 0, f"Step norm below tol = {cfg.tol}.", CONVERGED, k
+                    params=theta,
+                    success=True,
+                    status=0,
+                    message=f"Step norm below tol = {cfg.tol}.",
+                    termination=CONVERGED,
+                    iterations=k,
                 )
     except BudgetExhausted:
         return _budget_outcome(ev, theta, done)
     except ValueError as error:  # non-finite gradient: that step is never applied
-        return Outcome(theta, False, 2, str(error), OTHER_TERMINATION, done)
+        return _failure_outcome(theta, str(error), done)
     return Outcome(
-        theta,
-        False,
-        1,
-        f"Reached maxiter = {cfg.maxiter} Adam steps.",
-        MAX_ITERATIONS,
-        cfg.maxiter,
+        params=theta,
+        success=False,
+        status=1,
+        message=f"Reached maxiter = {cfg.maxiter} Adam steps.",
+        termination=MAX_ITERATIONS,
+        iterations=cfg.maxiter,
     )
 
 
-RUNNERS = {
+RUNNERS: dict[OptimizerName, Runner] = {
     OptimizerName.COBYLA: run_cobyla,
     OptimizerName.SPSA: run_spsa,
     OptimizerName.ADAM: run_adam,
 }
+
+
+def run_optimizer(
+    config: OptimizerConfig,
+    evaluator: ObjectiveEvaluator,
+    x0: np.ndarray,
+    rng: np.random.Generator,
+) -> Outcome:
+    """Run one optimizer from x0 through the shared evaluator: the single entry point.
+
+    Raises TypeError for anything that is not one of the three supported configs.
+    """
+    if not isinstance(config, tuple(CONFIG_TYPES.values())):
+        raise TypeError(
+            f"Expected one of {[t.__name__ for t in CONFIG_TYPES.values()]}, "
+            f"got {type(config).__name__}."
+        )
+    return RUNNERS[config.name](config, evaluator, np.array(x0, dtype=float), rng)

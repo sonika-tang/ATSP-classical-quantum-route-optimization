@@ -1,8 +1,24 @@
-"""Classical outer loop of QAOA: tune (beta, gamma) with COBYLA to minimize <H_C>.
+"""Classical outer loop of QAOA: tune (beta, gamma) with COBYLA (default), SPSA or Adam to
+minimize <H_C>.
 
 The optimizer minimizes the physical <H_C> (UNSCALED cost_op, identity offset included), while
 the circuit itself is built from cost_op / scale (see circuit.py). Because scale > 0 is constant,
-both have the same minimizer.
+both have the same minimizer. The Hamiltonian may be passed as a qiskit_operator.CostHamiltonian
+(preferred) or a bare SparsePauliOp; circuit.cost_operator turns either into the unscaled
+operator, so the result is identical.
+
+One restart = one optimizers.run_optimizer call through a fresh optimizers.ObjectiveEvaluator
+(the shared objective, budget and counters); _run_once turns its Outcome and counters into an
+OptimizerRun. What a run records, for every optimizer alike:
+    initial_params / params       start and returned angles (circuit.parameters order)
+    initial_energy / energy       objective at those angles, real cost units
+    iterations, nfev (= objective_evaluations), gradient_evaluations,
+    gradient_circuit_executions, circuit_executions (charged), primitive_calls, budget
+    termination / success / status / message, execution_time_s (optimizer loop only)
+    energy_history                every evaluated energy, per restart (QAOAOptimizationResult)
+Budget: circuit_executions <= budget always. Not charged: one independent check of the final
+energy when the optimizer never evaluated its own answer (energy_source = "verified"; SPSA,
+budget stops), made outside the evaluator and so not counted in primitive_calls either.
 
 Every restart is kept as an OptimizerRun, including how it ended (converged, hit the
 evaluation limit, or something else), so a returned result is never mistaken for convergence.
@@ -41,12 +57,13 @@ from dataclasses import dataclass, field
 import numpy as np
 from qiskit import QuantumCircuit
 from qiskit.primitives import BaseEstimatorV2
-from qiskit.quantum_info import SparsePauliOp
 
 from atsp.qaoa.circuit import (
     BETA_NAME,
+    HamiltonianInput,
     build_qaoa_circuit,
     check_params,
+    cost_operator,
     join_params,
     parameter_kind,
     split_params,
@@ -56,12 +73,11 @@ from atsp.qaoa.optimizers import (
     MAX_EVALUATIONS,
     MAX_ITERATIONS,
     OTHER_TERMINATION,
-    RUNNERS,
     CobylaConfig,
     ObjectiveEvaluator,
     OptimizerConfig,
-    SpsaConfig,
     classify_termination,
+    run_optimizer,
 )
 from atsp.qaoa.primitives import make_estimator, resolve_simulator
 
@@ -94,17 +110,18 @@ class NonFiniteEnergyError(ValueError):
 def expected_energy(
     circuit: QuantumCircuit,
     params: np.ndarray,
-    cost_op: SparsePauliOp,
+    cost_op: HamiltonianInput,
     estimator: BaseEstimatorV2 | None = None,
 ) -> float:
     """<psi(params)| cost_op |psi(params)>. Pass the UNSCALED cost_op to get real cost units.
 
-    params follow circuit.parameters order ([betas..., gammas...]). Any V2 estimator works;
-    the default is primitives.make_estimator() (Aer).
+    cost_op: a CostHamiltonian (its unscaled operator is used) or any SparsePauliOp, used as
+    given. params follow circuit.parameters order ([betas..., gammas...]). Any V2 estimator
+    works; the default is primitives.make_estimator() (Aer).
     """
     params = check_params(circuit, params)
     estimator = make_estimator() if estimator is None else estimator
-    result = estimator.run([(circuit, cost_op, params)]).result()
+    result = estimator.run([(circuit, cost_operator(cost_op), params)]).result()
     return float(result[0].data.evs)
 
 
@@ -138,6 +155,11 @@ class OptimizerRun:
     energy_source: str = "recorded"  # or "verified"
     optimizer_seed: int | None = None  # SPSA's perturbation seed
     execution_time_s: float | None = None
+
+    @property
+    def objective_evaluations(self) -> int:
+        """Same as nfev: objective evaluations E(theta), incl. SPSA / FD perturbations."""
+        return self.nfev
 
 
 @dataclass
@@ -174,6 +196,11 @@ class QAOAOptimizationResult:
     @property
     def best_energy(self) -> float:
         return self.best_run.energy
+
+    @property
+    def best_history(self) -> list[float]:
+        """Every energy evaluated by best_run, in order."""
+        return self.energy_history[self.best_index]
 
     @property
     def num_evaluations(self) -> int:
@@ -221,9 +248,24 @@ def random_initial_point(
 _random_initial_point = random_initial_point  # former private name (tests import it)
 
 
+def stochastic_seed(
+    config: OptimizerConfig, root: np.random.SeedSequence
+) -> int | None:
+    """Seed of a stochastic optimizer's own random stream for one restart (None otherwise).
+
+    The config's explicit seed if it has one, else a fresh child of `root` (each call spawns
+    the next child). The start points use `root` itself, so they never depend on this.
+    """
+    if not config.stochastic:
+        return None
+    if config.seed is not None:
+        return config.seed
+    return int(root.spawn(1)[0].generate_state(1)[0])
+
+
 def optimize(
     circuit: QuantumCircuit,
-    cost_op: SparsePauliOp,
+    cost_op: HamiltonianInput,
     *,
     restarts: int = 5,
     maxiter: int = 200,
@@ -240,9 +282,10 @@ def optimize(
     maxiter is the per-restart budget of CIRCUIT EXECUTIONS shared by every optimizer (for
     COBYLA: its maximum number of objective evaluations, as before).
 
-    Pass the UNSCALED cost_op so energies are in real cost units. With initial_betas and
-    initial_gammas (one per layer, normalized gammas) the first restart starts there; later
-    restarts are random. Start points depend only on `seed`, never on the optimizer, so every
+    cost_op: a CostHamiltonian (preferred; its unscaled operator is used) or the UNSCALED
+    SparsePauliOp, so energies are in real cost units. `circuit` is the estimator circuit
+    from circuit.build_qaoa_circuit. With initial_betas and initial_gammas (one per layer,
+    normalized gammas) the first restart starts there; later restarts are random. Start points depend only on `seed`, never on the optimizer, so every
     optimizer gets the same starts. seed may be an int or a np.random.SeedSequence. Give either
     an estimator or a simulator name (primitives.SIMULATORS), not both; neither means Aer.
     """
@@ -253,6 +296,7 @@ def optimize(
     if (initial_betas is None) != (initial_gammas is None):
         raise ValueError("Pass both initial_betas and initial_gammas, or neither.")
     config = CobylaConfig() if optimizer is None else optimizer
+    operator = cost_operator(cost_op)
     name = resolve_simulator(simulator, estimator)
     start = None
     if initial_betas is not None and initial_gammas is not None:
@@ -275,15 +319,10 @@ def optimize(
             x0 = start
         else:
             x0 = _random_initial_point(circuit, rng)
-        optimizer_seed = None
-        if isinstance(config, SpsaConfig):  # own stream, so start points stay identical
-            optimizer_seed = (
-                config.seed
-                if config.seed is not None
-                else int(root.spawn(1)[0].generate_state(1)[0])
-            )
+        # After x0 and from its own stream: start points never depend on the optimizer.
+        run_seed = stochastic_seed(config, root)
         run, history = _run_once(
-            circuit, cost_op, estimator, config, x0, maxiter, optimizer_seed
+            circuit, operator, estimator, config, x0, maxiter, run_seed
         )
         runs.append(run)
         histories.append(history)
@@ -292,16 +331,17 @@ def optimize(
 
 
 def _run_once(
-    circuit, cost_op, estimator, config, x0, budget, optimizer_seed
+    circuit, cost_op, estimator, config, x0, budget, run_seed
 ) -> tuple[OptimizerRun, list[float]]:
-    """One restart through the shared ObjectiveEvaluator: (run, every evaluated energy)."""
+    """One restart through the shared ObjectiveEvaluator: (run, every evaluated energy).
+
+    cost_op is the bare unscaled operator (optimize resolves a CostHamiltonian first).
+    execution_time_s covers the optimizer loop only, not the final verification.
+    """
     evaluator = ObjectiveEvaluator(circuit, cost_op, estimator, budget)
     started = time.perf_counter()
-    outcome = RUNNERS[config.name](
-        config,
-        evaluator,
-        np.array(x0, dtype=float),
-        np.random.default_rng(optimizer_seed),
+    outcome = run_optimizer(
+        config, evaluator, np.array(x0, dtype=float), np.random.default_rng(run_seed)
     )
     elapsed = time.perf_counter() - started
 
@@ -346,7 +386,7 @@ def _run_once(
         primitive_calls=evaluator.primitive_calls,
         budget=budget,
         energy_source=energy_source,
-        optimizer_seed=optimizer_seed,
+        optimizer_seed=run_seed,
         execution_time_s=elapsed,
     )
     return run, evaluator.history
@@ -401,7 +441,7 @@ class LayerwiseStep:
 
 
 def optimize_layerwise(
-    cost_op: SparsePauliOp,
+    cost_op: HamiltonianInput,
     max_reps: int,
     *,
     restarts: int = 5,
@@ -419,6 +459,8 @@ def optimize_layerwise(
     (default: the same number as `restarts`). deeper_restarts = 1 means pure transfer: one start
     per deeper level, the interpolated one. Each depth draws its random starts from its own
     stream (depth_seed_sequences). Returns one LayerwiseStep per depth, in order.
+    cost_op: a CostHamiltonian (preferred) or the unscaled SparsePauliOp; both give the same
+    circuits and energies.
     """
     seeds = depth_seed_sequences(seed, max_reps)
     deeper_restarts = restarts if deeper_restarts is None else deeper_restarts

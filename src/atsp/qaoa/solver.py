@@ -53,7 +53,11 @@ from atsp.qaoa.primitives import (
     resolve_simulator,
     simulator_metadata,
 )
-from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
+from atsp.qaoa.qiskit_operator import (
+    CostHamiltonian,
+    build_cost_hamiltonian,  # noqa: F401  re-exported: solver.build_cost_hamiltonian
+    build_cost_hamiltonian_model,
+)
 
 # ------------------------------------------------------- sampling and decoding
 
@@ -229,6 +233,9 @@ class QAOARunResult:
     simulator: dict[str, Any] = field(
         default_factory=dict
     )  # primitives.simulator_metadata
+    # The full model (QUBO, Ising, operator); cost_op is hamiltonian.operator. None only for
+    # results built by hand.
+    hamiltonian: CostHamiltonian | None = None
 
     @property
     def chain_evaluations(self) -> int:
@@ -337,11 +344,12 @@ def run_qaoa(
 
     matrix = np.asarray(matrix, dtype=float)
     check_matrix(matrix)
-    cost_op = build_cost_hamiltonian(matrix, penalty_weight)
+    hamiltonian = build_cost_hamiltonian_model(matrix, penalty_weight)
+    cost_op = hamiltonian.operator  # unscaled, offset included; = build_cost_hamiltonian
     layers: list[LayerwiseStep] = []
     if initialization == LAYERWISE_INIT:
         layers = optimize_layerwise(
-            cost_op,
+            hamiltonian,
             reps,
             restarts=restarts,
             maxiter=maxiter,
@@ -355,10 +363,10 @@ def run_qaoa(
             layers[-1].optimization,
         )
     else:
-        circuit, scale = build_qaoa_circuit(cost_op, reps)
+        circuit, scale = build_qaoa_circuit(hamiltonian, reps)
         optimization = optimize(
             circuit,
-            cost_op,
+            hamiltonian,
             restarts=restarts,
             maxiter=maxiter,
             seed=seed,
@@ -384,6 +392,7 @@ def run_qaoa(
         layers=layers,
         seed=seed,
         simulator=simulator_metadata(name, estimator, sampler, sampler_seed, injected),
+        hamiltonian=hamiltonian,
     )
 
 

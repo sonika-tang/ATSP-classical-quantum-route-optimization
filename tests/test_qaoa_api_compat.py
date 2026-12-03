@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from atsp.core import PHNOM_PENH_MATRIX_PATH, TOY_MATRIX_PATH, load_matrix
-from atsp.qaoa import circuit, optimizer, solver
+from atsp.qaoa import circuit, optimizer, qiskit_operator, solver
 
 TOY_231 = "010001100"  # tour (2, 3, 1) as Qiskit displays it
 
@@ -58,6 +58,7 @@ def test_names_still_defined_in_solver_need_no_shim():
     assert solver.build_qaoa_circuit is circuit.build_qaoa_circuit
     assert solver.optimize is optimizer.optimize
     assert solver.split_params is circuit.split_params
+    assert solver.build_cost_hamiltonian is qiskit_operator.build_cost_hamiltonian
 
 
 def test_unknown_solver_attribute_raises():
