@@ -10,7 +10,8 @@ Run (one computer, one run at a time):
 
 A new benchmark gets its own directory results/qaoa_optimizer_simulator_benchmark/
 benchmark_YYYYMMDD_HHMMSS/ and is never overwritten. The published benchmark that selected the
-web app's configuration is results/QAOA_Benchmark/ (REPORT.md, charts/, supporting_data/; see
+web app's configuration is archived, unchanged, in results/archive/old_benchmark_v1/ (formerly
+results/QAOA_Benchmark/; REPORT.md, charts/, supporting_data/; see
 Layout for both folder layouts). --resume without DIR picks the most recently created one of
 all of these. Before the first run the whole
 configuration is frozen (experiment_config.json): dataset hash, penalty weight, shared initial
@@ -107,8 +108,8 @@ OUTPUT_ROOT = (
     RESULTS_DIR / "qaoa_optimizer_simulator_benchmark"
 )  # new benchmarks go here
 CURRENT_BENCHMARK = (
-    RESULTS_DIR / "QAOA_Benchmark"
-)  # the published benchmark (see Layout)
+    RESULTS_DIR / "archive" / "old_benchmark_v1"
+)  # the published v1 benchmark, archived when v2 started (see Layout)
 DIR_PREFIX = "benchmark_"
 DATA_DIR = "supporting_data"
 DETAILS_DIR = "experiment_details"

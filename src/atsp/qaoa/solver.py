@@ -242,6 +242,11 @@ class QAOARunResult:
     # Wall clock of run_qaoa (Hamiltonian, circuit, optimization, sampling, decoding, metrics);
     # simulator time on this computer, NOT quantum hardware time. None for hand-built results.
     execution_time_s: float | None = None
+    # Wall-clock seconds per phase of run_qaoa (same caveat): "build_s" (Hamiltonian, circuit
+    # and transpilation; None for layerwise, where building happens inside the optimization),
+    # "optimize_s", "sample_s" (final sampler call) and "score_s" (decoding and metrics,
+    # including the brute-force reference). Empty for hand-built results.
+    timings: dict[str, float | None] = field(default_factory=dict)
 
     @property
     def chain_evaluations(self) -> int:
@@ -381,10 +386,14 @@ def run_qaoa(
 
     matrix = np.asarray(matrix, dtype=float)
     check_matrix(matrix)
+    clock = time.perf_counter()
     hamiltonian = build_cost_hamiltonian_model(matrix, penalty_weight)
     cost_op = hamiltonian.operator  # unscaled, offset included; = build_cost_hamiltonian
     layers: list[LayerwiseStep] = []
+    timings: dict[str, float | None] = {}
     if initialization == LAYERWISE_INIT:
+        timings["build_s"] = None  # each depth's circuit is built inside the optimization
+        clock = time.perf_counter()
         layers = optimize_layerwise(
             hamiltonian,
             reps,
@@ -401,6 +410,8 @@ def run_qaoa(
         )
     else:
         circuit, scale = build_qaoa_circuit(hamiltonian, reps)
+        timings["build_s"] = time.perf_counter() - clock
+        clock = time.perf_counter()
         optimization = optimize(
             circuit,
             hamiltonian,
@@ -414,11 +425,15 @@ def run_qaoa(
         )
     # best_params raises NonFiniteEnergyError if no restart reached a finite energy, so a
     # failed optimization never reaches sampling or produces a route.
-    counts = sample_counts(
-        circuit, optimization.best_params, shots, sampler=primitives.sampler
-    )
+    timings["optimize_s"] = time.perf_counter() - clock
+    best_params = optimization.best_params
+    clock = time.perf_counter()
+    counts = sample_counts(circuit, best_params, shots, sampler=primitives.sampler)
+    timings["sample_s"] = time.perf_counter() - clock
+    clock = time.perf_counter()
     decoded = decode_counts(counts, matrix)
     scores = compute_metrics(decoded, matrix)
+    timings["score_s"] = time.perf_counter() - clock
     return QAOARunResult(
         cost_op=cost_op,
         circuit=circuit,
@@ -436,6 +451,7 @@ def run_qaoa(
         simulator=primitives.metadata(),
         hamiltonian=hamiltonian,
         execution_time_s=time.perf_counter() - started,
+        timings=timings,
     )
 
 

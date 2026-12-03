@@ -1,8 +1,11 @@
 """The fixed QAOA configuration of the web application, chosen by the optimizer x simulator
-benchmark benchmark_20261202_134734, published in results/QAOA_Benchmark/ (open REPORT.md there).
-It was run in results/qaoa_optimizer_simulator_benchmark/benchmark_20261202_134734/ and moved,
-byte for byte, into the simpler layout; selected_configuration.json still records that
-original path, so the benchmark is identified by BENCHMARK_ID rather than by its folder.
+benchmark benchmark_20261202_134734 (v1), archived in results/archive/old_benchmark_v1/ (open
+REPORT.md there). It was run in results/qaoa_optimizer_simulator_benchmark/
+benchmark_20261202_134734/, moved byte for byte to results/QAOA_Benchmark/ and then, unchanged,
+to the archive when benchmark v2 started (results/qaoa_benchmark_v2/);
+selected_configuration.json still records the original path, so the benchmark is identified by
+BENCHMARK_ID rather than by its folder. The profile stays on v1 until a completed v2 analysis
+is reviewed and adopted by hand.
 
 Normal API requests cannot change the optimizer, its settings, the simulator or the
 initialization: schemas.QaoaConfig rejects any value that differs from this profile. Depth p,
@@ -23,7 +26,7 @@ OPTIMIZER = "COBYLA"
 SIMULATOR = AER
 INITIALIZATION = RANDOM_INIT
 BENCHMARK_ID = "benchmark_20261202_134734"  # from the frozen created_at; never changes
-BENCHMARK = "results/QAOA_Benchmark"
+BENCHMARK = "results/archive/old_benchmark_v1"
 REPORT_FILE = f"{BENCHMARK}/REPORT.md"
 DETAILS = f"{BENCHMARK}/supporting_data/experiment_details"
 SELECTION_FILE = f"{DETAILS}/selected_configuration.json"

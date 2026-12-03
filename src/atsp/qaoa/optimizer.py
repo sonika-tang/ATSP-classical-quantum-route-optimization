@@ -155,6 +155,12 @@ class OptimizerRun:
     energy_source: str = "recorded"  # or "verified"
     optimizer_seed: int | None = None  # SPSA's perturbation seed
     execution_time_s: float | None = None
+    # Measurement only (benchmark v2): seconds inside estimator calls during the optimizer
+    # loop, and every parameter vector the objective was evaluated at, in evaluation order
+    # (row k belongs to energy_history[k]; shape (nfev, P)). Parameter-shift gradient
+    # circuits are not objective evaluations and have no row.
+    estimator_time_s: float | None = None
+    evaluated_points: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def objective_evaluations(self) -> int:
@@ -388,6 +394,12 @@ def _run_once(
         energy_source=energy_source,
         optimizer_seed=run_seed,
         execution_time_s=elapsed,
+        estimator_time_s=evaluator.estimator_time_s,
+        evaluated_points=(
+            np.array(evaluator.points, dtype=float)
+            if evaluator.points
+            else np.empty((0, circuit.num_parameters))
+        ),
     )
     return run, evaluator.history
 

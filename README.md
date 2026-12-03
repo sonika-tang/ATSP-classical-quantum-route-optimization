@@ -212,20 +212,24 @@ over an existing result.
 |---|---|---|
 | `results/brute_force_toy.csv`, `brute_force_real.csv` | `bruteforce.save_results_csv` | every tour ranked by distance |
 | `results/circuits/` | `python -m atsp.qaoa.draw_circuits` | toy QAOA circuit diagrams (needs `pylatexenc`) |
-| **`results/QAOA_Benchmark/`** (open `REPORT.md`) | `python -m atsp.experiments.optimizer_simulator_benchmark` | **36-run benchmark that selected the web app's configuration** |
+| **`results/qaoa_benchmark_v2/`** (open `analysis/REPORT.md` of a completed benchmark) | `python -m atsp.experiments.optimizer_simulator_benchmark_v2` | **Benchmark v2**: 3 optimizers × 2 simulators × 5 instances × p = 1, 2; 1,000 circuit executions; exact-distribution metrics |
+| `results/archive/old_benchmark_v1/` (open `REPORT.md`) | `python -m atsp.experiments.optimizer_simulator_benchmark` | archived 36-run v1 benchmark that selected the web app's current configuration |
 
-`results/README.md` explains every folder. The current benchmark has three parts:
-- **`REPORT.md`**: the report to read first (setup, results, decision, limitations);
-- **`charts/`**: PNG charts drawn from the run records;
-- **`supporting_data/`**: `summary.csv` / `summary.json`, one record per run (`runs/`), the raw
-  measurement counts (`raw_counts/`), and the frozen configuration, initial angles,
-  environment, penalty analysis, gradient validation, selection and run manifest
-  (`experiment_details/`).
+`results/README.md` explains every folder. Benchmark v2 is run by hand, stage by stage; the
+commands, the expected outputs and the analysis are described in
+[`docs/qaoa_benchmark_v2.md`](docs/qaoa_benchmark_v2.md). In short:
 
-Check it, or regenerate its summaries and charts, with
-`python -m atsp.experiments.optimizer_simulator_benchmark --resume results/QAOA_Benchmark` and
-`--analyze results/QAOA_Benchmark`. New benchmarks are written to
-`results/qaoa_optimizer_simulator_benchmark/benchmark_YYYYMMDD_HHMMSS/` in the same layout.
+```bash
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances status
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 pilot
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 create
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage A   # then B, C, D
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 analyze latest
+```
+
+The v1 benchmark is archived unchanged (`REPORT.md`, `charts/`, `supporting_data/`); v2 never
+reads or extends it. Do not run the v1 `--resume` or `--analyze` on the archive folder (both
+write into it).
 
 QAOA research code supports the three optimizers compared in the benchmark (COBYLA, SPSA, Adam)
 on both simulators, e.g. `run_qaoa(..., optimizer=SpsaConfig(), simulator="aer" | "reference")`.
@@ -237,6 +241,7 @@ on both simulators, e.g. `run_qaoa(..., optimizer=SpsaConfig(), simulator="aer" 
 | [`data/README.md`](data/README.md) | data file formats and the toy cost table |
 | [`docs/web_app.md`](docs/web_app.md) | web app: endpoints, environment variables, OSM rules, frontend structure |
 | [`docs/qaoa_optimizers.md`](docs/qaoa_optimizers.md) | the three classical optimizers, Adam's gradient, budgets, the optimizer × simulator benchmark |
+| [`docs/qaoa_benchmark_v2.md`](docs/qaoa_benchmark_v2.md) | benchmark v2: protocol, selection rule, manual execution of every stage, analysis and graphs |
 | [`docs/qaoa_real_implementation_and_experiments.md`](docs/qaoa_real_implementation_and_experiments.md) | real 5-location QAOA implementation (the original penalty experiment is retired) |
 | [`docs/qaoa_cleanup_and_backend_maintenance.md`](docs/qaoa_cleanup_and_backend_maintenance.md) | simulators, reproducibility, result schema |
 | [`docs/qaoa_api_migration.md`](docs/qaoa_api_migration.md) | renamed / moved QAOA functions (deprecation aliases) |

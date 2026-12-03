@@ -29,7 +29,7 @@ Estimator or Sampler from `primitives.py` (Aer or Reference) runs the same circu
 
 | Purpose | Depths | Where |
 |---|---|---|
-| **Experiments and the final application** | **p = 2 (primary)** and **p = 1 (comparison)** only | `experiments.optimizer_simulator_benchmark.DEPTHS = (1, 2)`; the frozen benchmark in `results/QAOA_Benchmark/` |
+| **Experiments and the final application** | **p = 2 (primary)** and **p = 1 (comparison)** only | `experiments.optimizer_simulator_benchmark.DEPTHS = (1, 2)`; the frozen v1 benchmark in `results/archive/old_benchmark_v1/`; benchmark v2 (`docs/qaoa_benchmark_v2.md`) also uses p = 1, 2 |
 | Circuit verification (unit tests only) | p = 1, 2, 3 (state, angles, energies, resources, gradients); up to 11 (parameter order only) | `tests/test_qaoa_circuit_construction.py`, `tests/test_qaoa_circuit.py` |
 
 The circuit code is generic in p because the mathematics is the same at every depth. Testing

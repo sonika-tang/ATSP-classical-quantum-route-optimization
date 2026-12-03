@@ -16,8 +16,8 @@
     "initialization": "random",
     "initialization_label": "Random",
     "benchmark_id": "benchmark_20261202_134734",
-    "benchmark": "results/QAOA_Benchmark",
-    "selection_report": "results/QAOA_Benchmark/REPORT.md",
+    "benchmark": "results/archive/old_benchmark_v1",
+    "selection_report": "results/archive/old_benchmark_v1/REPORT.md",
     "summary": "Selected from 36 benchmark runs (COBYLA, SPSA, Adam x Aer, Reference x p = 1, 2 x 3 seeds): COBYLA gave valid routes in 12/12 runs with the highest valid-solution rate; Aer matches Reference's exact energies about 9.5x faster."
   },
   "budget_unit": "circuit executions per restart (maxiter)",

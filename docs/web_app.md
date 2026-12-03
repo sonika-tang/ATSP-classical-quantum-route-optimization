@@ -93,7 +93,7 @@ in a job has its own status and error message.
 **QAOA optimizer and simulator (fixed).**
 - **Selection:** the web app always runs COBYLA (scipy default settings) on the Aer simulator
   with random initial angles. That configuration was selected by the controlled benchmark
-  `benchmark_20261202_134734` in `results/QAOA_Benchmark/` (36 runs: COBYLA, SPSA, Adam × Aer,
+  `benchmark_20261202_134734`, archived in `results/archive/old_benchmark_v1/` (36 runs: COBYLA, SPSA, Adam × Aer,
   Reference × p = 1, 2 × 3 seeds); the reasons are in its `REPORT.md`. The constants live in `src/atsp/api/qaoa_profile.py`, and
   `tests/test_api.py` checks them against the benchmark's
   `supporting_data/experiment_details/selected_configuration.json`.

@@ -1,3 +1,7 @@
+# Everything listed here can be regenerated or is personal/local. Datasets (data/),
+# experiment results (results/, including benchmark run records and raw counts) and lock files
+# (frontend/package-lock.json) are deliberately NOT ignored: they are the project's evidence.
+
 # --- Python ---
 __pycache__/
 *.py[cod]
@@ -5,7 +9,11 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 
 # --- Jupyter ---
@@ -20,12 +28,26 @@ env/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+credentials*.json
 
 # --- Frontend (Node is only build tooling) ---
 node_modules/
 frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# --- Benchmark runner scratch files (atsp.experiments.optimizer_simulator_benchmark) ---
+# The lock exists only while a run is in progress; .*.tmp files are interrupted atomic writes.
+results/**/benchmark.lock
+results/**/.*.tmp
+
+# --- Local tool settings (personal permissions, machine paths) ---
+.claude/
 
 # --- Editors / OS ---
 .vscode/
 .idea/
 .DS_Store
+Thumbs.db

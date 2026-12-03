@@ -230,7 +230,8 @@ Two further points:
 - **Checkpointing.** Each run is saved atomically as soon as it finishes. `--resume` verifies
   that the code and data still reproduce the frozen configuration, then skips completed runs.
 
-**Outcome** (`results/QAOA_Benchmark/`; read `REPORT.md` there, which has charts):
+**Outcome** (v1, archived in `results/archive/old_benchmark_v1/`; read `REPORT.md` there,
+which has charts. Its successor, benchmark v2, is described in `docs/qaoa_benchmark_v2.md`):
 - COBYLA produced valid tours in 12/12 runs (SPSA 10/12, Adam 11/12) and sampled the optimum
   in 11/12 runs (4/12 for the others).
 - COBYLA's mean valid-solution rate was 1.93 %, against 0.41 % for SPSA and 0.55 % for Adam.

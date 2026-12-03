@@ -41,6 +41,7 @@ Interface (one for all three optimizers):
 """
 
 import math
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
@@ -239,6 +240,9 @@ class ObjectiveEvaluator:
     gradient_circuit_executions: int = 0
     primitive_calls: int = 0
     budget_exhausted: bool = False
+    # Wall-clock seconds spent inside estimator calls (simulation time on this computer, not
+    # quantum hardware time). Measurement only: it never changes what is evaluated.
+    estimator_time_s: float = 0.0
     _gate_map: object = None
 
     def __post_init__(self):
@@ -270,7 +274,9 @@ class ObjectiveEvaluator:
     def energy(self, params: np.ndarray) -> float:
         params = check_params(self.circuit, params)
         self._reserve(1)
+        started = time.perf_counter()
         result = self.estimator.run([(self.circuit, self.cost_op, params)]).result()
+        self.estimator_time_s += time.perf_counter() - started
         self.primitive_calls += 1
         value = float(np.asarray(result[0].data.evs).reshape(-1)[0])
         self._record(params[None, :], np.array([value]))
@@ -282,7 +288,9 @@ class ObjectiveEvaluator:
         for point in points:
             check_params(self.circuit, point)
         self._reserve(len(points))
+        started = time.perf_counter()
         result = self.estimator.run([(self.circuit, self.cost_op, points)]).result()
+        self.estimator_time_s += time.perf_counter() - started
         self.primitive_calls += 1
         values = np.asarray(result[0].data.evs, dtype=float).reshape(-1)
         self._record(points, values)
@@ -295,9 +303,11 @@ class ObjectiveEvaluator:
             if self._gate_map is None:
                 self._gate_map = gate_parameter_map(self.circuit)
             self._reserve(2 * self._gate_map.num_gates)
+            started = time.perf_counter()
             grad, executions = parameter_shift_gradient(
                 self._gate_map, params, self.cost_op, self.estimator
             )
+            self.estimator_time_s += time.perf_counter() - started
             self.primitive_calls += 1
             self.gradient_circuit_executions += executions
         elif method == FINITE_DIFFERENCE:

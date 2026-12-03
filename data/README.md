@@ -18,6 +18,20 @@ One rule keeps everything consistent: **location `i` is the same place in every 
 Always use the path constants, never typed file names. `tests/test_data_files.py` checks every rule
 below. Its checks are skipped until a file exists and then run automatically.
 
+`benchmark_instances/` holds the extra instances of QAOA benchmark v2, registered in
+`atsp.experiments.benchmark_instances.INSTANCES` (I1 is `phnom_penh_matrix.csv` above):
+
+| File | Instance | Created by |
+|---|---|---|
+| `I2_locations.csv`, `I3_locations.csv` | real, 5 locations each (same format as `locations.csv`; first row = start). **Written by hand** | you |
+| `I2_real.csv` (+ `.meta.json`), `I3_real.csv` (+ `.meta.json`) | real OSRM road distances, © OpenStreetMap contributors (ODbL) | `python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances fetch I2` (and `I3`) |
+| `I4_synthetic_road_like.csv` (+ `.meta.json`) | synthetic, road-like asymmetric distances, seed 4001 | `… instances generate` |
+| `I5_synthetic_near_tie.csv` (+ `.meta.json`) | synthetic, second-best tour within 1 % of the optimum, seed 5001 | `… instances generate` |
+
+All use the matrix CSV format below. None is ever overwritten: generate/fetch refuse when the
+file exists (generate only re-checks that the stored matrix equals the regenerated one).
+`… instances status` validates all five.
+
 ## Formats
 
 ### `locations.csv`

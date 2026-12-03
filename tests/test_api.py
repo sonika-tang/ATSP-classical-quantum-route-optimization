@@ -179,9 +179,9 @@ def test_health_and_capabilities(client):
         "rhobeg": None,
         "tol": None,
     }
-    assert fixed["benchmark"] == "results/QAOA_Benchmark"
+    assert fixed["benchmark"] == "results/archive/old_benchmark_v1"
     assert fixed["benchmark_id"] == "benchmark_20261202_134734"
-    assert fixed["selection_report"] == "results/QAOA_Benchmark/REPORT.md"
+    assert fixed["selection_report"] == "results/archive/old_benchmark_v1/REPORT.md"
     for removed in ("simulators", "optimizers", "optimizer_details", "initializations"):
         assert removed not in qaoa
     for removed in ("optimizer", "simulator", "initialization"):
