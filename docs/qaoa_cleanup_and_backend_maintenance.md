@@ -90,6 +90,27 @@ Rules:
   silently ignoring the seed.
 - `optimize`, `optimize_layerwise`, `sample_counts` and `run_qaoa` all accept the same choice.
 
+**Common interface.** `SimulatorConfig(simulator=..., shots=..., seed=...)` is the single
+validated description of a named simulator. Shots are required, so there is no hidden default.
+The mode (`"ideal_statevector"`), method and estimator precision (0) follow from the name.
+`config.build()` returns a `SimulatorPrimitives` with `estimator`, `sampler`, `name`, `mode`,
+`method`, `sampler_seed`, `shots` and `metadata()`. `run_qaoa` gets its primitives from
+`resolve_primitives(simulator, estimator, sampler, seed=..., shots=...)`, which applies the
+rules above. The optimizer receives only the estimator and `sample_counts` only the sampler, so
+neither knows which simulator built them. Simulator settings stay separate from optimizer
+configs and are fixed by `atsp.api.qaoa_profile` in the application.
+
+**Metadata** (`QAOARunResult.simulator`) keeps its original keys and values: `simulator`,
+`estimator`, `sampler`, `aer_method`, `sampler_seed` and `versions` (Python, Qiskit,
+Qiskit Aer, NumPy, SciPy). It adds:
+- `mode` and `method`: `None` once anything was injected;
+- `estimator_precision`: read from the estimator object, `None` if it exposes none;
+- `shots`;
+- `injected`: which primitives the caller supplied.
+
+A run with an injected primitive is always labelled `"custom"`, never `"aer"` or
+`"reference"`.
+
 **What agrees across simulators and what does not.** Expected energies agree to about 1e-11
 (tested on toy and real, p = 1 and 2). Sampled counts and COBYLA paths do **not**: each
 simulator has its own random generator, and COBYLA turns 1e-12 energy differences into
@@ -170,6 +191,34 @@ anywhere in a 3-depth run, and that different master seeds give different starts
   `best_energy` and `best_index` raise `optimizer.NonFiniteEnergyError` (a `ValueError`).
 - A run with a non-finite energy anywhere in its history is never reported as `converged`.
 
+### Run result contract and early validation (Phase 5.3)
+
+`run_qaoa` rejects bad input before any circuit is simulated:
+
+- penalty weight, optimizer type (`TypeError` unless it is a `CobylaConfig`, `SpsaConfig` or
+  `AdamConfig`) and initialization;
+- simulator / injected primitives, shots and seed (`primitives.resolve_primitives`);
+- the distance matrix (`DistanceMatrixError`) and reps.
+
+After optimization:
+
+- No finite restart → `NonFiniteEnergyError`, raised before any sampling.
+- Budget exhaustion is reported as termination `max_evaluations`, not as an error.
+- Simulator exceptions propagate unchanged.
+
+`QAOARunResult.report()` keeps every original key unchanged and adds:
+
+- angles and work: `initial_betas`, `initial_gammas`, `objective_evaluations`;
+- circuit: `gate_count`, `cx_count`;
+- sampled route: `route_found`, `best_route`, `best_route_distance_km`,
+  `optimality_gap_percent`, `valid_rate_percent`, `optimal_route_hit_rate`, `shots`;
+- time: `execution_time_s`, the wall clock of the whole `run_qaoa` call on the simulator, not
+  hardware time.
+
+If no valid route was sampled, `route_found` is False and the route, distance and gap are
+None. An invalid route is never reported. `tests/test_qaoa_pipeline_integration.py` runs the
+whole pipeline for every optimizer × simulator pair at p = 1 and p = 2.
+
 ## 8. Toy and real validation
 
 Checked by the test suite, and independently by recomputing everything from the QUBO
@@ -200,6 +249,7 @@ Checked by the test suite, and independently by recomputing everything from the 
 python -m pytest -q                                  # whole suite
 python -m pytest -q -W error::DeprecationWarning     # also fail on deprecated API use
 python -m pytest -q tests/test_qaoa_simulators.py    # simulators and reproducibility
+python -m pytest -q tests/test_qaoa_pipeline_integration.py  # 6 combinations x p = 1, 2
 pip install -r requirements-dev.txt                  # ruff 0.17.6, as in CI
 ruff check .
 ruff format --check .

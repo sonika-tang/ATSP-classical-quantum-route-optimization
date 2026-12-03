@@ -9,13 +9,17 @@ decode_counts reverses each string before passing it to encoding.py (bits[k] = v
 
 Simulator: run_qaoa takes either a simulator name (primitives.AER, the default, or
 primitives.REFERENCE, which reproduces the historical results) or explicit V2 estimator /
-sampler objects, never both. The primitives used are recorded in QAOARunResult.simulator.
+sampler objects, never both. primitives.resolve_primitives turns that choice into ONE
+SimulatorPrimitives object: its estimator goes to the optimizer (which only sees a
+BaseEstimatorV2), its sampler to sample_counts (which only sees a BaseSamplerV2), and its
+metadata() is recorded in QAOARunResult.simulator. Decoding never depends on the simulator.
 
 Moved names: solver used to define everything; the old names still resolve here with a
 DeprecationWarning (see _MOVED and docs/qaoa_api_migration.md).
 """
 
 import importlib
+import time
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -27,7 +31,7 @@ from qiskit.primitives import BaseEstimatorV2, BaseSamplerV2
 from qiskit.quantum_info import SparsePauliOp
 
 from atsp.bruteforce import solve_brute_force
-from atsp.core import Tour, check_matrix, tour_cost
+from atsp.core import Tour, check_matrix, format_route, tour_cost
 from atsp.eval import metrics
 from atsp.qaoa.circuit import (
     build_qaoa_circuit,
@@ -46,12 +50,12 @@ from atsp.qaoa.optimizer import (
     optimize,
     optimize_layerwise,
 )
-from atsp.qaoa.optimizers import OptimizerConfig
+from atsp.qaoa.optimizers import CONFIG_TYPES, OptimizerConfig
 from atsp.qaoa.primitives import (
-    make_estimator,
+    check_shots,
     make_sampler,
+    resolve_primitives,
     resolve_simulator,
-    simulator_metadata,
 )
 from atsp.qaoa.qiskit_operator import (
     CostHamiltonian,
@@ -79,8 +83,7 @@ def sample_counts(
     `circuit` is the estimator circuit (no measurements); circuit.measured_circuit adds them to
     a copy, so the input circuit is not modified.
     """
-    if shots < 1:
-        raise ValueError(f"shots must be at least 1, got {shots}.")
+    shots = check_shots(shots)
     if sampler is not None and seed is not None:
         raise ValueError(
             "seed cannot be applied to an injected sampler; seed the sampler itself."
@@ -236,6 +239,9 @@ class QAOARunResult:
     # The full model (QUBO, Ising, operator); cost_op is hamiltonian.operator. None only for
     # results built by hand.
     hamiltonian: CostHamiltonian | None = None
+    # Wall clock of run_qaoa (Hamiltonian, circuit, optimization, sampling, decoding, metrics);
+    # simulator time on this computer, NOT quantum hardware time. None for hand-built results.
+    execution_time_s: float | None = None
 
     @property
     def chain_evaluations(self) -> int:
@@ -254,8 +260,15 @@ class QAOARunResult:
         return split_params(self.circuit, self.optimization.best_params)[1]
 
     def report(self) -> dict[str, Any]:
-        """Optimizer outcome, angles, scaling and energies (JSON-friendly values)."""
+        """Optimizer outcome, angles, scaling, energies and route summary (JSON-friendly).
+
+        Keys up to "normalized_final_energy" are the original ones (unchanged). The rest
+        summarise the parameters, circuit and sampled route in one place; a value that does
+        not exist is None (no valid route sampled -> best_route, best_route_distance_km and
+        optimality_gap_percent are None and route_found is False), never invented.
+        """
         run = self.optimization.best_run
+        initial_betas, initial_gammas = split_params(self.circuit, run.initial_params)
         return {
             "qubits": self.circuit.num_qubits,
             "p": self.reps,
@@ -289,6 +302,20 @@ class QAOARunResult:
             "initial_energy": run.initial_energy,
             "final_energy": run.energy,
             "normalized_final_energy": run.energy / self.scale,
+            # --- added: one place for every quantity a QAOA run is compared on
+            "initial_betas": initial_betas.tolist(),
+            "initial_gammas": initial_gammas.tolist(),
+            "objective_evaluations": run.objective_evaluations,  # = nfev
+            "gate_count": self.resources["gates"],  # transpiled estimator circuit
+            "cx_count": self.resources["gate_counts"].get("cx", 0),
+            "route_found": self.metrics["best_tour"] is not None,
+            "best_route": format_route(self.metrics["best_tour"]),
+            "best_route_distance_km": self.metrics["best_cost"],
+            "optimality_gap_percent": self.metrics["optimality_gap_percent"],
+            "valid_rate_percent": self.metrics["valid_rate_percent"],
+            "optimal_route_hit_rate": self.metrics["optimal_frequency"],
+            "shots": self.metrics["shots"],
+            "execution_time_s": self.execution_time_s,
         }
 
 
@@ -324,8 +351,17 @@ def run_qaoa(
     simulator. `seed` seeds the optimizer's random starts and any sampler built here; an
     injected sampler keeps its own seed.
     """
+    started = time.perf_counter()
+    # Everything that can be rejected is rejected here, before any circuit is simulated.
     if penalty_weight is None:
         raise ValueError("run_qaoa needs an explicit penalty_weight.")
+    if optimizer is not None and not isinstance(
+        optimizer, tuple(CONFIG_TYPES.values())
+    ):
+        raise TypeError(
+            "optimizer must be a CobylaConfig, SpsaConfig or AdamConfig "
+            f"(optimizers.make_optimizer_config), got {type(optimizer).__name__}."
+        )
     if initialization not in INITIALIZATIONS:
         raise ValueError(
             f"initialization must be one of {INITIALIZATIONS}, got {initialization!r}."
@@ -336,11 +372,12 @@ def run_qaoa(
         raise ValueError(
             "initial_betas / initial_gammas cannot be combined with layerwise."
         )
-    name = resolve_simulator(simulator, estimator, sampler)
-    injected = estimator is not None or sampler is not None
-    sampler_seed = seed if sampler is None else None
-    estimator = make_estimator(name) if estimator is None else estimator
-    sampler = make_sampler(name, seed) if sampler is None else sampler
+    # One place decides the primitives: SimulatorConfig(simulator, shots, seed).build() for a
+    # named simulator, or the injected objects (labelled CUSTOM). Raises before any work for a
+    # contradictory configuration, an unknown simulator, bad shots or a bad seed.
+    primitives = resolve_primitives(
+        simulator, estimator, sampler, seed=seed, shots=shots
+    )
 
     matrix = np.asarray(matrix, dtype=float)
     check_matrix(matrix)
@@ -354,7 +391,7 @@ def run_qaoa(
             restarts=restarts,
             maxiter=maxiter,
             seed=seed,
-            estimator=estimator,
+            estimator=primitives.estimator,
             optimizer=optimizer,
         )
         circuit, scale, optimization = (
@@ -370,13 +407,18 @@ def run_qaoa(
             restarts=restarts,
             maxiter=maxiter,
             seed=seed,
-            estimator=estimator,
+            estimator=primitives.estimator,
             initial_betas=initial_betas,
             initial_gammas=initial_gammas,
             optimizer=optimizer,
         )
-    counts = sample_counts(circuit, optimization.best_params, shots, sampler=sampler)
+    # best_params raises NonFiniteEnergyError if no restart reached a finite energy, so a
+    # failed optimization never reaches sampling or produces a route.
+    counts = sample_counts(
+        circuit, optimization.best_params, shots, sampler=primitives.sampler
+    )
     decoded = decode_counts(counts, matrix)
+    scores = compute_metrics(decoded, matrix)
     return QAOARunResult(
         cost_op=cost_op,
         circuit=circuit,
@@ -384,15 +426,16 @@ def run_qaoa(
         optimization=optimization,
         counts=counts,
         decoded=decoded,
-        metrics=compute_metrics(decoded, matrix),
+        metrics=scores,
         resources=circuit_resources_with_gate_counts(circuit),
         penalty_weight=float(penalty_weight),
         reps=reps,
         initialization=initialization,
         layers=layers,
         seed=seed,
-        simulator=simulator_metadata(name, estimator, sampler, sampler_seed, injected),
+        simulator=primitives.metadata(),
         hamiltonian=hamiltonian,
+        execution_time_s=time.perf_counter() - started,
     )
 
 
