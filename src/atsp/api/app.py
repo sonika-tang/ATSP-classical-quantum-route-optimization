@@ -22,7 +22,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from atsp.api import algorithms
+from atsp.api import algorithms, qaoa_profile
 from atsp.api.config import Settings
 from atsp.api.errors import ApiError
 from atsp.api.matrices import MatrixStore, build_snapshot, now_iso
@@ -39,7 +39,6 @@ from atsp.api.providers import (
 from atsp.api.runs import RunManager
 from atsp.api.schemas import (
     NUM_LOCATIONS,
-    OPTIMIZER_MODELS,
     GeometryRequest,
     GroverConfig,
     MatrixRequest,
@@ -48,7 +47,7 @@ from atsp.api.schemas import (
     SearchRequest,
 )
 from atsp.core import START, is_valid_tour
-from atsp.qaoa.primitives import DEFAULT_SIMULATOR, SIMULATORS, library_versions
+from atsp.qaoa.primitives import library_versions
 
 
 @dataclass
@@ -118,47 +117,6 @@ def _schema_limits(model) -> dict:
     return out
 
 
-OPTIMIZER_INFO = {
-    "COBYLA": ("COBYLA", "Derivative-free, linear trust region (scipy)", None),
-    "SPSA": (
-        "SPSA",
-        "Stochastic gradient approximation",
-        "2-point random-direction estimate",
-    ),
-    "ADAM": (
-        "Adam",
-        "Adaptive first-order (gradient-based)",
-        "exact parameter shift or FD",
-    ),
-    "NELDER_MEAD": ("Nelder-Mead", "Derivative-free simplex (scipy)", None),
-    "POWELL": ("Powell", "Derivative-free direction set (scipy)", None),
-}
-
-
-def _option_schema(model) -> dict:
-    """Every configurable option of an optimizer model, for the frontend to render."""
-    schema = model.model_json_schema()
-    options = {}
-    for name, prop in schema["properties"].items():
-        if name == "name":
-            continue
-        variants = prop.get("anyOf", [prop])
-        typed = next((v for v in variants if v.get("type") != "null"), prop)
-        entry = {
-            "type": typed.get("type", "string"),
-            "nullable": any(v.get("type") == "null" for v in variants),
-            "default": prop.get("default"),
-            "description": prop.get("description", ""),
-        }
-        for key in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"):
-            if key in typed:
-                entry[key] = typed[key]
-        if "enum" in typed:
-            entry["options"] = typed["enum"]
-        options[name] = entry
-    return options
-
-
 def capabilities(services: Services) -> dict:
     settings = services.settings
     grover = algorithms.grover_status()
@@ -177,21 +135,9 @@ def capabilities(services: Services) -> dict:
                 "label": "QAOA",
                 "kind": "quantum-classical (simulated)",
                 "qubits": (NUM_LOCATIONS - 1) ** 2,
-                "simulators": list(SIMULATORS),
-                "default_simulator": DEFAULT_SIMULATOR,
-                "optimizers": list(OPTIMIZER_MODELS),
-                "default_optimizer": "COBYLA",
-                "optimizer_details": {
-                    name: {
-                        "label": OPTIMIZER_INFO[name][0],
-                        "kind": OPTIMIZER_INFO[name][1],
-                        "gradient": OPTIMIZER_INFO[name][2],
-                        "options": _option_schema(model),
-                    }
-                    for name, model in OPTIMIZER_MODELS.items()
-                },
+                # Fixed by the optimizer x simulator benchmark; shown read-only in the UI.
+                "fixed_configuration": qaoa_profile.describe(),
                 "budget_unit": "circuit executions per restart (maxiter)",
-                "initializations": ["random", "layerwise"],
                 "penalty_modes": ["suggested", "custom"],
                 "parameters": _schema_limits(QaoaConfig),
             },

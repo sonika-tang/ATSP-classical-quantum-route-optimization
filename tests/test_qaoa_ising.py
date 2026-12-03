@@ -5,6 +5,7 @@ import pytest
 
 from atsp.core import TOY_MATRIX_PATH, all_tours, load_matrix, tour_cost
 from atsp.qaoa.encoding import (
+    TOY_NUM_CITIES,
     all_assignments,
     decode_assignment,
     encode_tour,
@@ -185,7 +186,7 @@ def test_non_binary_rejected(bits, error, ising):
 
 
 def test_all_512_assignments_match_qubo(qubo, ising):
-    assignments = all_assignments()
+    assignments = all_assignments(TOY_NUM_CITIES)
     assert len(assignments) == 512
     worst = max(
         abs(calculate_ising_energy(bits, ising) - calculate_qubo_energy(bits, qubo))
@@ -195,15 +196,20 @@ def test_all_512_assignments_match_qubo(qubo, ising):
 
 
 def test_valid_routes_equal_classical_distance(toy, ising):
-    valid = [bits for bits in all_assignments() if is_valid_assignment(bits)]
+    valid = [
+        bits for bits in all_assignments(TOY_NUM_CITIES) if is_valid_assignment(bits)
+    ]
     assert len(valid) == 6
     assert {decode_assignment(bits) for bits in valid} == set(all_tours(4))
     for tour in all_tours(4):
-        energy = calculate_ising_energy(encode_tour(tour), ising)
+        energy = calculate_ising_energy(encode_tour(tour, TOY_NUM_CITIES), ising)
         assert energy == pytest.approx(tour_cost(tour, toy), abs=TOL)
 
 
 def test_ising_ground_state_is_brute_force_optimum(ising):
-    best = min(all_assignments(), key=lambda bits: calculate_ising_energy(bits, ising))
+    best = min(
+        all_assignments(TOY_NUM_CITIES),
+        key=lambda bits: calculate_ising_energy(bits, ising),
+    )
     assert decode_assignment(best) == (1, 2, 3)
     assert calculate_ising_energy(best, ising) == pytest.approx(10, abs=TOL)

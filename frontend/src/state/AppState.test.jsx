@@ -48,7 +48,11 @@ describe('end-to-end state flow (fake API)', () => {
     const [matrixId, algorithms, config] = api.createRun.mock.calls[0];
     expect(matrixId).toBe('mx_abc');
     expect(algorithms).toEqual(['brute_force', 'qaoa']);
-    expect(config.qaoa).toMatchObject({ optimizer: { name: 'COBYLA' }, simulator: 'aer', penalty: { mode: 'suggested' } });
+    expect(config.qaoa).toMatchObject({ p: 1, penalty: { mode: 'suggested' } });
+    // optimizer / simulator / initialization are fixed by the backend and never sent
+    expect(config.qaoa).not.toHaveProperty('optimizer');
+    expect(config.qaoa).not.toHaveProperty('simulator');
+    expect(config.qaoa).not.toHaveProperty('initialization');
 
     await waitFor(() => expect(result.current.state.runs.byId.run_1.status).toBe('succeeded'), { timeout: 4000 });
     const results = currentResults(result.current.state);
@@ -125,7 +129,7 @@ describe('selectors', () => {
 
   it('builds a backend RunConfig with only supported fields', () => {
     const config = buildRunConfig({
-      qaoa: { p: '2', restarts: '1', maxiter: '80', shots: '2048', seed: '', simulator: 'reference', initialization: 'layerwise', penaltyMode: 'custom', penaltyValue: '40', optimizer: 'COBYLA', optimizerOptions: {} },
+      qaoa: { p: '2', restarts: '1', maxiter: '80', shots: '2048', seed: '', penaltyMode: 'custom', penaltyValue: '40' },
       grover: { thresholdKm: '', iterations: '', shots: '1024', seed: '5' },
     });
     expect(config.qaoa).toEqual({
@@ -134,31 +138,20 @@ describe('selectors', () => {
       maxiter: 80,
       shots: 2048,
       seed: null,
-      simulator: 'reference',
-      initialization: 'layerwise',
-      optimizer: { name: 'COBYLA' },
       penalty: { mode: 'custom', value: 40 },
     });
     expect(config.grover).toEqual({ threshold_km: null, iterations: null, shots: 1024, seed: 5 });
   });
 
-  it('sends only the selected optimizer and its typed, non-blank options', () => {
-    const config = buildRunConfig(
-      {
-        qaoa: {
-          p: 1, restarts: 1, maxiter: 500, shots: 1024, seed: '', simulator: 'aer', initialization: 'random',
-          penaltyMode: 'suggested', penaltyValue: '',
-          optimizer: 'ADAM',
-          optimizerOptions: {
-            ADAM: { learning_rate: '0.1', maxiter: '20', gradient: 'parameter_shift', beta1: '', finite_difference_step: '0.01' },
-            SPSA: { perturbation: '0.3' }, // another optimizer's draft settings are not sent
-          },
-        },
-        grover: { thresholdKm: '', iterations: '', shots: 1024, seed: '' },
+  it('never sends an optimizer, simulator or initialization, even from stale state', () => {
+    const config = buildRunConfig({
+      qaoa: {
+        p: 1, restarts: 1, maxiter: 500, shots: 1024, seed: '', penaltyMode: 'suggested', penaltyValue: '',
+        // settings an older version of the app may have kept in memory
+        simulator: 'reference', initialization: 'layerwise', optimizer: 'ADAM', optimizerOptions: { ADAM: { learning_rate: '0.1' } },
       },
-      capabilities,
-    );
-    // finite_difference_step is hidden (and not sent) while gradient = parameter_shift
-    expect(config.qaoa.optimizer).toEqual({ name: 'ADAM', learning_rate: 0.1, maxiter: 20, gradient: 'parameter_shift' });
+      grover: { thresholdKm: '', iterations: '', shots: 1024, seed: '' },
+    });
+    expect(Object.keys(config.qaoa).sort()).toEqual(['maxiter', 'p', 'penalty', 'restarts', 'seed', 'shots']);
   });
 });

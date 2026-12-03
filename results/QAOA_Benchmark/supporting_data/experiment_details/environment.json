@@ -1,0 +1,49 @@
+{
+  "hostname_sha256": "deddda631bfd2801",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "system": "Windows",
+  "release": "10",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "logical_cpus": 8,
+  "python": "3.11.15 (main, Jun 11 2026, 04:59:07) [MSC v.1944 64 bit (AMD64)]",
+  "python_executable": "D:\\Y4\\Quatum\\ATSP-classical-quantum-route-optimization\\.venv\\Scripts\\python.exe",
+  "versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "thread_environment": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null
+  },
+  "git_commit": "3606ef02138ffc0ad015e65b91d6e072271f2135",
+  "git_branch": "feature/qaoa-cleanup-fixes-frontend",
+  "git_dirty_files": [
+    "M docs/qaoa_optimizers.md",
+    " M results/qaoa_optimizer_comparison/runs.csv",
+    " M tests/test_core.py",
+    "?? .claude/",
+    "?? presentations/",
+    "?? results/qaoa_optimizer_comparison/results.json",
+    "?? results/qaoa_optimizer_comparison/summary.md",
+    "?? results/qaoa_optimizer_simulator_benchmark/",
+    "?? src/atsp/experiments/",
+    "?? tests/test_api.py",
+    "?? tests/test_optimizer_simulator_benchmark.py",
+    "?? tests/test_qaoa_gradients.py",
+    "?? tests/test_qaoa_optimizer_experiment.py",
+    "?? tests/test_qaoa_optimizers.py"
+  ],
+  "execution": "sequential, one process, one run at a time",
+  "physical_cpus": 4,
+  "total_memory_gb": 7.73,
+  "cpu_max_mhz": 1382.0
+}

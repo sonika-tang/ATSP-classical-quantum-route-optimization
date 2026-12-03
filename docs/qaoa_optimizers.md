@@ -3,8 +3,8 @@
 QAOA has two halves. The quantum half prepares
 |ψ(β, γ)⟩ = e^{−iβ_p B} e^{−iγ_p H_C/s} ⋯ e^{−iβ_1 B} e^{−iγ_1 H_C/s} |+⟩^n
 and measures the energy E(θ) = ⟨ψ(θ)|H_C|ψ(θ)⟩. The classical half searches the 2p angles
-θ = (β_1..β_p, γ_1..γ_p) for a low energy. This document covers the classical half: the five
-optimizers the project supports, how they are compared fairly, and how to read the results.
+θ = (β_1..β_p, γ_1..γ_p) for a low energy. This document covers the classical half: the three
+optimizers the project supports (COBYLA, SPSA and Adam), how they are compared fairly, and how to read the results.
 
 Nothing else changed. The Hamiltonian, penalty weight, identity offset, γ normalization
 (γ_physical = γ / s), circuit, sampling and route decoding are the ones validated in the
@@ -30,8 +30,6 @@ everywhere**, and results from one instance and a few seeds are indicative only.
 | Identifier | Method | Uses gradients | Implementation |
 |---|---|---|---|
 | `COBYLA` (default) | Linear-approximation trust region (Powell 1994) | No | `scipy.optimize.minimize`; the original path, unchanged |
-| `NELDER_MEAD` | Simplex reflections and contractions (Nelder & Mead 1965) | No | scipy |
-| `POWELL` | Line searches along a set of conjugate directions (Powell 1964) | No | scipy |
 | `SPSA` | Stochastic gradient approximation (Spall 1992, 1998) | Estimate, two evaluations | `atsp.qaoa.optimizers.run_spsa` |
 | `ADAM` | Adaptive first-order (Kingma & Ba 2015) | Exact (default) or finite differences | `atsp.qaoa.optimizers.run_adam` |
 
@@ -43,18 +41,7 @@ the published update rules and are tested.
 ### COBYLA
 Builds a linear model of E from the last 2p + 1 points inside a trust region, and shrinks the
 region from `rhobeg` towards `tol`. It needs about one objective evaluation per step and no
-gradients. With default settings the call is identical to the original code, and the
-historical results still reproduce bit for bit.
-
-### Nelder–Mead
-Keeps 2p + 1 points (a simplex) and replaces the worst one by reflection, expansion,
-contraction or shrinking. It is robust and derivative-free, but slow in many dimensions.
-`adaptive` uses the dimension-dependent coefficients of Gao & Han (2012).
-
-### Powell
-Minimizes along each direction of a direction set in turn (a line search per direction), then
-updates the set. It is derivative-free, and line searches can use many evaluations. No
-gradient is ever supplied to it.
+gradients. With default settings the call is identical to the original code.
 
 ### SPSA
 Each step draws a random direction Δ ∈ {±1}^{2p} and estimates the gradient from **two**
@@ -76,6 +63,18 @@ a_k = a / (k + A)^α, c_k = c / k^γ (Spall's gains, α = 0.602, γ = 0.101).
   to those of every other optimizer.
 - **Termination.** SPSA has no convergence test. It ends after `maxiter` steps or when the
   budget runs out.
+- **Scale sensitivity on this problem.** Plain SPSA steps are proportional to the gradient
+  estimate, and this landscape is steep: |∂E/∂θ| reaches about 2,800 energy units per radian
+  on 16 qubits. Measured from one real p = 1 start (E₀ = 656.8):
+  - with calibrated gains, the early steps overshoot (E = 1,383 after 5 steps), then SPSA
+    settles near E ≈ 587;
+  - with a fixed `learning_rate` of 0.01 or 0.001, the first step still moves the angles by
+    radians and lands on the flat region near the uniform-superposition energy (≈ 712), where
+    SPSA barely moves.
+
+  Adam does not have this problem because it divides by √v̂. Treat SPSA's default-setting
+  results as untuned; a smaller `perturbation`, a `stability_constant` A ≈ 10 % of the steps
+  (Spall 1998), or `blocking` may help.
 
 ### Adam
 Moving averages of the gradient (m) and of its square (v), with bias correction:
@@ -177,57 +176,68 @@ run = run_qaoa(
     maxiter=1000,
     optimizer=AdamConfig(learning_rate=0.1),
 )
-run = run_qaoa(..., optimizer=make_optimizer_config("NELDER_MEAD", xatol=1e-3))
+run = run_qaoa(..., optimizer=make_optimizer_config("SPSA", perturbation=0.1))
 ```
 
-**REST API.** `config.qaoa.optimizer` is an object with `name` plus that optimizer's settings
-only. A setting of another optimizer, an unknown name, or a NaN or infinite value is rejected
-with HTTP 422. The old form `"optimizer": "COBYLA"` still works.
+**REST API and web app: fixed, not selectable.** The three optimizers above are available to
+Python code only. The web app always runs **COBYLA (default settings) on the Aer simulator
+with random initialization**, the configuration selected by the benchmark in section 6.
+`config.qaoa` accepts no optimizer options. Older clients may still send
+`"optimizer": "COBYLA"`, `"simulator": "aer"` or `"initialization": "random"`, but any other
+value is rejected with HTTP 422. `GET /api/capabilities` → `algorithms.qaoa.fixed_configuration`
+describes the fixed setup, and the React settings panel shows it read-only. See
+[`web_app.md`](web_app.md) and `src/atsp/api/qaoa_profile.py`.
 
-```json
-{"qaoa": {"p": 1, "maxiter": 1000,
-          "optimizer": {"name": "SPSA", "maxiter": 200, "perturbation": 0.15, "seed": 3}}}
-```
-
-`GET /api/capabilities` → `algorithms.qaoa.optimizers` and `optimizer_details[NAME].options`
-give every option's type, default, bounds and choices. The React settings panel is generated
-from it, so it shows only settings the backend accepts.
+Settings each optimizer accepts in Python (`make_optimizer_config(name, **settings)`):
 
 | Optimizer | Settings |
 |---|---|
 | COBYLA | `rhobeg`, `tol` (empty = scipy defaults 1.0 and 1e-4) |
-| NELDER_MEAD | `maxiter`, `xatol`, `fatol`, `adaptive` |
-| POWELL | `maxiter`, `xtol`, `ftol` |
 | SPSA | `maxiter`, `learning_rate` (empty = calibrate), `perturbation`, `alpha`, `gamma`, `stability_constant`, `blocking`, `seed` |
 | ADAM | `maxiter`, `learning_rate`, `beta1`, `beta2`, `epsilon`, `tol`, `gradient` (`parameter_shift` or `finite_difference`), `finite_difference_step` |
 
-## 6. The comparison experiment
+Any other optimizer name is rejected with `ValueError`. (Nelder–Mead and Powell were supported
+earlier and have been retired; see [`qaoa_api_migration.md`](qaoa_api_migration.md).)
 
-```bash
-python -m atsp.qaoa.optimizer_experiment                     # p = 1, 2; seeds 0, 1, 2; budget 1000
-python -m atsp.qaoa.optimizer_experiment --output DIR --reps 1 --seeds 0 1 2 3 4 --budget 500 \
-       --shots 4096 --simulator reference
-```
+## 6. Optimizer × simulator benchmark (selects the web app's configuration)
+
+A controlled benchmark compares **COBYLA, SPSA and Adam** on **both simulators** (Aer and
+Reference) at p = 1 and 2 with seeds 0, 1 and 2: 3 × 2 × 2 × 3 = 36 runs, all completed. It
+used a budget of 100 circuit executions per run, 4096 shots, and the frozen λ = 36.764375.
 
 **Held fixed within each (p, seed) group:**
-- the matrix (`data/phnom_penh_matrix.csv`, read-only), the Hamiltonian, the penalty weight
-  (the suggested λ = 36.764375 unless `--penalty` is given), the simulator and primitives, and
-  the objective;
-- the start angles: one start per (p, seed), drawn exactly as `optimize(seed=seed)` would, and
-  given to every optimizer;
+- the matrix (`data/phnom_penh_matrix.csv`, read-only), the Hamiltonian, the penalty weight,
+  and the objective;
+- the start angles: one start per (p, seed), drawn exactly as `optimize(seed=seed)` would
+  (`optimizer_simulator_benchmark.initial_point`), saved, and given to every optimizer and
+  both simulators;
 - the circuit-execution budget;
 - the sampling settings (shots, sampler seed = seed).
 
-**Per-optimizer settings.** Each optimizer uses its default settings. SPSA and Adam get a large
-iteration cap, so the shared budget is what stops them. A sixth row, `ADAM_FD` (Adam with
-finite-difference gradients), shows how much the exact gradient's cost matters under a fixed
-budget.
+Each optimizer uses its default settings. SPSA and Adam get a large iteration cap, so the
+shared budget is what stops them.
 
-**Outputs** go to `results/qaoa_optimizer_comparison/` (never overwritten):
-- `runs.csv`: one row per run;
-- `results.json`: schema `atsp.qaoa.optimizer_comparison/1`, with settings, problem, simulator
-  provenance (primitives, Qiskit and Qiskit Aer versions), the summary and every row;
-- `summary.md`: means over seeds and the per-run table.
+```bash
+python -m atsp.experiments.optimizer_simulator_benchmark            # new benchmark_YYYYMMDD_HHMMSS/
+python -m atsp.experiments.optimizer_simulator_benchmark --resume   # continue the latest one
+python -m atsp.experiments.optimizer_simulator_benchmark --analyze DIR   # rewrite tables + charts
+```
+
+Two further points:
+- **Adam used finite differences.** The exact parameter-shift gradient (232 / 464 executions)
+  is larger than the whole 100-execution budget. The finite-difference gradient was validated
+  first (`gradient_validation.json`).
+- **Checkpointing.** Each run is saved atomically as soon as it finishes. `--resume` verifies
+  that the code and data still reproduce the frozen configuration, then skips completed runs.
+
+**Outcome** (`results/QAOA_Benchmark/`; read `REPORT.md` there, which has charts):
+- COBYLA produced valid tours in 12/12 runs (SPSA 10/12, Adam 11/12) and sampled the optimum
+  in 11/12 runs (4/12 for the others).
+- COBYLA's mean valid-solution rate was 1.93 %, against 0.41 % for SPSA and 0.55 % for Adam.
+- Aer and Reference reached the same energies (exact estimators), with Aer about 9.5× faster.
+
+COBYLA + Aer is therefore the web app's fixed configuration. Three seeds and untuned
+defaults make this an initial benchmark, not statistical proof.
 
 ### Reading the metrics
 
@@ -250,14 +260,18 @@ budget.
 
 - **Exact simulators only.** Both simulators compute exact expectation values, so the
   comparison has no shot or hardware noise. SPSA's advantages under noise do not show here.
-- **Budget scale.** At p = 1 on 16 qubits one exact gradient costs 232 executions. Under a budget
-  of 1,000, Adam (parameter shift) takes only about 4 steps, so its result reflects the budget
-  as much as the method.
+- **Budget scale.** At p = 1 on 16 qubits one exact gradient costs 232 executions, more than the
+  benchmark's whole budget of 100; even with a budget of 1,000, Adam (parameter shift) would
+  take only about 4 steps, so its result reflects the budget as much as the method.
 - **Defaults.** Default settings are used; the hyperparameters (learning rates, tolerances,
   perturbation) were not tuned per optimizer, and tuning could change the ranking.
 - **Sample size.** One instance, p ≤ 2 and three seeds: the differences are indicative, not
   statistically established.
-- **SPSA calibration** uses 5 fixed calibration pairs and Qiskit's target step of 2π/10.
+- **SPSA calibration** uses 5 fixed calibration pairs and Qiskit's target step of 2π/10. On
+  this steep landscape, untuned SPSA performs poorly (section 2). That is a statement about
+  these settings, not about SPSA in general.
+- **SPSA returns its last iterate,** not the best point it evaluated, as is standard. Its
+  perturbed evaluations, which appear in `energy_history`, can be lower than its final energy.
 - **Custom primitives.** Injected primitives are recorded by class name only, so such runs
   cannot be reproduced automatically.
 - **Grover** is unchanged (still unavailable on this branch).
@@ -268,10 +282,6 @@ budget.
   arXiv:1411.4028 (2014).
 - M. J. D. Powell, *A direct search optimization method that models the objective and constraint
   functions by linear interpolation*, in Advances in Optimization and Numerical Analysis (1994).
-- J. A. Nelder, R. Mead, *A simplex method for function minimization*, Computer Journal 7, 308
-  (1965); F. Gao, L. Han, Comput. Optim. Appl. 51, 259 (2012).
-- M. J. D. Powell, *An efficient method for finding the minimum of a function of several variables
-  without calculating derivatives*, Computer Journal 7, 155 (1964).
 - J. C. Spall, IEEE Trans. Autom. Control 37, 332 (1992); *Implementation of the simultaneous
   perturbation algorithm for stochastic optimization*, IEEE Trans. Aerosp. Electron. Syst. 34,
   817 (1998).

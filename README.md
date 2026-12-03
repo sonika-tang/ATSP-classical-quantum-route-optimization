@@ -13,7 +13,39 @@ We compare three approaches, all on a **simulator** (Qiskit Aer, no real quantum
 | QAOA            | What is the shortest tour?    | Best valid sampled tour       |
 | Grover search   | Is there a tour with cost ≤ K? | Tour(s) meeting K             |
 
-Instances: a 4-location toy matrix (`data/toy_matrix.csv`) and 5 real locations in Phnom Penh.
+Instances: a 4-location toy matrix (`data/toy_matrix.csv`) and 5 real locations in Phnom Penh
+(`data/phnom_penh_matrix.csv`). The 5-location problem has 24 valid tours and needs 16 qubits
+(65,536 binary assignments). Brute Force gives the optimum 0 → 2 → 4 → 3 → 1 → 0 = 44.085 km.
+
+## Key features
+
+- **Brute Force** exact solver: the reference optimum for every comparison.
+- **QAOA** on Qiskit:
+  - QUBO with one-hot constraints → Ising → `SparsePauliOp` cost Hamiltonian;
+  - a penalty weight derived from the matrix (`penalty.analyze_penalty`);
+  - transpiled QAOA circuits, five classical optimizers (research code), and Aer or Reference
+    simulators;
+  - sampling, route decoding and metrics.
+- **Grover** threshold search: encoding and diffuser on this branch; the oracle and solver are
+  waiting for the merge of `feature/grover-oracle`. The API and web app report Grover as
+  unavailable until then.
+- **Web application:** pick five places on an OpenStreetMap map, build a directed road-distance
+  matrix with OSRM, run Brute Force and QAOA on the same matrix snapshot, then compare them on
+  an evaluation page with exports.
+- **Reproducible experiments:** penalty study, optimizer comparison and a 36-run
+  optimizer × simulator benchmark, each with frozen configurations and saved raw results.
+
+## Technology stack
+
+| Layer | Tools |
+|---|---|
+| Quantum / numerics | Python 3.11, Qiskit 2.6, Qiskit Aer 0.18, NumPy, SciPy, pandas |
+| Backend API | FastAPI + Uvicorn (`python -m atsp.api`), pydantic validation |
+| Frontend | React 18 + Vite 5, Leaflet / react-leaflet (OpenStreetMap tiles) |
+| External data | OSRM (road distances), Nominatim (place search) |
+| Quality | pytest, Vitest + Testing Library, Ruff, GitHub Actions (`.github/workflows/ci.yml`) |
+
+Exact versions: `requirements.txt` (Python) and `frontend/package-lock.json` (frontend).
 
 ## Conventions (everyone follows these)
 
@@ -40,45 +72,43 @@ is_valid_tour((1, 1, 3), 4)  # False, city 1 twice and city 2 missing
 
 The full cost table for the toy is in [`data/README.md`](data/README.md).
 
-## Folder structure
+## Project structure
 
 ```
-atsp-quantum/
-├── README.md
-├── requirements.txt        exact package versions (Python 3.11)
-├── pyproject.toml          makes `atsp` installable with `pip install -e .`
+ATSP-classical-quantum-route-optimization/
+├── README.md               this file (main entry point)
+├── pyproject.toml          makes `atsp` installable (`pip install -e .`), pytest settings
+├── requirements.txt        exact Python versions (Python 3.11)
+├── requirements-dev.txt    Ruff (lint / format), pinned
+├── .github/workflows/      ci.yml: Ruff + pytest on every push / pull request to main
 ├── data/
 │   ├── README.md           file formats (the data contract)
 │   ├── toy_matrix.csv      4-location toy problem (optimum (1,2,3), cost 10)
 │   ├── locations.csv       name,lat,lon of the 5 locations (first row = start)
 │   ├── phnom_penh_matrix.csv        real matrix in km (created by data_fetch.py)
-│   └── phnom_penh_matrix.meta.json  source, date, units, locations used (created by data_fetch.py)
+│   └── phnom_penh_matrix.meta.json  source, date, units, locations used
 ├── src/atsp/
-│   ├── core.py             SHARED: load_matrix, tour_cost, all_tours, is_valid_tour
-│   ├── data_fetch.py       fetch the Phnom Penh distance matrix
+│   ├── core.py             SHARED: load_matrix, tour_cost, all_tours, is_valid_tour, paths
+│   ├── data_fetch.py       fetch the Phnom Penh distance matrix (python -m atsp.data_fetch)
 │   ├── bruteforce.py       exact solver
-│   ├── qaoa/               qubo_builder.py, qiskit_operator.py, circuit.py, optimizer.py,
-│   │                       primitives.py, solver.py, real_experiment.py, ...
-│   ├── grover/             encoding.py, oracle.py, diffuser.py, solver.py
+│   ├── qaoa/               QUBO, Ising, Qiskit operator, circuit, optimizers, gradients,
+│   │                       primitives (simulators), solver, penalty analysis, experiments
+│   ├── grover/             encoding.py, diffuser.py (oracle.py / solver.py: placeholders)
 │   ├── eval/               metrics.py
-│   └── api/                FastAPI layer for the web app (python -m atsp.api)
-├── frontend/               React + Vite web app (Leaflet / OpenStreetMap)
-├── notebooks/              experiments and plots
-├── results/                saved outputs (CSV, figures)
-└── tests/                  one test file per module
-    ├── test_core.py
-    ├── test_data_files.py  format checks for everything in data/
-    ├── test_data_fetch.py
-    ├── test_bruteforce.py
-    ├── test_qaoa_*.py      QUBO, Ising, operator, circuit, optimizer, solver, experiment
-    ├── test_api.py         REST API (no network: OSRM and Nominatim are faked)
-    ├── test_grover.py
-    └── test_metrics.py
+│   ├── experiments/        optimizer_simulator_benchmark.py (36-run benchmark runner)
+│   └── api/                FastAPI web backend (python -m atsp.api); qaoa_profile.py holds
+│                           the fixed, benchmark-selected QAOA configuration
+├── frontend/               React + Vite web app (see docs/web_app.md)
+├── tests/                  pytest suite, one file per module (no network: OSRM is faked)
+├── docs/                   design notes, milestones and experiment write-ups (table below)
+├── results/                saved experiment outputs (table below); never overwritten
+└── notebooks/              place for exploratory notebooks (currently empty)
 ```
 
 ## Setup
 
-You need Python **3.11**. Pick one of the two options below.
+You need Python **3.11** and, for the web app, Node.js 18+. Pick one of the two Python options
+below.
 
 **Option A: conda** (if you have Anaconda/Miniconda)
 
@@ -108,6 +138,9 @@ pip install -e .
 `pip install -e .` installs the `atsp` package in *editable* mode. After that, `from atsp.core import ...`
 works from anywhere (notebooks, scripts, tests), and your code changes take effect without reinstalling.
 
+**Frontend dependencies:** `cd frontend && npm install` (uses the exact versions in
+`package-lock.json`).
+
 Notebooks: activate the environment, then run `jupyter lab` (or open the notebook in VS Code and pick the
 `atsp-quantum` interpreter).
 
@@ -123,59 +156,105 @@ python -m atsp.data_fetch
 It makes a single request and never retries. The demo server is shared and rate-limited, so run it only
 when the locations change, and commit the resulting files so nobody else has to fetch them.
 
+## Running the web application
+
+```bash
+python -m atsp.api                         # terminal 1: FastAPI backend on http://127.0.0.1:8000
+cd frontend && npm run dev                 # terminal 2: open http://localhost:5173
+```
+
+The Vite dev server forwards `/api` to the backend (`frontend/.env.example` lists the optional
+settings). Pick five real locations, generate the directed OSRM distance matrix, run Brute Force
+and QAOA on the same matrix, and compare them on the Evaluation page (CSV / JSON / Markdown
+exports). Endpoints, environment variables, OpenStreetMap usage rules and limitations are in
+[`docs/web_app.md`](docs/web_app.md). For a production bundle, run `cd frontend && npm run build`
+(output in `frontend/dist/`).
+
+### QAOA configuration used by the web app
+
+The web app does **not** let users choose the QAOA optimizer or simulator. Every QAOA request
+uses the configuration selected by the optimizer × simulator benchmark:
+
+| Setting | Value |
+|---|---|
+| Classical optimizer | **COBYLA** (scipy default settings) |
+| Simulator | **Aer** (`qiskit_aer` EstimatorV2 / SamplerV2, statevector method, exact) |
+| Initialization | Random |
+| User settings | depth p (default 1), shots, evaluation budget, restarts, seed, penalty λ |
+
+The settings panel shows these values read-only, from `GET /api/capabilities`. Requests that try
+to override them get HTTP 422. The constants are in `src/atsp/api/qaoa_profile.py`, and a test
+checks that they match the benchmark's `selected_configuration.json`.
+
 ## Running the tests
 
 From the project folder, with the environment activated:
 
 ```bash
-pytest           # all tests
-pytest -v        # one line per test
+python -m pytest -q          # all Python tests
 pytest tests/test_core.py -k tour_cost   # only tests whose name contains "tour_cost"
+ruff check .                 # lint (pip install -r requirements-dev.txt)
+ruff format --check .        # formatting
+cd frontend && npm test      # frontend tests (Vitest)
+cd frontend && npm run build # frontend production build
 ```
 
 `tests/test_core.py` also checks that every module imports. A module that does not import breaks the build
-for everyone. `tests/test_data_files.py` checks the data files against `data/README.md`. Its checks show as
-skipped (`s`) until the real data exists.
+for everyone. `tests/test_data_files.py` checks the data files against `data/README.md`. CI runs Ruff
+and pytest (`.github/workflows/ci.yml`).
 
-CI also runs Ruff (version pinned in `requirements-dev.txt`):
+## Experiments and results
 
-```bash
-pip install -r requirements-dev.txt
-ruff check .
-ruff format --check .
-```
+All outputs are kept in `results/` and are never overwritten. Each command refuses to write
+over an existing result.
 
-## Web application
+| Folder / file | Produced by | Contents |
+|---|---|---|
+| `results/brute_force_toy.csv`, `brute_force_real.csv` | `bruteforce.save_results_csv` | every tour ranked by distance |
+| `results/circuits/` | `python -m atsp.qaoa.draw_circuits` | toy QAOA circuit diagrams (needs `pylatexenc`) |
+| **`results/QAOA_Benchmark/`** (open `REPORT.md`) | `python -m atsp.experiments.optimizer_simulator_benchmark` | **36-run benchmark that selected the web app's configuration** |
 
-Pick five real locations on an OpenStreetMap map, build a directed road-distance matrix with
-OSRM, and compare Brute Force and QAOA (run by the Python backend) on the same matrix:
+`results/README.md` explains every folder. The current benchmark has three parts:
+- **`REPORT.md`**: the report to read first (setup, results, decision, limitations);
+- **`charts/`**: PNG charts drawn from the run records;
+- **`supporting_data/`**: `summary.csv` / `summary.json`, one record per run (`runs/`), the raw
+  measurement counts (`raw_counts/`), and the frozen configuration, initial angles,
+  environment, penalty analysis, gradient validation, selection and run manifest
+  (`experiment_details/`).
 
-```bash
-python -m atsp.api                       # terminal 1: FastAPI backend on http://127.0.0.1:8000
-cd frontend && npm install && npm run dev  # terminal 2: open http://localhost:5173
-```
+Check it, or regenerate its summaries and charts, with
+`python -m atsp.experiments.optimizer_simulator_benchmark --resume results/QAOA_Benchmark` and
+`--analyze results/QAOA_Benchmark`. New benchmarks are written to
+`results/qaoa_optimizer_simulator_benchmark/benchmark_YYYYMMDD_HHMMSS/` in the same layout.
 
-Endpoints, environment variables, OSM usage rules and limitations are in
-[`docs/web_app.md`](docs/web_app.md). Frontend tests: `cd frontend && npm test`.
+QAOA research code supports the three optimizers compared in the benchmark (COBYLA, SPSA, Adam)
+on both simulators, e.g. `run_qaoa(..., optimizer=SpsaConfig(), simulator="aer" | "reference")`.
 
-## QAOA experiments and simulators
+## Documentation
 
-```bash
-python -m atsp.qaoa.real_experiment --output DIR                        # Aer simulator (default)
-python -m atsp.qaoa.real_experiment --output DIR --simulator reference  # historical primitives
-```
+| Document | Topic |
+|---|---|
+| [`data/README.md`](data/README.md) | data file formats and the toy cost table |
+| [`docs/web_app.md`](docs/web_app.md) | web app: endpoints, environment variables, OSM rules, frontend structure |
+| [`docs/qaoa_optimizers.md`](docs/qaoa_optimizers.md) | the three classical optimizers, Adam's gradient, budgets, the optimizer × simulator benchmark |
+| [`docs/qaoa_real_implementation_and_experiments.md`](docs/qaoa_real_implementation_and_experiments.md) | real 5-location QAOA implementation (the original penalty experiment is retired) |
+| [`docs/qaoa_cleanup_and_backend_maintenance.md`](docs/qaoa_cleanup_and_backend_maintenance.md) | simulators, reproducibility, result schema |
+| [`docs/qaoa_api_migration.md`](docs/qaoa_api_migration.md) | renamed / moved QAOA functions (deprecation aliases) |
+| [`docs/qaoa_qubo_to_ising.md`](docs/qaoa_qubo_to_ising.md) | QUBO → Ising → `SparsePauliOp` reference: coefficients, energy offset, qubit / bitstring order |
+| `docs/qaoa_toy_*_milestone.md`, [`docs/qaoa_real_hamiltonian_milestone.md`](docs/qaoa_real_hamiltonian_milestone.md) | step-by-step derivations: QUBO → Ising → Qiskit Hamiltonian |
+| [`docs/project_cleanup_report.md`](docs/project_cleanup_report.md) | repository audit and cleanup (December 2026) |
 
-QAOA's classical optimizer can be COBYLA (default), SPSA, Adam, Nelder-Mead or Powell
-(`run_qaoa(..., optimizer=...)`, or the optimizer menu in the web app). To compare them on
-the 5-location problem with the same starts and the same evaluation budget:
+## Known limitations
 
-```bash
-python -m atsp.qaoa.optimizer_experiment    # writes results/qaoa_optimizer_comparison/
-```
-
-See `docs/qaoa_optimizers.md` for the methods, Adam's exact gradient and how to read the results.
-
-`run_qaoa(..., simulator="aer" | "reference")` selects the simulator; explicit `estimator=` /
-`sampler=` objects can be passed instead. Existing result files are never overwritten. See
-`docs/qaoa_cleanup_and_backend_maintenance.md` for reproducibility and the result schema, and
-`docs/qaoa_api_migration.md` for renamed functions.
+- **Simulator only.** Noise-free statevector simulation, no quantum hardware. No quantum
+  advantage is claimed: Brute Force solves the 24-tour instance exactly and instantly.
+- **Problem size.** The web app supports exactly five locations (16 qubits). Six locations
+  would need 25 qubits.
+- **QAOA quality.** Only about 1–3 % of QAOA's samples are valid tours at p ≤ 2. The
+  web app reports the best valid sampled tour, which is not guaranteed to be optimal.
+- **Benchmark evidence.** The COBYLA + Aer selection rests on 36 runs (3 seeds, one
+  instance, untuned optimizer settings). That is an initial benchmark, not statistical proof.
+- **Grover** is unavailable until `feature/grover-oracle` is merged.
+- **Web app storage** is in memory: runs and matrices disappear when the API restarts.
+- **Public services** (OSRM, Nominatim, OSM tiles) are rate-limited demo servers. Self-host
+  them for heavier use.

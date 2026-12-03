@@ -18,16 +18,20 @@ so each group contributes constant +1, linear -1 per variable, quadratic +2 per 
 from collections.abc import Sequence
 
 from atsp.qaoa.encoding import (
-    TOY_NUM_CITIES,
     assignment_grid,
     num_variables,
+    toy_default,
     variable_index,
 )
 from atsp.qaoa.qubo import QUBO
 
+# num_cities: calculate_*_penalty derive it from the assignment's length when it is omitted;
+# the *_penalty_qubo builders have nothing to derive it from and fall back to the toy problem
+# with a DeprecationWarning (see encoding.py).
+
 
 def calculate_position_penalty(
-    assignment: Sequence[int], num_cities: int = TOY_NUM_CITIES
+    assignment: Sequence[int], num_cities: int | None = None
 ) -> int:
     """P_position(x): sum over positions of (number of cities at that position - 1)^2.
 
@@ -38,7 +42,7 @@ def calculate_position_penalty(
 
 
 def calculate_city_penalty(
-    assignment: Sequence[int], num_cities: int = TOY_NUM_CITIES
+    assignment: Sequence[int], num_cities: int | None = None
 ) -> int:
     """P_city(x): sum over cities of (number of positions given to that city - 1)^2.
 
@@ -60,8 +64,9 @@ def one_hot_penalty_qubo(indices: Sequence[int], total_variables: int) -> QUBO:
     return qubo
 
 
-def position_penalty_qubo(num_cities: int = TOY_NUM_CITIES) -> QUBO:
+def position_penalty_qubo(num_cities: int | None = None) -> QUBO:
     """QUBO coefficients of P_position (one one-hot group per position)."""
+    num_cities = toy_default(num_cities, "position_penalty_qubo")
     m = num_cities - 1
     qubo = QUBO(num_variables(num_cities))
     for t in range(m):
@@ -70,8 +75,9 @@ def position_penalty_qubo(num_cities: int = TOY_NUM_CITIES) -> QUBO:
     return qubo
 
 
-def city_penalty_qubo(num_cities: int = TOY_NUM_CITIES) -> QUBO:
+def city_penalty_qubo(num_cities: int | None = None) -> QUBO:
     """QUBO coefficients of P_city (one one-hot group per city)."""
+    num_cities = toy_default(num_cities, "city_penalty_qubo")
     m = num_cities - 1
     qubo = QUBO(num_variables(num_cities))
     for i in range(1, num_cities):

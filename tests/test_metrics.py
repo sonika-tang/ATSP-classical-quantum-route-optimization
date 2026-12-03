@@ -3,7 +3,7 @@
 import pytest
 from qiskit import QuantumCircuit
 
-from src.atsp.eval.metrics import (
+from atsp.eval.metrics import (
     circuit_resources,
     grover_success_probability,
     optimality_gap,

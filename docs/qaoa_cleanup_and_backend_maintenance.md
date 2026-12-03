@@ -3,6 +3,17 @@
 This document records the fixes made on `feature/qaoa-cleanup-fixes-frontend` on top of the
 teammate's `refactor/qaoa-cleanup` branch (reviewed at commit `c9e82a1`), and explains how to
 maintain the Python QAOA backend. It covers the backend only; no frontend was built.
+(The web app was added later; see [`web_app.md`](web_app.md). Its QAOA optimizer and simulator
+are now fixed to COBYLA + Aer, see [`qaoa_optimizers.md`](qaoa_optimizers.md) section 6.)
+
+> **Later change (scope narrowed).** The penalty experiment `real_experiment.py` and its
+> `results/qaoa_real/`, the five-optimizer `optimizer_experiment.py` and its
+> `results/qaoa_optimizer_comparison/`, the `hamiltonian.py` shim, and the Nelder–Mead and
+> Powell optimizers have been retired. The supported scope is COBYLA, SPSA and Adam on the Aer
+> and Reference simulators, compared by `atsp.experiments.optimizer_simulator_benchmark`
+> (`results/QAOA_Benchmark/`). Sections below that describe the retired experiment are kept as
+> a record of what was verified at the time; see
+> [`qaoa_api_migration.md`](qaoa_api_migration.md#retired-no-longer-importable).
 
 The mathematics did not change. Every operator, energy and validated number from the earlier
 milestones is reproduced (section 9).
@@ -21,12 +32,12 @@ matrix
      (solver.run_qaoa does all of it)
 primitives.py    which estimator / sampler simulate the circuits
 penalty.py       λ analysis and its result schema
-real_experiment.py   penalty experiment, result files, reading old files
+experiments/optimizer_simulator_benchmark.py   the optimizer × simulator benchmark
 ```
 
 Dependencies point one way: `qubo_builder` → `ising` → `qiskit_operator` → `circuit` →
-`optimizer` → `solver` → `real_experiment`, with `primitives` used by `optimizer`, `solver` and
-`real_experiment`. There are no import cycles.
+`optimizer` → `solver` → `experiments.optimizer_simulator_benchmark`, with `primitives` used by
+`optimizer`, `solver` and the benchmark. There are no import cycles.
 
 Moves made in this round, and why:
 
@@ -41,7 +52,7 @@ Moves made in this round, and why:
 The full table is in [`qaoa_api_migration.md`](qaoa_api_migration.md). In short:
 
 - Names used on `feature/qaoa-real-hamiltonian` (the version teammates know) keep working:
-  `atsp.qaoa.hamiltonian`, `solver.expected_energy`, `solver.sample`,
+  `solver.expected_energy`, `solver.sample`,
   `solver.circuit_resources`, the old `decode_counts(counts, n_cities, matrix)` call,
   `PenaltyAnalysis.lower_bound` / `.candidate`, `QAOAOptimizationResult.restart_energies` /
   `.restart_evaluations`. Each warns with `DeprecationWarning` and returns the same object or
@@ -49,8 +60,7 @@ The full table is in [`qaoa_api_migration.md`](qaoa_api_migration.md). In short:
 - Intentional breaks, documented rather than shimmed: the `compute_metrics` dictionary keys,
   the `QAOAOptimizationResult` constructor, frozen result records, and names that only ever
   existed on the unmerged cleanup branch.
-- Script-internal helpers of `real_experiment` (old `check_feasibility`, `run_row`, ...) have no
-  aliases.
+- The old `atsp.qaoa.hamiltonian` alias has since been retired (use `qubo_builder`).
 
 ## 3. Simulator selection
 
@@ -59,7 +69,7 @@ The full table is in [`qaoa_api_migration.md`](qaoa_api_migration.md). In short:
 | Name | Estimator | Sampler | Use |
 |---|---|---|---|
 | `"aer"` (default) | `qiskit_aer.primitives.EstimatorV2` | `qiskit_aer.primitives.SamplerV2` | Normal runs; about 13–16× faster on 16 qubits |
-| `"reference"` | `qiskit.primitives.StatevectorEstimator` | `qiskit.primitives.StatevectorSampler` | Reproducing `results/qaoa_real/` |
+| `"reference"` | `qiskit.primitives.StatevectorEstimator` | `qiskit.primitives.StatevectorSampler` | The pre-Aer pipeline; the benchmark's second simulator |
 
 Aer runs with `method="statevector"` and precision 0, so `<H_C>` is exact.
 
@@ -68,9 +78,6 @@ run_qaoa(matrix, lam, reps, restarts, shots, seed, simulator="reference")
 run_qaoa(matrix, lam, reps, restarts, shots, seed, estimator=est, sampler=smp)
 ```
 
-```bash
-python -m atsp.qaoa.real_experiment --simulator reference --output DIR
-```
 
 Rules:
 
@@ -101,20 +108,11 @@ Every `QAOARunResult` has a `simulator` dict, produced by `primitives.simulator_
 ```
 
 `"simulator"` is `"custom"` when any primitive was injected. `run.report()` also includes
-`seed` and `simulator`. `real_experiment` writes the same provenance into
-`penalty_analysis.json` and adds a `simulator` column to `qaoa_runs.csv`. The seed, shots,
-restarts, evaluation budget, p and λ were already recorded per run, together with the
-optimizer's `success`, `status`, `message`, `termination` and evaluation count.
+`seed` and `simulator`. The benchmark stores the same provenance in every run record, and
+`--resume` refuses to continue unless the current code and data reproduce its frozen
+configuration.
 
-To repeat a recorded run:
-
-```python
-path = "results/qaoa_real/penalty_analysis.json"
-record = real_experiment.load_experiment_record(path)
-row = real_experiment.rerun_from_record(matrix, record, "screening", 20.0, seed=0)
-```
-
-**Verified on the historical results.**
+**Verified at the time on the (since retired) penalty-experiment results.**
 
 - All 16 runs in `results/qaoa_real/qaoa_runs.csv`, re-sampled at their recorded angles with the
   reference primitives, give exactly the stored valid, optimal, best-distance and rank values, and
@@ -126,8 +124,8 @@ Bit-for-bit reproduction also needs the same library versions. Schema-1 files di
 them; the historical runs reproduce with qiskit 2.6.2, qiskit-aer 0.18.4 and scipy 1.17.1
 (`requirements.txt`).
 
-Historical result files are never regenerated or overwritten: `run_experiment` refuses to
-write into a folder that already has result files.
+Result files are never regenerated or overwritten: the benchmark refuses to overwrite a
+completed run.
 
 ## 5. Penalty-analysis result schema
 
@@ -135,17 +133,14 @@ write into a folder that already has result files.
 
 | Version | Where | Analysis field names | Simulator recorded |
 |---|---|---|---|
-| 1 (no key) | `results/qaoa_real/` | `lower_bound`, `candidate` | No; inferred as `"reference"` (marked `"inferred": true`) |
+| 1 (no key) | the retired `results/qaoa_real/` | `lower_bound`, `candidate` | No; inferred as `"reference"` (marked `"inferred": true`) |
 | 2 | New runs | `penalty_weight_bound`, `suggested_penalty_weight`, plus `lower_bound` / `candidate` as aliases with the same values | Yes, with versions |
 
 - `PenaltyAnalysis.to_dict()` writes the current names (and the aliases by default).
 - `PenaltyAnalysis.from_dict()` reads either spelling and raises `ValueError` if both are
   present with different values, or if a field is missing.
-- `real_experiment.load_experiment_record(path)` reads either version and returns an
-  `ExperimentRecord` (analysis, stages, simulator, feasibility). An unknown version raises
-  `ValueError`.
-- The `"feasibility"` key keeps its schema-1 name. CSV files keep all existing columns; schema 2
-  only adds `simulator`.
+- The experiment-record reader (`real_experiment.load_experiment_record`) and the schema-1
+  files in `results/qaoa_real/` were retired with the penalty experiment.
 
 The legacy aliases can be dropped in a future schema 3; readers should use the current names.
 
@@ -223,12 +218,11 @@ J_ij = b_ij/4 to within 2.3e-13.
 
 - **Cross-simulator reproducibility is energy-level only.** An Aer run cannot reproduce a
   reference run's counts or angles, and vice versa.
-- **Schema-1 files have no recorded versions.** Their simulator is inferred, not recorded.
 - **Injected primitives are recorded by class name only.** Their options and seeds are not
-  captured, and `rerun_from_record` refuses `"custom"` runs.
-- **Layerwise is not part of the penalty experiment.** It has unit and smoke tests but no
-  recorded results.
+  captured.
+- **Layerwise is not part of the benchmark.** It has unit and smoke tests but no recorded
+  results.
 - **The `compute_metrics` key rename has no runtime alias** (section 2).
 - **The deprecated aliases should be removed** once teammates have migrated. They are listed in
-  `solver._MOVED`, `atsp/qaoa/hamiltonian.py` and the deprecated properties.
+  `solver._MOVED` and the deprecated properties (`atsp/qaoa/hamiltonian.py` is already gone).
 - **The exhaustive checks stop at 16 variables.** Six locations would need 2²⁵ assignments.

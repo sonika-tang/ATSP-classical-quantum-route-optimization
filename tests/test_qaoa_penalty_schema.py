@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from atsp.core import PHNOM_PENH_MATRIX_PATH, RESULTS_DIR, TOY_MATRIX_PATH, load_matrix
+from atsp.core import PHNOM_PENH_MATRIX_PATH, TOY_MATRIX_PATH, load_matrix
 from atsp.qaoa.penalty import LEGACY_FIELD_NAMES, PenaltyAnalysis, analyze_penalty
 
 
@@ -43,19 +43,6 @@ def test_reads_legacy_only_names(analysis):
     for legacy, current in LEGACY_FIELD_NAMES.items():
         data[legacy] = data.pop(current)
     assert PenaltyAnalysis.from_dict(data) == analysis
-
-
-def test_reads_the_historical_file():
-    data = json.loads(
-        (RESULTS_DIR / "qaoa_real" / "penalty_analysis.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    assert {"lower_bound", "candidate"} <= set(data["analysis"])  # schema 1, unchanged
-    loaded = PenaltyAnalysis.from_dict(data["analysis"])
-    assert loaded.penalty_weight_bound == pytest.approx(29.4115)
-    assert loaded.suggested_penalty_weight == pytest.approx(36.764375)
-    assert loaded == analyze_penalty(load_matrix(PHNOM_PENH_MATRIX_PATH))
 
 
 def test_contradicting_names_are_rejected(analysis):

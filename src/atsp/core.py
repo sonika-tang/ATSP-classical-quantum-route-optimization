@@ -78,6 +78,13 @@ def tour_cost(tour: Sequence[int], matrix: np.ndarray) -> float:
     return float(sum(matrix[a][b] for a, b in pairwise(route)))
 
 
+def format_route(tour: Sequence[int] | None) -> str | None:
+    """(2, 4, 3, 1) -> "0-2-4-3-1-0" (the closed route from and back to START); None stays None."""
+    if tour is None:
+        return None
+    return "-".join(str(city) for city in (START, *tour, START))
+
+
 def all_tours(n: int) -> list[Tour]:
     """All (n-1)! tours in a fixed (lexicographic) order: 6 for n = 4, 24 for n = 5."""
     if n < 2:

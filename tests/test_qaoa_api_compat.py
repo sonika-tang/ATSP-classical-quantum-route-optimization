@@ -1,14 +1,13 @@
 """Deprecated names from feature/qaoa-real-hamiltonian still work, warn, and resolve to the one
 current implementation (no second copy of any logic). See docs/qaoa_api_migration.md."""
 
-import importlib
-import sys
+import importlib.util
 
 import numpy as np
 import pytest
 
 from atsp.core import PHNOM_PENH_MATRIX_PATH, TOY_MATRIX_PATH, load_matrix
-from atsp.qaoa import circuit, optimizer, qubo_builder, solver
+from atsp.qaoa import circuit, optimizer, solver
 
 TOY_231 = "010001100"  # tour (2, 3, 1) as Qiskit displays it
 
@@ -18,13 +17,11 @@ def toy():
     return load_matrix(TOY_MATRIX_PATH)
 
 
-def test_hamiltonian_module_is_a_deprecated_alias_of_qubo_builder():
-    sys.modules.pop("atsp.qaoa.hamiltonian", None)
-    with pytest.deprecated_call(match="qubo_builder"):
-        hamiltonian = importlib.import_module("atsp.qaoa.hamiltonian")
-    assert hamiltonian.build_qubo is qubo_builder.build_qubo
-    assert hamiltonian.calculate_qubo_energy is qubo_builder.calculate_qubo_energy
-    assert hamiltonian.TOY_PENALTY_WEIGHT == qubo_builder.TOY_PENALTY_WEIGHT == 20
+def test_retired_modules_are_gone():
+    """hamiltonian.py (old alias of qubo_builder), real_experiment.py and
+    optimizer_experiment.py were retired; see docs/qaoa_api_migration.md."""
+    for name in ("hamiltonian", "real_experiment", "optimizer_experiment"):
+        assert importlib.util.find_spec(f"atsp.qaoa.{name}") is None
 
 
 @pytest.mark.parametrize(

@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 from qiskit.quantum_info import Operator
 
-from src.atsp.grover.diffuser import diffuser
-from src.atsp.grover.encoding import decode_tour, encode_tour
+from atsp.grover.diffuser import diffuser
+from atsp.grover.encoding import decode_tour, encode_tour
 
 
 def test_encode_valid_toy_tour():

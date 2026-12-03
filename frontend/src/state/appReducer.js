@@ -14,12 +14,10 @@ export const QAOA_DEFAULTS = {
   maxiter: 60,
   shots: 1024,
   seed: '',
-  simulator: 'aer',
-  initialization: 'random',
   penaltyMode: 'suggested',
   penaltyValue: '',
-  optimizer: 'COBYLA',
-  optimizerOptions: {}, // {OPTIMIZER_NAME: {option: value}}; blank = backend default
+  // No optimizer / simulator / initialization: the backend fixes them (benchmark-selected)
+  // and reports them in GET /api/capabilities -> algorithms.qaoa.fixed_configuration.
 };
 export const GROVER_DEFAULTS = { thresholdKm: '', iterations: '', shots: 1024, seed: '' };
 
@@ -223,20 +221,6 @@ export function appReducer(state, action) {
         ...state,
         config: { ...state.config, [action.algorithm]: { ...state.config[action.algorithm], ...action.patch } },
       };
-    case 'SET_OPTIMIZER_OPTION': {
-      const q = state.config.qaoa;
-      const current = q.optimizerOptions[action.optimizer] ?? {};
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          qaoa: {
-            ...q,
-            optimizerOptions: { ...q.optimizerOptions, [action.optimizer]: { ...current, [action.key]: action.value } },
-          },
-        },
-      };
-    }
     case 'RESET_CONFIG':
       return { ...state, config: initialState.config };
     default:

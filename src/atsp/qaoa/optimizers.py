@@ -8,8 +8,6 @@ same circuit, operator, estimator and starting point; only the update rule diffe
 | Name        | Kind                                   | Gradient                          |
 |-------------|----------------------------------------|-----------------------------------|
 | COBYLA      | derivative-free, linear trust region   | none (scipy, the original path)   |
-| NELDER_MEAD | derivative-free simplex                | none (scipy)                      |
-| POWELL      | derivative-free direction set          | none (scipy)                      |
 | SPSA        | stochastic gradient approximation      | 2-point random-direction ESTIMATE |
 | ADAM        | adaptive first-order                   | exact parameter shift (default) or central finite differences |
 
@@ -60,8 +58,6 @@ class OptimizerName(StrEnum):
     COBYLA = "COBYLA"
     SPSA = "SPSA"
     ADAM = "ADAM"
-    NELDER_MEAD = "NELDER_MEAD"
-    POWELL = "POWELL"
 
 
 DEFAULT_OPTIMIZER = OptimizerName.COBYLA
@@ -70,10 +66,6 @@ DEFAULT_OPTIMIZER = OptimizerName.COBYLA
 def _check(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
-
-
-def _finite(value: float | None) -> bool:
-    return value is None or (isinstance(value, int | float) and math.isfinite(value))
 
 
 @dataclass(frozen=True)
@@ -103,33 +95,6 @@ class CobylaConfig(_Config):
         super().__post_init__()
         _check(self.rhobeg is None or self.rhobeg > 0, "rhobeg must be > 0.")
         _check(self.tol is None or self.tol > 0, "tol must be > 0.")
-
-
-@dataclass(frozen=True)
-class NelderMeadConfig(_Config):
-    name: ClassVar = OptimizerName.NELDER_MEAD
-    maxiter: int | None = None  # simplex iterations (None: limited by the budget only)
-    xatol: float = 1e-4  # absolute parameter tolerance
-    fatol: float = 1e-4  # absolute energy tolerance
-    adaptive: bool = False  # dimension-adapted coefficients (Gao & Han 2012)
-
-    def __post_init__(self):
-        super().__post_init__()
-        _check(self.maxiter is None or self.maxiter >= 1, "maxiter must be >= 1.")
-        _check(self.xatol > 0 and self.fatol > 0, "xatol and fatol must be > 0.")
-
-
-@dataclass(frozen=True)
-class PowellConfig(_Config):
-    name: ClassVar = OptimizerName.POWELL
-    maxiter: int | None = None  # direction-set sweeps
-    xtol: float = 1e-4  # line-search parameter tolerance
-    ftol: float = 1e-4  # relative energy tolerance
-
-    def __post_init__(self):
-        super().__post_init__()
-        _check(self.maxiter is None or self.maxiter >= 1, "maxiter must be >= 1.")
-        _check(self.xtol > 0 and self.ftol > 0, "xtol and ftol must be > 0.")
 
 
 @dataclass(frozen=True)
@@ -204,13 +169,9 @@ class AdamConfig(_Config):
         _check(self.finite_difference_step > 0, "finite_difference_step must be > 0.")
 
 
-OptimizerConfig = (
-    CobylaConfig | NelderMeadConfig | PowellConfig | SpsaConfig | AdamConfig
-)
+OptimizerConfig = CobylaConfig | SpsaConfig | AdamConfig
 CONFIG_TYPES: dict[OptimizerName, type] = {
     OptimizerName.COBYLA: CobylaConfig,
-    OptimizerName.NELDER_MEAD: NelderMeadConfig,
-    OptimizerName.POWELL: PowellConfig,
     OptimizerName.SPSA: SpsaConfig,
     OptimizerName.ADAM: AdamConfig,
 }
@@ -357,32 +318,6 @@ def _budget_outcome(ev: ObjectiveEvaluator, params: np.ndarray, iterations) -> O
     )
 
 
-def _run_scipy(
-    method: str, options: dict, ev: ObjectiveEvaluator, x0: np.ndarray, tol=None
-) -> Outcome:
-    try:
-        result = minimize(ev.energy, x0, method=method, options=options, tol=tol)
-    except BudgetExhausted:
-        # scipy's internal state is lost; its best point is the best one it evaluated.
-        return _budget_outcome(ev, _best_evaluated(ev, x0), None)
-    if result.success and np.isfinite(ev.history).all():
-        termination = CONVERGED
-    elif not result.success and ev.objective_evaluations >= ev.max_evaluations:
-        termination = MAX_EVALUATIONS
-    elif not result.success and "iteration" in str(result.message).lower():
-        termination = MAX_ITERATIONS
-    else:
-        termination = OTHER_TERMINATION
-    return Outcome(
-        params=np.array(result.x, dtype=float),
-        success=bool(result.success),
-        status=int(result.status),
-        message=str(result.message),
-        termination=termination,
-        iterations=int(result.nit) if "nit" in result else None,
-    )
-
-
 def classify_termination(result, maxiter: int, history) -> str:
     """CONVERGED only if scipy reports success and every evaluated energy was finite."""
     if result.success and np.isfinite(history).all():
@@ -409,25 +344,6 @@ def run_cobyla(cfg: CobylaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
         termination=classify_termination(result, ev.max_evaluations, ev.history),
         iterations=int(result.nit) if "nit" in result else None,
     )
-
-
-def run_nelder_mead(cfg: NelderMeadConfig, ev, x0, rng) -> Outcome:
-    options = {
-        "maxfev": ev.max_evaluations,
-        "xatol": cfg.xatol,
-        "fatol": cfg.fatol,
-        "adaptive": cfg.adaptive,
-    }
-    if cfg.maxiter is not None:
-        options["maxiter"] = cfg.maxiter
-    return _run_scipy("Nelder-Mead", options, ev, x0)
-
-
-def run_powell(cfg: PowellConfig, ev, x0, rng) -> Outcome:
-    options = {"maxfev": ev.max_evaluations, "xtol": cfg.xtol, "ftol": cfg.ftol}
-    if cfg.maxiter is not None:
-        options["maxiter"] = cfg.maxiter
-    return _run_scipy("Powell", options, ev, x0)
 
 
 def run_spsa(cfg: SpsaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
@@ -530,8 +446,6 @@ def run_adam(cfg: AdamConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
 
 RUNNERS = {
     OptimizerName.COBYLA: run_cobyla,
-    OptimizerName.NELDER_MEAD: run_nelder_mead,
-    OptimizerName.POWELL: run_powell,
     OptimizerName.SPSA: run_spsa,
     OptimizerName.ADAM: run_adam,
 }

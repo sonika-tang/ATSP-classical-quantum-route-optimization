@@ -5,12 +5,12 @@ Two named simulators, both exact and noise-free (statevector simulation):
     AER        "aer"        qiskit_aer.primitives EstimatorV2 / SamplerV2, method "statevector".
                             The default: about 15x faster than REFERENCE on 16 qubits.
     REFERENCE  "reference"  qiskit.primitives StatevectorEstimator / StatevectorSampler.
-                            These produced the historical results in results/qaoa_real/.
+                            The pipeline used before the switch to Aer.
 
 Both estimators compute <H_C> exactly (precision 0); they agree to about 1e-11. Sampled counts
 and optimizer paths do NOT agree between them, even with the same seed: each simulator has its
 own random generator, and COBYLA turns 1e-12 energy differences into different angles. To
-reproduce a historical result, use the simulator that produced it.
+reproduce a recorded result, use the simulator that produced it.
 
 Injection: a caller may pass any V2 estimator / sampler instead of a simulator name. An explicit
 primitive and an explicit simulator name are mutually exclusive (resolve_simulator raises), so a

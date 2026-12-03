@@ -22,7 +22,6 @@ from atsp.api.errors import ApiError
 from atsp.api.matrices import MatrixSnapshot, now_iso
 from atsp.api.schemas import RunRequest
 
-TERMINAL = ("succeeded", "failed", "completed_with_errors")
 Adapter = Callable[[Any, Any], dict]
 
 

@@ -17,14 +17,15 @@ from typing import Any
 
 import numpy as np
 
+from atsp.api import qaoa_profile
 from atsp.api.errors import ApiError
 from atsp.api.schemas import GroverConfig, QaoaConfig
 from atsp.bruteforce import solve_brute_force
 from atsp.core import START, Tour, all_tours, tour_cost
-from atsp.qaoa.optimizers import make_optimizer_config
 from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.qiskit_operator import identity_offset
 from atsp.qaoa.solver import run_qaoa
+from atsp.qaoa.validation import QAOA_NUM_LOCATIONS, validate_distance_matrix
 
 TOP_SAMPLES = 10
 
@@ -68,6 +69,9 @@ def run_brute_force(matrix: np.ndarray, config: Any = None) -> dict:
 
 
 def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
+    # Strict check (exactly 5 locations, finite, non-negative, zero diagonal) BEFORE the
+    # penalty and the QUBO are built; raises DistanceMatrixError, reported as a failed step.
+    matrix = validate_distance_matrix(matrix, num_locations=QAOA_NUM_LOCATIONS)
     started = time.perf_counter()
     analysis = analyze_penalty(matrix)
     analysis_s = time.perf_counter() - started
@@ -90,9 +94,9 @@ def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
         shots=config.shots,
         seed=seed,
         maxiter=config.maxiter,
-        initialization=config.initialization,
-        simulator=config.simulator,
-        optimizer=make_optimizer_config(**config.optimizer.model_dump()),
+        initialization=qaoa_profile.INITIALIZATION,
+        simulator=qaoa_profile.SIMULATOR,
+        optimizer=qaoa_profile.optimizer_config(),
     )
     solve_s = time.perf_counter() - solve_started
     metrics, report, optimization = run.metrics, run.report(), run.optimization
@@ -107,9 +111,10 @@ def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
         "is_exact": False,
         "optimality_gap_percent": metrics["optimality_gap_percent"],
         "execution_time_s": solve_s,
-        "timing_note": "Wall-clock time of solver.run_qaoa: circuit construction, COBYLA "
-        "optimization on the simulator, sampling and decoding. The penalty analysis is "
-        "timed separately (timing.penalty_analysis_s).",
+        "timing_note": "Wall-clock time of solver.run_qaoa: circuit construction, "
+        f"{report['optimizer']} optimization on the {qaoa_profile.SIMULATOR} simulator, "
+        "sampling and decoding. The penalty analysis is timed separately "
+        "(timing.penalty_analysis_s).",
         "timing": {"penalty_analysis_s": analysis_s, "run_qaoa_s": solve_s},
         "route_source": "Lowest-distance VALID tour among the measured samples "
         "(distance from the matrix, not the penalized energy).",
@@ -188,6 +193,7 @@ def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
         "seed": seed,
         "seed_source": seed_source,
         "simulator": run.simulator,
+        "configuration": qaoa_profile.describe(),
         "top_samples": [
             {
                 "bitstring": sample.bitstring,

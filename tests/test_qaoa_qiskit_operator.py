@@ -7,7 +7,12 @@ import pytest
 from qiskit.quantum_info import SparsePauliOp
 
 from atsp.core import TOY_MATRIX_PATH, all_tours, load_matrix, tour_cost
-from atsp.qaoa.encoding import all_assignments, decode_assignment, encode_tour
+from atsp.qaoa.encoding import (
+    TOY_NUM_CITIES,
+    all_assignments,
+    decode_assignment,
+    encode_tour,
+)
 from atsp.qaoa.ising import IsingModel, calculate_ising_energy, qubo_to_ising
 from atsp.qaoa.qiskit_operator import ising_to_sparse_pauli_op, z_label
 from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
@@ -152,7 +157,7 @@ def test_operator_is_diagonal(op):
 
 
 def test_all_512_diagonal_energies_match(diagonal, ising, qubo):
-    assignments = all_assignments()
+    assignments = all_assignments(TOY_NUM_CITIES)
     assert len(assignments) == 512 == len(diagonal)
     seen = set()
     for bits in assignments:
@@ -168,7 +173,7 @@ def test_all_512_diagonal_energies_match(diagonal, ising, qubo):
 def test_valid_routes_have_classical_distances(diagonal):
     matrix = load_matrix(TOY_MATRIX_PATH)
     for tour in all_tours(4):
-        energy = diagonal[basis_index(encode_tour(tour))].real
+        energy = diagonal[basis_index(encode_tour(tour, TOY_NUM_CITIES))].real
         assert energy == pytest.approx(tour_cost(tour, matrix), abs=TOL)
 
 

@@ -8,7 +8,14 @@ import importlib
 import numpy as np
 import pytest
 
-from atsp.core import TOY_MATRIX_PATH, all_tours, is_valid_tour, load_matrix, tour_cost
+from atsp.core import (
+    TOY_MATRIX_PATH,
+    all_tours,
+    format_route,
+    is_valid_tour,
+    load_matrix,
+    tour_cost,
+)
 
 
 @pytest.fixture
@@ -82,6 +89,12 @@ def test_tour_cost_rejects_invalid_tour(toy):
         tour_cost((1, 1, 3), toy)
 
 
+def test_format_route_closes_the_route_at_the_start():
+    assert format_route((2, 4, 3, 1)) == "0-2-4-3-1-0"
+    assert format_route([1, 2, 3]) == "0-1-2-3-0"
+    assert format_route(None) is None
+
+
 # ------------------------------------------------------------------ all_tours
 
 
@@ -130,6 +143,8 @@ MODULES = [
     "atsp.qaoa.optimizer",
     "atsp.qaoa.primitives",
     "atsp.qaoa.solver",
+    "atsp.api",
+    "atsp.api.app",
     "atsp.grover",
     "atsp.grover.encoding",
     "atsp.grover.oracle",

@@ -55,7 +55,7 @@ All errors have the form `{"error": {"code", "message", "details"}}`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Liveness |
-| GET | `/api/capabilities` | Algorithms, parameter bounds, simulators, providers, library versions |
+| GET | `/api/capabilities` | Algorithms, parameter bounds, the fixed QAOA configuration, providers, library versions |
 | POST | `/api/locations/search` | `{query, limit}`, a geocoded, cached and throttled search |
 | POST | `/api/distance-matrices` | `{locations[5], start_id}`, which creates an OSRM matrix snapshot (201) |
 | GET | `/api/distance-matrices/{matrix_id}` | The stored snapshot |
@@ -87,20 +87,31 @@ in a job has its own status and error message.
 | Algorithm | Backend function | Parameters exposed |
 |---|---|---|
 | Brute Force | `bruteforce.solve_brute_force` | None |
-| QAOA | `qaoa.solver.run_qaoa` | `p` (1–4), `restarts`, `maxiter` (budget of circuit executions per restart, shared by every optimizer), `shots`, `seed`, `simulator` (`aer`/`reference`), `initialization` (`random`/`layerwise`), `optimizer` (`COBYLA` default, `SPSA`, `ADAM`, `NELDER_MEAD`, `POWELL`, each with its own validated settings; see [`qaoa_optimizers.md`](qaoa_optimizers.md)), `penalty` |
+| QAOA | `qaoa.solver.run_qaoa` | `p` (1–4), `restarts`, `maxiter` (budget of circuit executions per restart), `shots`, `seed`, `penalty`. The optimizer (COBYLA), simulator (Aer) and initialization (random) are **fixed** (see below) |
 | Grover | `grover.solver` + `grover.oracle` | `threshold_km`, `iterations`, `shots`, `seed`. **Currently unavailable** (see below) |
 
-**QAOA optimizer.**
-- **Request:** `config.qaoa.optimizer` is `{"name": ..., <that optimizer's settings>}`. A
-  setting of another optimizer, an unknown name, or a NaN or infinite value gets a 422. The old
-  form `"optimizer": "COBYLA"` is still accepted.
-- **Capabilities:** `/api/capabilities` lists the optimizers (`optimizers`, `default_optimizer`)
-  and the schema of every option (`optimizer_details`). The React settings panel is generated
-  from it.
+**QAOA optimizer and simulator (fixed).**
+- **Selection:** the web app always runs COBYLA (scipy default settings) on the Aer simulator
+  with random initial angles. That configuration was selected by the controlled benchmark
+  `benchmark_20261202_134734` in `results/QAOA_Benchmark/` (36 runs: COBYLA, SPSA, Adam × Aer,
+  Reference × p = 1, 2 × 3 seeds); the reasons are in its `REPORT.md`. The constants live in `src/atsp/api/qaoa_profile.py`, and
+  `tests/test_api.py` checks them against the benchmark's
+  `supporting_data/experiment_details/selected_configuration.json`.
+- **Request:** `config.qaoa` has no free optimizer, simulator or initialization setting. Older
+  clients may still send `"optimizer": "COBYLA"` (or `{"name": "COBYLA"}`), `"simulator": "aer"`
+  and `"initialization": "random"`. Any other value, or any optimizer option, gets a 422 that
+  says the field is fixed; it is never silently replaced.
+- **Capabilities:** `/api/capabilities` → `algorithms.qaoa.fixed_configuration` describes the
+  fixed optimizer, its settings, the simulator, the initialization and the source benchmark.
+  The React settings panel shows it read-only.
 - **Result:** `result.optimizer` reports the name, the settings, the termination, and the
   counters (objective evaluations, gradient evaluations, circuit executions vs. budget,
   primitive calls, iterations). It also says whether the final energy was recorded or
-  independently re-evaluated.
+  independently re-evaluated. `result.simulator` records the primitives used, and
+  `result.configuration` repeats the fixed profile.
+- **Research code:** every optimizer (`atsp.qaoa.optimizers`) and both simulators
+  (`atsp.qaoa.primitives`) remain available to Python experiments, e.g.
+  `python -m atsp.experiments.optimizer_simulator_benchmark`.
 - **Contract test:** `frontend/src/test/qaoaCapabilities.json` is a snapshot of this contract
   used by the frontend tests. `tests/test_api.py` fails if the backend changes without
   regenerating it.
@@ -110,6 +121,10 @@ in a job has its own status and error message.
   for this matrix. It is never a hard-coded λ = 20.
 - A custom λ is accepted. If it is not above the sufficient bound C_max / P_min, the result
   reports `above_sufficient_bound: false`.
+- Before the penalty is computed, the QAOA step checks the matrix strictly
+  (`qaoa.validation.validate_distance_matrix`: exactly 5 locations, finite, non-negative, zero
+  diagonal, nothing missing). A matrix that fails is reported as a failed QAOA step naming the
+  offending pairs. The penalty itself evaluates only the 24 tours (about 0.3 ms).
 
 **QAOA result.** The route is the lowest-distance valid tour among the measured samples. Its
 distance comes from the matrix. The penalized QUBO/Ising energy is reported separately under
@@ -178,21 +193,26 @@ For heavier use, point the variables above at your own Nominatim, OSRM and tile 
 
 ```
 frontend/src/
+  main.jsx, App.jsx  entry point and the two pages (#planner / #evaluation)
   api/          client.js (fetch + ApiError), atspApi.js (one function per endpoint)
   state/        appReducer.js (pure rules: max five, start, invalidation), selectors.js,
                 AppState.jsx (async actions, job polling, geometry requests)
-  lib/          algorithms.js, format.js, evaluation.js (comparison metrics), exports.js
+  lib/          algorithms.js, format.js, evaluation.js (comparison metrics), exports.js,
+                download.js (file downloads), optimizerOptions.js (describes a result's optimizer)
   hooks/        useHashRoute.js (#planner / #evaluation), useTheme.js (light / dark / system)
   components/   Header, Toast,
-                planner/ (MapView, TripPanel, LocationSearch, MatrixPanel, RunPanel,
-                          QaoaSettings, ResultCard, RouteViewTabs),
+                planner/ (PlannerPage, MapView, TripPanel, LocationSearch, MatrixPanel,
+                          RunPanel, QaoaSettings (fixed QAOA configuration shown read-only),
+                          ResultCard, RouteViewTabs),
                 evaluation/ (EvaluationPage, KpiCards, Charts, ComparisonTable,
                              AlgorithmDetails, RunHistory, ExportMenu)
+  styles/       app.css
+  test/         fixtures.js, qaoaCapabilities.json (snapshot of the capabilities contract)
 ```
 
-The visual design follows `docs/reference/ATSP Route Optimization.html`: two pages, the map on
-the left and the trip panel on the right, light and dark themes, and one colour per algorithm
-(Brute Force navy, QAOA teal, Grover purple).
+The visual design has two pages, with the map on the left and the trip panel on the right. It
+has light and dark themes, and one colour per algorithm (Brute Force navy, QAOA teal, Grover
+purple). The original HTML design mock-up it was built from is not part of this repository.
 
 ## Limitations
 

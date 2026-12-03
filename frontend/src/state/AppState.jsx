@@ -65,7 +65,7 @@ export function AppStateProvider({ children, api = atspApi }) {
           const run = await api.createRun(
             matrix.matrix_id,
             algorithms,
-            buildRunConfig(current.config, current.capabilities.data),
+            buildRunConfig(current.config),
           );
           dispatch({ type: 'RUN_UPDATED', run });
         } catch (error) {

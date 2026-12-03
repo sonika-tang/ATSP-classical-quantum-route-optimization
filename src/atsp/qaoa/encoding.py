@@ -18,11 +18,25 @@ Toy problem (n = 4, cities A=0, B=1, C=2, D=3):
 
 Example: tour (1, 2, 3) = A -> B -> C -> D -> A  ->  assignment (1,0,0, 0,1,0, 0,0,1).
 
+Application problem (n = 5, start S = 0, cities 1..4): a 4 x 4 grid, 16 variables = 16 qubits,
+index = (city - 1) * 4 + position, so x[1, 1..4] are qubits 0..3, ..., x[4, 1..4] are 12..15.
+
 An assignment is any sequence of 0/1 integers (tuple, list or NumPy int array) where
 element k is the value of variable k. Strings are rejected on purpose, so that no bit-order
 convention (e.g. Qiskit's little-endian bitstrings) is silently assumed here.
+
+Problem size (num_cities = n, the number of locations including the start). Pass it explicitly.
+If it is omitted:
+- functions that receive an assignment derive it from the assignment's length, which must be a
+  square number (n-1)^2: 16 values -> n = 5, 9 values -> n = 4. This is exact, never a guess;
+- functions with nothing to derive it from (num_variables, variable_index,
+  variable_city_position, variable_label, encode_tour, all_assignments) fall back to the
+  4-location toy problem WITH a DeprecationWarning, so the toy default can never be applied
+  silently to a 5-location instance. The fallback exists only for backward compatibility.
 """
 
+import math
+import warnings
 from collections.abc import Sequence
 from itertools import product
 
@@ -36,21 +50,62 @@ TOY_NUM_VARIABLES = (TOY_NUM_CITIES - 1) ** 2  # 9
 Assignment = tuple[int, ...]
 
 
-def num_variables(num_cities: int = TOY_NUM_CITIES) -> int:
-    """Number of binary variables (n-1)^2: 9 for the toy problem."""
+def toy_default(num_cities: int | None, function: str) -> int:
+    """num_cities, or TOY_NUM_CITIES with a DeprecationWarning when it was omitted (None)."""
+    if num_cities is not None:
+        return num_cities
+    warnings.warn(
+        f"{function}() was called without num_cities and assumed the 4-location toy "
+        "problem; pass num_cities explicitly (5 for the application).",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+    return TOY_NUM_CITIES
+
+
+def num_cities_from_assignment(assignment: Sequence[int]) -> int:
+    """n such that the assignment has (n-1)^2 values: 16 -> 5, 9 -> 4.
+
+    Raises:
+        TypeError: For a string (no bit-order convention is assumed here).
+        ValueError: If the length is not a positive square number.
+    """
+    if isinstance(assignment, (str, bytes)):
+        raise TypeError("Bits must be a sequence of 0/1 integers, not a string.")
+    length = len(assignment)
+    side = math.isqrt(length)
+    if length < 1 or side * side != length:
+        raise ValueError(
+            "An assignment has (n-1)^2 values (9 for 4 locations, 16 for 5); got "
+            f"{length}, which is not a square number. Pass num_cities explicitly."
+        )
+    return side + 1
+
+
+def _resolve(assignment: Sequence[int], num_cities: int | None) -> int:
+    """num_cities, or the size derived from the assignment's length."""
+    if num_cities is None:
+        return num_cities_from_assignment(assignment)
+    return num_cities
+
+
+def num_variables(num_cities: int | None = None) -> int:
+    """Number of binary variables (n-1)^2: 16 for five locations, 9 for the toy problem."""
+    num_cities = toy_default(num_cities, "num_variables")
     if num_cities < 2:
         raise ValueError(f"Need at least 2 locations, got n = {num_cities}.")
     return (num_cities - 1) ** 2
 
 
-def variable_index(city: int, position: int, num_cities: int = TOY_NUM_CITIES) -> int:
+def variable_index(city: int, position: int, num_cities: int | None = None) -> int:
     """Index of x[city, position]: (city - 1) * (n - 1) + position.
 
     Args:
         city: Original matrix index of a non-start city, 1 .. n-1.
         position: Zero-based visiting position, 0 .. n-2.
+        num_cities: n. Omitted: the toy problem, with a DeprecationWarning.
     """
-    m = num_cities - 1
+    m = toy_default(num_cities, "variable_index") - 1
     if not 1 <= city <= m:
         raise ValueError(
             f"City must be in 1..{m} (city {START} is the fixed start), got {city}."
@@ -61,10 +116,10 @@ def variable_index(city: int, position: int, num_cities: int = TOY_NUM_CITIES) -
 
 
 def variable_city_position(
-    index: int, num_cities: int = TOY_NUM_CITIES
+    index: int, num_cities: int | None = None
 ) -> tuple[int, int]:
     """Inverse of variable_index: index -> (city, zero-based position)."""
-    m = num_cities - 1
+    m = toy_default(num_cities, "variable_city_position") - 1
     if not 0 <= index < m * m:
         raise ValueError(f"Variable index must be in 0..{m * m - 1}, got {index}.")
     return index // m + 1, index % m
@@ -72,10 +127,11 @@ def variable_city_position(
 
 def variable_label(
     index: int,
-    num_cities: int = TOY_NUM_CITIES,
+    num_cities: int | None = None,
     names: Sequence[str] | None = None,
 ) -> str:
     """Readable name such as 'x[B,1]' (position printed one-based, as in the maths)."""
+    num_cities = toy_default(num_cities, "variable_label")
     city, position = variable_city_position(index, num_cities)
     if names is None:
         names = [chr(ord("A") + k) for k in range(num_cities)]
@@ -103,27 +159,36 @@ def validate_bits(bits: Sequence[int], length: int) -> Assignment:
 
 
 def validate_assignment(
-    assignment: Sequence[int], num_cities: int = TOY_NUM_CITIES
+    assignment: Sequence[int], num_cities: int | None = None
 ) -> Assignment:
-    """validate_bits with the (n-1)^2 length of an n-location assignment (9 for the toy)."""
-    return validate_bits(assignment, num_variables(num_cities))
+    """validate_bits with the (n-1)^2 length of an n-location assignment (16 for five
+    locations). num_cities omitted: derived from the length (module docstring)."""
+    return validate_bits(assignment, num_variables(_resolve(assignment, num_cities)))
 
 
 def assignment_grid(
-    assignment: Sequence[int], num_cities: int = TOY_NUM_CITIES
+    assignment: Sequence[int], num_cities: int | None = None
 ) -> np.ndarray:
     """(n-1) x (n-1) 0/1 array X with X[city - 1, position] = x[city, position].
 
     Rows are cities B, C, D, ...; columns are positions 1, 2, 3, ...
     Valid tour  <=>  every row sum and every column sum is exactly 1 (a permutation matrix).
+    num_cities omitted: derived from the length (16 values -> a 4 x 4 grid).
     """
+    num_cities = _resolve(assignment, num_cities)
     bits = validate_assignment(assignment, num_cities)
     m = num_cities - 1
     return np.array(bits, dtype=int).reshape(m, m)  # city-major = row-major
 
 
-def encode_tour(tour: Sequence[int], num_cities: int = TOY_NUM_CITIES) -> Assignment:
-    """Valid tour -> one-hot assignment. (1, 2, 3) -> (1,0,0, 0,1,0, 0,0,1)."""
+def encode_tour(tour: Sequence[int], num_cities: int | None = None) -> Assignment:
+    """Valid tour -> one-hot assignment. (1, 2, 3) -> (1,0,0, 0,1,0, 0,0,1) for n = 4.
+
+    num_cities is deliberately NOT derived from the tour, so a tour with a missing city is
+    rejected instead of being read as a smaller problem. Omitted: the toy problem, with a
+    DeprecationWarning.
+    """
+    num_cities = toy_default(num_cities, "encode_tour")
     if not is_valid_tour(tour, num_cities):
         raise ValueError(
             f"{tuple(tour)} is not a valid tour for n = {num_cities} locations."
@@ -135,7 +200,7 @@ def encode_tour(tour: Sequence[int], num_cities: int = TOY_NUM_CITIES) -> Assign
 
 
 def is_valid_assignment(
-    assignment: Sequence[int], num_cities: int = TOY_NUM_CITIES
+    assignment: Sequence[int], num_cities: int | None = None
 ) -> bool:
     """True if every position holds exactly one city AND every city appears exactly once.
 
@@ -146,15 +211,14 @@ def is_valid_assignment(
     return bool(np.all(grid.sum(axis=0) == 1) and np.all(grid.sum(axis=1) == 1))
 
 
-def decode_assignment(
-    assignment: Sequence[int], num_cities: int = TOY_NUM_CITIES
-) -> Tour:
+def decode_assignment(assignment: Sequence[int], num_cities: int | None = None) -> Tour:
     """One-hot assignment -> tour. (1,0,0, 0,1,0, 0,0,1) -> (1, 2, 3).
 
     Raises:
         ValueError: If the assignment breaks a one-hot constraint (an empty position, a
             position with several cities, a missing city or a city used twice).
     """
+    num_cities = _resolve(assignment, num_cities)
     grid = assignment_grid(assignment, num_cities)
     position_counts = grid.sum(axis=0)
     city_counts = grid.sum(axis=1)
@@ -175,6 +239,7 @@ def decode_assignment(
     )
 
 
-def all_assignments(num_cities: int = TOY_NUM_CITIES) -> list[Assignment]:
+def all_assignments(num_cities: int | None = None) -> list[Assignment]:
     """Every binary assignment in lexicographic order: 2^9 = 512 for the toy problem."""
+    num_cities = toy_default(num_cities, "all_assignments")
     return list(product((0, 1), repeat=num_variables(num_cities)))

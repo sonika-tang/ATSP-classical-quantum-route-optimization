@@ -12,13 +12,13 @@ from atsp.qaoa.constraints import (
     one_hot_penalty_qubo,
     position_penalty_qubo,
 )
-from atsp.qaoa.encoding import encode_tour, is_valid_assignment
+from atsp.qaoa.encoding import TOY_NUM_CITIES, encode_tour, is_valid_assignment
 from atsp.qaoa.qubo_builder import calculate_qubo_energy
 
 
 @pytest.mark.parametrize("tour", all_tours(4))
 def test_valid_assignments_have_zero_penalties(tour):
-    bits = encode_tour(tour)
+    bits = encode_tour(tour, TOY_NUM_CITIES)
     assert calculate_position_penalty(bits) == 0
     assert calculate_city_penalty(bits) == 0
 
@@ -83,8 +83,8 @@ def test_one_hot_expansion():
 
 
 def test_penalty_qubos_match_direct_penalties():
-    position_q = position_penalty_qubo()
-    city_q = city_penalty_qubo()
+    position_q = position_penalty_qubo(TOY_NUM_CITIES)
+    city_q = city_penalty_qubo(TOY_NUM_CITIES)
     assert position_q.constant == 3 and city_q.constant == 3
     for bits in product((0, 1), repeat=9):
         assert calculate_qubo_energy(bits, position_q) == calculate_position_penalty(

@@ -1,11 +1,10 @@
-"""Simulator selection and reproducibility (primitives.py, run_qaoa, real_experiment).
+"""Simulator selection and reproducibility (primitives.py, optimize, run_qaoa).
 
 Different simulators give the same exact energies but NOT the same optimizer paths or sampled
 counts, so cross-simulator tests compare energies only. Bit-for-bit comparisons are made only
 between runs that use the same primitives.
 """
 
-import csv
 import json
 
 import numpy as np
@@ -20,24 +19,19 @@ from qiskit.primitives import (
 from qiskit_aer.primitives import EstimatorV2 as AerEstimator
 from qiskit_aer.primitives import SamplerV2 as AerSampler
 
-from atsp.core import PHNOM_PENH_MATRIX_PATH, RESULTS_DIR, TOY_MATRIX_PATH, load_matrix
-from atsp.qaoa import real_experiment as experiment
-from atsp.qaoa.circuit import build_qaoa_circuit, join_params
+from atsp.core import PHNOM_PENH_MATRIX_PATH, TOY_MATRIX_PATH, load_matrix
+from atsp.qaoa.circuit import build_qaoa_circuit
 from atsp.qaoa.optimizer import expected_energy, optimize
-from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.primitives import (
     AER,
     CUSTOM,
     REFERENCE,
-    class_path,
     make_estimator,
     make_sampler,
     resolve_simulator,
 )
 from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
-from atsp.qaoa.solver import compute_metrics, decode_counts, run_qaoa, sample_counts
-
-HISTORICAL_DIR = RESULTS_DIR / "qaoa_real"
+from atsp.qaoa.solver import run_qaoa, sample_counts
 
 
 @pytest.fixture(scope="module")
@@ -237,154 +231,3 @@ def test_layerwise_uses_the_selected_estimator(toy):
         estimator=estimator,
     )
     assert estimator.calls == run.chain_evaluations
-
-
-# ------------------------------------------------------- historical experiment
-
-
-def historical_rows():
-    with (HISTORICAL_DIR / "qaoa_runs.csv").open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
-
-
-def test_historical_files_are_readable(real):
-    record = experiment.load_experiment_record(HISTORICAL_DIR / "penalty_analysis.json")
-    assert record.schema_version == 1
-    assert record.analysis == analyze_penalty(real)
-    assert record.analysis.suggested_penalty_weight == pytest.approx(36.764375)
-    assert record.stages == (experiment.SCREENING, experiment.FOLLOW_UP)
-    assert record.simulator["simulator"] == REFERENCE and record.simulator["inferred"]
-    assert record.simulator["estimator"] == class_path(make_estimator(REFERENCE))
-    assert record.simulator["sampler"] == class_path(make_sampler(REFERENCE))
-    assert len(record.feasibility) == 6
-
-    rows = historical_rows()
-    assert len(rows) == 16
-    for row in rows:  # provenance needed to repeat each run is all present
-        for key in (
-            "stage",
-            "p",
-            "lambda",
-            "seed",
-            "shots",
-            "restarts",
-            "max_evaluations",
-            "evaluations",
-            "success",
-            "status",
-            "message",
-            "termination",
-        ):
-            assert row[key] != ""
-        assert row["optimizer"] == "COBYLA"
-
-
-@pytest.mark.parametrize(
-    "stage, lam, seed",
-    [
-        ("screening", "20.0", "0"),
-        ("screening", "36.764375", "1"),
-        ("follow_up", "28.0", "1"),
-    ],
-)
-def test_historical_samples_reproduce_from_recorded_angles(real, stage, lam, seed):
-    """With the recorded angles, the reference primitives reproduce the stored energy and the
-    stored sample statistics exactly. (Aer reproduces the energy, not the counts.)"""
-    row = next(
-        r
-        for r in historical_rows()
-        if (r["stage"], r["lambda"], r["seed"]) == (stage, lam, seed)
-    )
-    op = build_cost_hamiltonian(real, float(lam))
-    circuit, scale = build_qaoa_circuit(op, int(row["p"]))
-    params = join_params(circuit, json.loads(row["betas"]), json.loads(row["gammas"]))
-    assert scale == pytest.approx(float(row["scale"]))
-
-    final = float(row["final_energy"])
-    assert expected_energy(circuit, params, op, make_estimator(REFERENCE)) == final
-    assert expected_energy(circuit, params, op, make_estimator(AER)) == pytest.approx(
-        final, rel=1e-10
-    )
-
-    counts = sample_counts(
-        circuit, params, int(row["shots"]), int(seed), simulator=REFERENCE
-    )
-    m = compute_metrics(decode_counts(counts, real), real)
-    assert m["valid_shots"] == int(row["valid_samples"])
-    assert round(m["optimal_frequency"] * m["shots"]) == int(row["optimal_samples"])
-    assert m["best_cost"] == pytest.approx(float(row["best_distance"]))
-    expected_rank = int(row["optimum_rank"]) if row["optimum_rank"] else None
-    assert m["optimum_rank"] == expected_rank
-
-
-def test_experiment_records_simulator_and_reruns_from_the_record(toy, tmp_path):
-    screening = experiment.Stage("screening", 1, (0,), 1, 6, 64)
-    follow_up = experiment.Stage("follow_up", 2, (0,), 1, 6, 64)
-    rows = experiment.run_experiment(
-        toy, tmp_path, (12.0,), screening, follow_up, simulator=REFERENCE
-    )
-    data = json.loads((tmp_path / "penalty_analysis.json").read_text(encoding="utf-8"))
-    assert data["schema_version"] == experiment.RESULT_SCHEMA_VERSION == 2
-    meta = data["simulator"]
-    assert meta["simulator"] == REFERENCE
-    assert meta["estimator"] == "qiskit.primitives.StatevectorEstimator"
-    assert meta["sampler"] == "qiskit.primitives.StatevectorSampler"
-    assert meta["versions"]["qiskit"] == qiskit.__version__
-    assert meta["versions"]["qiskit_aer"] == qiskit_aer.__version__
-    assert all(row["simulator"] == REFERENCE for row in rows)
-    with (tmp_path / "qaoa_runs.csv").open(encoding="utf-8", newline="") as file:
-        assert {row["simulator"] for row in csv.DictReader(file)} == {REFERENCE}
-    summary = (tmp_path / "experiment_summary.md").read_text(encoding="utf-8")
-    assert "Simulator: `reference`" in summary
-    assert "suggested penalty weight" in summary and "candidate" not in summary
-
-    record = experiment.load_experiment_record(tmp_path / "penalty_analysis.json")
-    assert record.schema_version == 2
-    assert record.stages == (screening, follow_up)
-    assert record.analysis == analyze_penalty(toy)
-    first = rows[0]
-    again = experiment.rerun_from_record(
-        toy, record, first["stage"], first["lambda"], first["seed"]
-    )
-    for key in first.keys() - {"seconds"}:
-        assert again[key] == first[key], key
-
-
-def test_experiment_defaults_to_aer(toy, tmp_path):
-    screening = experiment.Stage("screening", 1, (0,), 1, 6, 32)
-    follow_up = experiment.Stage("follow_up", 1, (0,), 1, 6, 32)
-    rows = experiment.run_experiment(toy, tmp_path, (), screening, follow_up)
-    data = json.loads((tmp_path / "penalty_analysis.json").read_text(encoding="utf-8"))
-    assert data["simulator"]["simulator"] == AER
-    assert data["simulator"]["aer_method"] == "statevector"
-    assert {row["simulator"] for row in rows} == {AER}
-
-
-def test_rerun_refuses_injected_primitives(toy):
-    record = experiment.parse_experiment_record(
-        {
-            "schema_version": 2,
-            "simulator": {"simulator": CUSTOM},
-            "analysis": analyze_penalty(toy).to_dict(),
-            "feasibility": [],
-            "stages": [
-                {
-                    "name": "s",
-                    "reps": 1,
-                    "seeds": [0],
-                    "restarts": 1,
-                    "maxiter": 4,
-                    "shots": 8,
-                }
-            ],
-        }
-    )
-    with pytest.raises(ValueError, match="named"):
-        experiment.rerun_from_record(toy, record, "s", 20.0, 0)
-    with pytest.raises(KeyError):
-        record.stage("missing")
-
-
-def test_unknown_schema_version_is_rejected():
-    with pytest.raises(ValueError, match="schema_version"):
-        experiment.parse_experiment_record({"schema_version": 99})

@@ -4,6 +4,14 @@ This document covers the complete 16-qubit QAOA path: Hamiltonian, circuit, opti
 measurement, decoding and penalty experiments. The Hamiltonian derivation is in
 [`qaoa_real_hamiltonian_milestone.md`](qaoa_real_hamiltonian_milestone.md).
 
+> **Historical record.** The penalty experiment described in sections 3 and 11–13
+> (`atsp.qaoa.real_experiment`, results in `results/qaoa_real/`) has been **retired**: the script
+> and its result files are no longer in the repository. Its numbers are kept here as a record of
+> what was observed. The current, supported experiment is the optimizer × simulator benchmark
+> (COBYLA, SPSA, Adam on Aer and Reference): see [`qaoa_optimizers.md`](qaoa_optimizers.md)
+> section 6 and `results/QAOA_Benchmark/REPORT.md`. The implementation sections (Hamiltonian,
+> circuit, optimizer, measurement, decoding) still describe the current code.
+
 Statements are labelled by how they are known:
 
 - **[Theory]** follows from the formulas.
@@ -50,9 +58,9 @@ $$
 **[Theory]** λ > C_max / P_min = 58.823 / 2 = 29.4115 is sufficient for every valid assignment to
 lie below every invalid one. The suggested penalty weight (provisional) is 1.25 × that bound,
 36.764375 (`analyze_penalty(...).suggested_penalty_weight`, stored as `candidate` in the
-schema-1 file `results/qaoa_real/penalty_analysis.json`).
+retired experiment's schema-1 `penalty_analysis.json`).
 
-**[Validated]** `verify_energy_spectrum` rebuilt the operator for each λ and evaluated all 65,536
+**[Validated]** the retired experiment's `verify_energy_spectrum` rebuilt the operator for each λ and evaluated all 65,536
 energies. In all cases the ground state is the optimal route and every valid assignment is below
 every invalid one:
 
@@ -187,12 +195,10 @@ energy is never used as a distance.
 > `StatevectorSampler`. Energies agree to about 1e-11 (both exact, precision 0); one 16-qubit
 > evaluation drops from about 0.6–1.0 s to about 0.05–0.1 s. Sampled counts and COBYLA paths for a
 > given seed differ, because Aer uses a different random generator and COBYLA amplifies
-> 1e-12 energy differences. The files in `results/qaoa_real/` were produced with the old
-> primitives. They stay reproducible: `run_qaoa(..., simulator="reference")`,
-> `python -m atsp.qaoa.real_experiment --simulator reference` and
-> `real_experiment.rerun_from_record` select them again. Re-running recorded runs this way
-> reproduced every stored field (see
-> [`qaoa_cleanup_and_backend_maintenance.md`](qaoa_cleanup_and_backend_maintenance.md)).
+> 1e-12 energy differences. The (now retired) penalty-experiment results were produced with the
+> old primitives, which remain available as `run_qaoa(..., simulator="reference")`. Before the
+> experiment was retired, re-running its recorded runs this way reproduced every stored field
+> (see [`qaoa_cleanup_and_backend_maintenance.md`](qaoa_cleanup_and_backend_maintenance.md)).
 
 **[Validated]** all 24 routes decode with their distance. Empty, missing-city, duplicate-city,
 empty-position and shared-position strings get no route and no cost. Reading the optimal string without
@@ -216,7 +222,7 @@ probability 1/24 = 4.17% and a mean of 51.417 km.
 
 ## 12. Penalty experiments
 
-`python -m atsp.qaoa.real_experiment` ran in full. Screening: p = 1, six λ, seeds 0 and 1, one restart,
+The (since retired) `python -m atsp.qaoa.real_experiment` ran in full. Screening: p = 1, six λ, seeds 0 and 1, one restart,
 at most 60 evaluations. Follow-up: p = 2, two λ, seeds 0 and 1, at most 100 evaluations. 4096 shots each.
 
 The follow-up λ were selected by a rule fixed before the results were known: the rank sum of exact
@@ -254,8 +260,8 @@ Selected: λ = 36.764375 and λ = 28.
 | 28 | 0 | 100 | max_evaluations | 364.38 | 143.69 | 0.811 | 73 | 1.782 | 1 | 0.0737% | 44.085 (0%) | 51.428 |
 | 28 | 1 | 100 | max_evaluations | 517.30 | 140.24 | 0.818 | 142 | 3.467 | 3 | 0.1255% | 44.085 (0%) | 51.479 |
 
-Invalid samples are 4096 minus the valid ones. All values, including angles, are in
-`results/qaoa_real/`.
+Invalid samples are 4096 minus the valid ones. All values, including angles, were recorded in
+`results/qaoa_real/`, which has since been retired with the experiment:
 
 | File | Content |
 |---|---|
@@ -265,7 +271,6 @@ Invalid samples are 4096 minus the valid ones. All values, including angles, are
 | `best_runs.json` | Best runs per stage |
 | `experiment_summary.md` | Generated tables |
 
-The program refuses to start if any of these files exists. Use `--output DIR` for another experiment.
 
 ## 13. Comparison with Brute Force and the baselines
 

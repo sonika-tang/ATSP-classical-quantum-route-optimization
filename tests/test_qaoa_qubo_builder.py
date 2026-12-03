@@ -9,7 +9,12 @@ import pytest
 from atsp.bruteforce import solve_brute_force
 from atsp.core import TOY_MATRIX_PATH, all_tours, is_valid_tour, load_matrix, tour_cost
 from atsp.qaoa.constraints import calculate_city_penalty, calculate_position_penalty
-from atsp.qaoa.encoding import decode_assignment, encode_tour, is_valid_assignment
+from atsp.qaoa.encoding import (
+    TOY_NUM_CITIES,
+    decode_assignment,
+    encode_tour,
+    is_valid_assignment,
+)
 from atsp.qaoa.objective import calculate_route_cost
 from atsp.qaoa.qubo_builder import TOY_PENALTY_WEIGHT, build_qubo, calculate_qubo_energy
 
@@ -219,4 +224,4 @@ def test_global_minimum_is_brute_force_optimum(energy_table, toy):
     bf_tour, bf_cost, _ = solve_brute_force(toy)
     assert decode_assignment(best["bits"]) == bf_tour
     assert best["energy"] == bf_cost
-    assert encode_tour(bf_tour) == best["bits"]
+    assert encode_tour(bf_tour, TOY_NUM_CITIES) == best["bits"]

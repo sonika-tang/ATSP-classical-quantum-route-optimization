@@ -1,0 +1,28 @@
+{
+  "schema": "atsp.qaoa.selected_configuration/1",
+  "benchmark": "results/qaoa_optimizer_simulator_benchmark/benchmark_20261202_134734",
+  "config_fingerprint": "996fbd55a45ba64df6a8f1f275f79b03cf5aba80cd0977a003d1f0c343df7064",
+  "optimizer": "COBYLA",
+  "optimizer_settings": {
+    "name": "COBYLA",
+    "rhobeg": null,
+    "tol": null
+  },
+  "simulator": "aer",
+  "initialization": "random",
+  "report": "final_configuration_selection.md",
+  "evidence": {
+    "completed_runs": 36,
+    "failed_runs": 0,
+    "seeds": [0, 1, 2],
+    "depths": [1, 2],
+    "budget_circuit_executions": 100,
+    "shots": 4096,
+    "cobyla_runs_with_valid_samples": "12/12",
+    "cobyla_runs_finding_optimum": "11/12",
+    "cobyla_mean_valid_rate_percent": 1.935,
+    "spsa_mean_valid_rate_percent": 0.413,
+    "adam_mean_valid_rate_percent": 0.553,
+    "reference_over_aer_time_ratio_median": 9.5
+  }
+}

@@ -1,0 +1,515 @@
+{
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/1",
+  "dataset": {
+    "path": "data/phnom_penh_matrix.csv",
+    "sha256": "c77786ed3c4f4fb423bfd115557b8d39d1fdac5a842fb452a93508565de13feb",
+    "locations": 5,
+    "location_order": [
+      "CADT - Innovation Center",
+      "AEON Mall Sen Sok City",
+      "Chip Mong 271 Mega Mall",
+      "National Olympic Stadium",
+      "Toul Tompong Market"
+    ],
+    "start_location_index": 0,
+    "units": "km"
+  },
+  "problem": {
+    "qubits": 16,
+    "binary_assignments": 65536,
+    "valid_tours": 24,
+    "brute_force_optimal_route": "0-2-4-3-1-0",
+    "brute_force_optimal_distance_km": 44.085,
+    "brute_force_verified": true
+  },
+  "hamiltonian": {
+    "formulation": "QUBO Q(x) = C(x) + lambda * (P_position(x) + P_city(x)) on (n-1)^2 one-hot variables x[city, position] (city 0 fixed), mapped to an Ising SparsePauliOp (atsp.qaoa.qiskit_operator.build_cost_hamiltonian). The optimizers minimize the exact, UNSCALED <H_C> (identity offset included); the circuit uses H_C / scale.",
+    "pauli_terms": 101,
+    "uniform_superposition_energy": 712.2374999999997
+  },
+  "penalty": {
+    "method": "atsp.qaoa.penalty.analyze_penalty(matrix).suggested_penalty_weight (margin x sufficient bound C_max / P_min), computed once and frozen for all runs",
+    "penalty_weight": 36.764375,
+    "penalty_weight_bound": 29.4115,
+    "margin": 1.25
+  },
+  "design": {
+    "optimizers": [
+      "COBYLA",
+      "SPSA",
+      "ADAM"
+    ],
+    "simulators": [
+      "aer",
+      "reference"
+    ],
+    "depths": [
+      1,
+      2
+    ],
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "initialization": "random",
+    "restarts": 1,
+    "total_runs": 36,
+    "execution": "sequential on one computer; one run at a time"
+  },
+  "budget": {
+    "max_circuit_executions_per_run": 100,
+    "unit": "circuit execution = one exact expectation value of one circuit at one parameter point (objective evaluations incl. SPSA / finite-difference perturbations, plus parameter-shift circuits if any). Enforced by atsp.qaoa.optimizers.ObjectiveEvaluator (raises BudgetExhausted, never exceeded). Not charged: one verification of the final energy when the optimizer never evaluated its own answer (energy_source = 'verified'), and the final sampling.",
+    "spsa_and_adam_iteration_cap": 100000,
+    "adam_gradient_adjustment": "Adam uses central finite differences (2P = 4 / 8 executions per gradient at p = 1 / 2). The exact parameter-shift gradient costs 232 (p = 1) / 464 (p = 2) executions, more than the whole budget, so Adam could not take a single step with it. Finite differences are validated in gradient_validation.json."
+  },
+  "shots": 4096,
+  "initial_parameters": {
+    "method": "atsp.qaoa.optimizer.random_initial_point(circuit, np.random.default_rng(seed)): beta ~ U[0.0, 3.141592653589793], normalized gamma ~ U[0, 2 pi], drawn once per (seed, p) and shared by every optimizer and simulator",
+    "beta_range": [
+      0.0,
+      3.141592653589793
+    ],
+    "gamma_range": [
+      0.0,
+      6.283185307179586
+    ],
+    "gamma_convention": "normalized (circuit uses H_C / scale); physical = gamma / scale",
+    "vectors": {
+      "seed0_p1": {
+        "seed": 0,
+        "p": 1,
+        "betas": [
+          2.0010741575072397
+        ],
+        "gammas": [
+          1.6951199159934145
+        ],
+        "physical_gammas": [
+          0.019218066153012768
+        ],
+        "circuit_scale": 88.2045,
+        "num_parameters": 2
+      },
+      "seed0_p2": {
+        "seed": 0,
+        "p": 2,
+        "betas": [
+          2.0010741575072397,
+          0.8475599579967072
+        ],
+        "gammas": [
+          0.25744424357926954,
+          0.10384619671527331
+        ],
+        "physical_gammas": [
+          0.0029187200605328475,
+          0.0011773344524970192
+        ],
+        "circuit_scale": 88.2045,
+        "num_parameters": 4
+      },
+      "seed1_p1": {
+        "seed": 1,
+        "p": 1,
+        "betas": [
+          1.6079350561067187
+        ],
+        "gammas": [
+          5.971939531762716
+        ],
+        "physical_gammas": [
+          0.06770561061808317
+        ],
+        "circuit_scale": 88.2045,
+        "num_parameters": 2
+      },
+      "seed1_p2": {
+        "seed": 1,
+        "p": 2,
+        "betas": [
+          1.6079350561067187,
+          2.985969765881358
+        ],
+        "gammas": [
+          0.9057815605287021,
+          5.960540267916768
+        ],
+        "physical_gammas": [
+          0.010269108271445358,
+          0.06757637385753298
+        ],
+        "circuit_scale": 88.2045,
+        "num_parameters": 4
+      },
+      "seed2_p1": {
+        "seed": 2,
+        "p": 1,
+        "betas": [
+          0.8218787590475991
+        ],
+        "gammas": [
+          1.8754751666228542
+        ],
+        "physical_gammas": [
+          0.02126280594099909
+        ],
+        "circuit_scale": 88.2045,
+        "num_parameters": 2
+      },
+      "seed2_p2": {
+        "seed": 2,
+        "p": 2,
+        "betas": [
+          0.8218787590475991,
+          0.9377375833114271
+        ],
+        "gammas": [
+          5.115931210029399,
+          0.5775248971188099
+        ],
+        "physical_gammas": [
+          0.05800079599146755,
+          0.006547567268323158
+        ],
+        "circuit_scale": 88.2045,
+        "num_parameters": 4
+      }
+    }
+  },
+  "seeds": {
+    "parameter_initialization": "np.random.default_rng(seed) -> initial_parameters",
+    "optimizer_randomness": "SPSA perturbations: int(np.random.SeedSequence([seed, 1]).generate_state(1)[0]); COBYLA and Adam (finite differences on an exact objective) are deterministic",
+    "measurement_sampling": "sampler seed = seed (same for every optimizer and simulator; Aer and Reference use different random generators, so equal seeds do not give equal counts across simulators)",
+    "per_seed": {
+      "0": {
+        "parameter_initialization": 0,
+        "optimizer": 3964924996,
+        "measurement_sampling": 0
+      },
+      "1": {
+        "parameter_initialization": 1,
+        "optimizer": 1189033389,
+        "measurement_sampling": 1
+      },
+      "2": {
+        "parameter_initialization": 2,
+        "optimizer": 307626447,
+        "measurement_sampling": 2
+      }
+    }
+  },
+  "optimizers": {
+    "COBYLA": {
+      "name": "COBYLA",
+      "rhobeg": null,
+      "tol": null
+    },
+    "SPSA": {
+      "name": "SPSA",
+      "maxiter": 100000,
+      "learning_rate": null,
+      "perturbation": 0.2,
+      "alpha": 0.602,
+      "gamma": 0.101,
+      "stability_constant": 0.0,
+      "blocking": false,
+      "seed": "per run: optimizer_seed(seed)"
+    },
+    "ADAM": {
+      "name": "ADAM",
+      "maxiter": 100000,
+      "learning_rate": 0.05,
+      "beta1": 0.9,
+      "beta2": 0.999,
+      "epsilon": 1e-08,
+      "tol": 1e-06,
+      "gradient": "finite_difference",
+      "finite_difference_step": 0.0001
+    }
+  },
+  "simulators": {
+    "aer": {
+      "estimator": "qiskit_aer.primitives.EstimatorV2",
+      "sampler": "qiskit_aer.primitives.SamplerV2",
+      "backend_method": "statevector",
+      "expectation": "exact statevector expectation (precision 0, no shot noise)",
+      "sampling": "4096 shots, seeded (seed_simulator)"
+    },
+    "reference": {
+      "estimator": "qiskit.primitives.StatevectorEstimator",
+      "sampler": "qiskit.primitives.StatevectorSampler",
+      "backend_method": "qiskit.quantum_info.Statevector",
+      "expectation": "exact statevector expectation (precision 0, no shot noise)",
+      "sampling": "4096 shots, seeded (numpy default_rng)"
+    },
+    "comparability": "Both estimators are exact, so the optimization objective is identical up to ~1e-11 floating-point differences; both samplers draw the same number of shots from the exact output distribution but with different random generators. Differences between simulators therefore come from floating-point divergence of the optimizer path, sampling noise and speed - not from shot noise in the objective."
+  },
+  "dependency_versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "runs": [
+    {
+      "run_id": "run_001",
+      "optimizer": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0
+    },
+    {
+      "run_id": "run_002",
+      "optimizer": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1
+    },
+    {
+      "run_id": "run_003",
+      "optimizer": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 2
+    },
+    {
+      "run_id": "run_004",
+      "optimizer": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0
+    },
+    {
+      "run_id": "run_005",
+      "optimizer": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1
+    },
+    {
+      "run_id": "run_006",
+      "optimizer": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 2
+    },
+    {
+      "run_id": "run_007",
+      "optimizer": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 0
+    },
+    {
+      "run_id": "run_008",
+      "optimizer": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 1
+    },
+    {
+      "run_id": "run_009",
+      "optimizer": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 2
+    },
+    {
+      "run_id": "run_010",
+      "optimizer": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 0
+    },
+    {
+      "run_id": "run_011",
+      "optimizer": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 1
+    },
+    {
+      "run_id": "run_012",
+      "optimizer": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 2
+    },
+    {
+      "run_id": "run_013",
+      "optimizer": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0
+    },
+    {
+      "run_id": "run_014",
+      "optimizer": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1
+    },
+    {
+      "run_id": "run_015",
+      "optimizer": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 2
+    },
+    {
+      "run_id": "run_016",
+      "optimizer": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0
+    },
+    {
+      "run_id": "run_017",
+      "optimizer": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1
+    },
+    {
+      "run_id": "run_018",
+      "optimizer": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 2
+    },
+    {
+      "run_id": "run_019",
+      "optimizer": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 0
+    },
+    {
+      "run_id": "run_020",
+      "optimizer": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 1
+    },
+    {
+      "run_id": "run_021",
+      "optimizer": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 2
+    },
+    {
+      "run_id": "run_022",
+      "optimizer": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 0
+    },
+    {
+      "run_id": "run_023",
+      "optimizer": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 1
+    },
+    {
+      "run_id": "run_024",
+      "optimizer": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 2
+    },
+    {
+      "run_id": "run_025",
+      "optimizer": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0
+    },
+    {
+      "run_id": "run_026",
+      "optimizer": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1
+    },
+    {
+      "run_id": "run_027",
+      "optimizer": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 2
+    },
+    {
+      "run_id": "run_028",
+      "optimizer": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0
+    },
+    {
+      "run_id": "run_029",
+      "optimizer": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1
+    },
+    {
+      "run_id": "run_030",
+      "optimizer": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 2
+    },
+    {
+      "run_id": "run_031",
+      "optimizer": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 0
+    },
+    {
+      "run_id": "run_032",
+      "optimizer": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 1
+    },
+    {
+      "run_id": "run_033",
+      "optimizer": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 2
+    },
+    {
+      "run_id": "run_034",
+      "optimizer": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 0
+    },
+    {
+      "run_id": "run_035",
+      "optimizer": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 1
+    },
+    {
+      "run_id": "run_036",
+      "optimizer": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 2
+    }
+  ],
+  "config_fingerprint": "996fbd55a45ba64df6a8f1f275f79b03cf5aba80cd0977a003d1f0c343df7064",
+  "created_at": "2026-12-02T13:47:34+07:00"
+}

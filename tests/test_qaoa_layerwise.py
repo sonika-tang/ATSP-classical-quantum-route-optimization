@@ -20,8 +20,7 @@ from atsp.qaoa.optimizer import (
     optimize,
     optimize_layerwise,
 )
-from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
-from atsp.qaoa.real_experiment import diagonal_energies
+from atsp.qaoa.qiskit_operator import build_cost_hamiltonian, diagonal_energies
 from atsp.qaoa.solver import run_qaoa
 
 REAL_LAMBDA = 36.764375

@@ -1,0 +1,106 @@
+{
+  "method": "atsp.qaoa.optimizer.random_initial_point(circuit, np.random.default_rng(seed)): beta ~ U[0.0, 3.141592653589793], normalized gamma ~ U[0, 2 pi], drawn once per (seed, p) and shared by every optimizer and simulator",
+  "parameter_order": "betas (layer 1..p), then normalized gammas (layer 1..p)",
+  "shared_by": "every optimizer and simulator with the same (seed, p)",
+  "vectors": {
+    "seed0_p1": {
+      "seed": 0,
+      "p": 1,
+      "betas": [
+        2.0010741575072397
+      ],
+      "gammas": [
+        1.6951199159934145
+      ],
+      "physical_gammas": [
+        0.019218066153012768
+      ],
+      "circuit_scale": 88.2045,
+      "num_parameters": 2
+    },
+    "seed0_p2": {
+      "seed": 0,
+      "p": 2,
+      "betas": [
+        2.0010741575072397,
+        0.8475599579967072
+      ],
+      "gammas": [
+        0.25744424357926954,
+        0.10384619671527331
+      ],
+      "physical_gammas": [
+        0.0029187200605328475,
+        0.0011773344524970192
+      ],
+      "circuit_scale": 88.2045,
+      "num_parameters": 4
+    },
+    "seed1_p1": {
+      "seed": 1,
+      "p": 1,
+      "betas": [
+        1.6079350561067187
+      ],
+      "gammas": [
+        5.971939531762716
+      ],
+      "physical_gammas": [
+        0.06770561061808317
+      ],
+      "circuit_scale": 88.2045,
+      "num_parameters": 2
+    },
+    "seed1_p2": {
+      "seed": 1,
+      "p": 2,
+      "betas": [
+        1.6079350561067187,
+        2.985969765881358
+      ],
+      "gammas": [
+        0.9057815605287021,
+        5.960540267916768
+      ],
+      "physical_gammas": [
+        0.010269108271445358,
+        0.06757637385753298
+      ],
+      "circuit_scale": 88.2045,
+      "num_parameters": 4
+    },
+    "seed2_p1": {
+      "seed": 2,
+      "p": 1,
+      "betas": [
+        0.8218787590475991
+      ],
+      "gammas": [
+        1.8754751666228542
+      ],
+      "physical_gammas": [
+        0.02126280594099909
+      ],
+      "circuit_scale": 88.2045,
+      "num_parameters": 2
+    },
+    "seed2_p2": {
+      "seed": 2,
+      "p": 2,
+      "betas": [
+        0.8218787590475991,
+        0.9377375833114271
+      ],
+      "gammas": [
+        5.115931210029399,
+        0.5775248971188099
+      ],
+      "physical_gammas": [
+        0.05800079599146755,
+        0.006547567268323158
+      ],
+      "circuit_scale": 88.2045,
+      "num_parameters": 4
+    }
+  }
+}

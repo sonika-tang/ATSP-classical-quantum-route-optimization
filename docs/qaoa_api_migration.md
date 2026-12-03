@@ -13,7 +13,7 @@ changes").
 
 | Module | Responsibility |
 |---|---|
-| `qubo_builder.py` (was `hamiltonian.py`) | Classical QUBO: route cost + λ × penalties, `calculate_qubo_energy` |
+| `qubo_builder.py` (formerly `hamiltonian.py`, now retired) | Classical QUBO: route cost + λ × penalties, `calculate_qubo_energy` |
 | `ising.py` | QUBO → Ising (`E0`, `h`, `J`) |
 | `qiskit_operator.py` | Ising → `SparsePauliOp`; `build_cost_hamiltonian`, `identity_offset` |
 | `circuit.py` | Scaled ansatz, transpilation, β/γ parameter helpers, circuit resources |
@@ -21,13 +21,11 @@ changes").
 | `primitives.py` (new) | Simulator selection: `make_estimator`, `make_sampler`, provenance |
 | `solver.py` | Sampling, decoding, metrics, `run_qaoa` |
 | `penalty.py` | Penalty-weight analysis and its result schema |
-| `real_experiment.py` | Penalty experiment, result files, reading old result files |
 
 ## Renamed or moved, still working (deprecated)
 
 | Old | New | Old form still works? |
 |---|---|---|
-| `atsp.qaoa.hamiltonian` | `atsp.qaoa.qubo_builder` | Yes, the module re-exports `build_qubo`, `calculate_qubo_energy`, `TOY_PENALTY_WEIGHT` and warns on import |
 | `solver.build_cost_hamiltonian` | `qiskit_operator.build_cost_hamiltonian` | Yes (still imported by `solver`, no warning) |
 | `solver.build_qaoa_circuit` | `circuit.build_qaoa_circuit` | Yes (still imported by `solver`, no warning) |
 | `solver.optimize` | `optimizer.optimize` | Yes (still imported by `solver`, no warning) |
@@ -42,8 +40,19 @@ changes").
 | `PenaltyAnalysis.candidate` | `PenaltyAnalysis.suggested_penalty_weight` | Yes, deprecated property |
 | `QAOAOptimizationResult.restart_energies` | `[run.energy for run in result.runs]` | Yes, deprecated property |
 | `QAOAOptimizationResult.restart_evaluations` | `[len(h) for h in result.energy_history]` | Yes, deprecated property |
-| `real_experiment.check_feasibility` | `real_experiment.verify_energy_spectrum` | No (script-internal) |
-| `real_experiment.run_row`, `compare`, `best_runs`, `route_text` | `run_one_and_record`, `aggregate_by_lambda`, `best_runs_per_stage`, `format_route` | No (script-internal) |
+
+## Retired (no longer importable)
+
+These were removed when the research scope was narrowed to COBYLA, SPSA and Adam on the Aer and
+Reference simulators. Importing a retired module raises `ModuleNotFoundError`, and a retired
+optimizer name is rejected with `ValueError`.
+
+| Retired | Use instead |
+|---|---|
+| `atsp.qaoa.hamiltonian` (compatibility shim) | `atsp.qaoa.qubo_builder` (`build_qubo`, `calculate_qubo_energy`, `TOY_PENALTY_WEIGHT`) |
+| `atsp.qaoa.real_experiment` (penalty-weight experiment, `results/qaoa_real/`) | — the experiment is retired. `diagonal_energies` → `atsp.qaoa.qiskit_operator`; `format_route` → `atsp.core`; `exact_probabilities` → `atsp.experiments.optimizer_simulator_benchmark`; `basis_index(tour, n)` → `qiskit_operator.bits_to_basis_index(encoding.encode_tour(tour, n))` |
+| `atsp.qaoa.optimizer_experiment` (five-optimizer comparison, `results/qaoa_optimizer_comparison/`) | `atsp.experiments.optimizer_simulator_benchmark` (`initial_point` moved there) |
+| `NELDER_MEAD`, `POWELL`, `NelderMeadConfig`, `PowellConfig`, `run_nelder_mead`, `run_powell` | `COBYLA`, `SPSA` or `ADAM`; `make_optimizer_config("NELDER_MEAD")` now raises `Unknown optimizer` |
 
 To find remaining uses of deprecated names, run the tests with warnings as errors:
 
@@ -64,8 +73,7 @@ ratio, because only valid shots count.
 | `approximation_ratio` | `valid_mean_cost_ratio` |
 | `p_optimum` | `optimal_frequency` |
 
-The CSV columns written by `real_experiment` already used the new names before the cleanup, so
-`results/qaoa_real/*.csv` is unaffected.
+(The retired `real_experiment` already wrote the new names before the cleanup.)
 
 **`QAOAOptimizationResult` constructor.** It now takes only `runs` and `energy_history`;
 `best_params`, `best_energy` and `num_evaluations` are derived properties. Code that only reads
@@ -107,15 +115,14 @@ default with identical results.
   constant. New report keys: `optimizer_config`, `iterations`, `gradient_evaluations`,
   `gradient_circuit_executions`, `circuit_executions`, `primitive_calls`,
   `evaluation_budget`, `energy_source`, `optimizer_seed`, `optimizer_time_s`.
-- **API:** `config.qaoa.optimizer` accepts `{"name": ..., ...settings}`; the string `"COBYLA"`
-  still works. `/api/capabilities` → `algorithms.qaoa.optimizers` lists five names (it was
-  `["COBYLA"]`). `maxiter`'s upper bound rose from 1,000 to 5,000, because one exact Adam
-  gradient costs 232 executions.
+- **API:** the optimizer is fixed to the benchmark-selected COBYLA configuration
+  (`/api/capabilities` → `algorithms.qaoa.fixed_configuration`); any other optimizer or setting
+  is rejected with a validation error. `maxiter`'s upper bound rose from 1,000 to 5,000.
 - **`optimizer._random_initial_point`** is now public as `random_initial_point`; the old name
   remains an alias.
-- **Result files:** historical result files are unchanged and still read as before; they record
-  `optimizer: COBYLA`. The comparison experiment writes its own schema,
-  `atsp.qaoa.optimizer_comparison/1`, to a new folder.
+- **Result files:** the current benchmark (`results/QAOA_Benchmark/`) writes its own schema,
+  `atsp.qaoa.optimizer_simulator_benchmark/1`. The earlier `qaoa_real/` and
+  `qaoa_optimizer_comparison/` result folders were retired with their scripts.
 
 ## New API
 

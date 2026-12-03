@@ -1,7 +1,6 @@
 """Tests for the five-location QAOA run: optimizer reporting, measurement, decoding and the
-penalty experiment (kept small: one 16-qubit evaluation takes about a second)."""
+operator's diagonal energies (kept small: one 16-qubit evaluation takes about a second)."""
 
-import csv
 import json
 
 import numpy as np
@@ -16,7 +15,6 @@ from atsp.core import (
     load_matrix,
     tour_cost,
 )
-from atsp.qaoa import real_experiment as experiment
 from atsp.qaoa.circuit import build_qaoa_circuit
 from atsp.qaoa.encoding import all_assignments, encode_tour, variable_index
 from atsp.qaoa.optimizer import (
@@ -27,8 +25,7 @@ from atsp.qaoa.optimizer import (
     expected_energy,
     optimize,
 )
-from atsp.qaoa.penalty import analyze_penalty
-from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
+from atsp.qaoa.qiskit_operator import build_cost_hamiltonian, diagonal_energies
 from atsp.qaoa.qubo_builder import build_qubo, calculate_qubo_energy
 from atsp.qaoa.solver import decode_counts, run_qaoa, sample_counts
 
@@ -235,89 +232,15 @@ def test_invalid_measurements_are_never_scored(ones, real):
     assert not s.valid and s.tour is None and s.cost is None
 
 
-# -------------------------------------------------------------------- experiment
+# ------------------------------------------------------------- diagonal energies
 
 
 @pytest.mark.parametrize("name", ["toy", "real"])
 def test_diagonal_energies_match_qubo(name, request):
     matrix = request.getfixturevalue(name)
     n, lam = len(matrix), 25.0
-    energies = experiment.diagonal_energies(build_cost_hamiltonian(matrix, lam))
+    energies = diagonal_energies(build_cost_hamiltonian(matrix, lam))
     qubo = build_qubo(matrix, lam)
     for bits in all_assignments(n)[:: 1 if n == 4 else 97]:
         k = sum(bit << i for i, bit in enumerate(bits))
         assert energies[k] == pytest.approx(calculate_qubo_energy(bits, qubo), abs=1e-9)
-
-
-@pytest.mark.parametrize("lam", [20.0, 22.0, 25.0, 28.0, 32.0, LAMBDA])
-def test_every_tested_lambda_is_feasible(lam, real):
-    analysis = analyze_penalty(real)
-    row = experiment.verify_energy_spectrum(
-        build_cost_hamiltonian(real, lam), real, analysis, lam
-    )
-    assert row["min_valid_energy"] == pytest.approx(44.085)
-    assert row["max_valid_energy"] == pytest.approx(58.823)
-    assert row["all_valid_below_invalid"]
-    assert row["above_sufficient_bound"] == (lam > 29.4115)
-
-
-def test_too_small_lambda_is_rejected(real):
-    with pytest.raises(ValueError, match="ground state"):
-        experiment.verify_energy_spectrum(
-            build_cost_hamiltonian(real, 10.0), real, analyze_penalty(real), 10.0
-        )
-
-
-def test_uniform_baseline_values():
-    b = experiment.uniform_baseline(24, 1, 65_536, 4096)
-    assert b["expected_valid_samples"] == 1.5
-    assert b["expected_optimal_samples"] == 0.0625
-    assert b["p_at_least_one_valid"] == pytest.approx(
-        -np.expm1(4096 * np.log1p(-24 / 65_536))
-    )
-    assert b["p_at_least_one_optimal"] == pytest.approx(
-        -np.expm1(4096 * np.log1p(-1 / 65_536))
-    )
-
-
-def test_sampled_baseline_is_reproducible(real):
-    first = experiment.sampled_uniform_baseline(real, 4096, seed=3)
-    assert first == experiment.sampled_uniform_baseline(real, 4096, seed=3)
-    assert 0 <= first["optimal_samples"] <= first["valid_samples"] <= 4096
-
-
-def test_select_lambdas_uses_rank_sum():
-    def row(lam, valid, optimal, progress):
-        return {
-            "lambda": lam,
-            "mean_exact_p_valid": valid,
-            "mean_exact_p_optimal": optimal,
-            "mean_energy_progress": progress,
-        }
-
-    rows = [row(1.0, 0.1, 0.1, 0.1), row(2.0, 0.3, 0.3, 0.2), row(3.0, 0.2, 0.2, 0.3)]
-    assert experiment.select_lambdas(rows) == [2.0, 3.0]
-
-
-def test_experiment_writes_files_and_never_overwrites(toy, tmp_path):
-    screening = experiment.Stage("screening", 1, (0, 1), 1, 6, 128)
-    follow_up = experiment.Stage("follow_up", 2, (0,), 1, 6, 128)
-    rows = experiment.run_experiment(toy, tmp_path, (12.0, 20.0), screening, follow_up)
-    assert len(rows) == 3 * 2 + 2 * 1  # two lambdas + the candidate, then the best two
-    assert {p.name for p in tmp_path.iterdir()} == set(experiment.FILENAMES.values())
-
-    with (tmp_path / "qaoa_runs.csv").open(encoding="utf-8", newline="") as file:
-        saved = list(csv.DictReader(file))
-    assert len(saved) == len(rows)
-    for row, text in zip(rows, saved):
-        assert float(text["final_energy"]) == row["final_energy"]
-        assert int(text["valid_samples"]) + int(text["invalid_samples"]) == 128
-        assert text["termination"] == MAX_EVALUATIONS
-        assert float(text["scale"]) > 0 and json.loads(text["betas"])
-    best = json.loads((tmp_path / "best_runs.json").read_text(encoding="utf-8"))
-    assert set(best) == {"selected_lambdas", "screening", "follow_up"}
-
-    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
-    with pytest.raises(FileExistsError, match="overwrite"):
-        experiment.run_experiment(toy, tmp_path, (12.0,), screening, follow_up)
-    assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir()}

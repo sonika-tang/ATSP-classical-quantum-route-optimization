@@ -6,7 +6,8 @@ validates the resulting 16-qubit `SparsePauliOp` on all 65,536 assignments.
 
 > **Later implementation changes (QAOA cleanup).** The mathematics and every number in this
 > milestone are unchanged. Only names and locations moved:
-> `hamiltonian.py` is now `qubo_builder.py`; `build_cost_hamiltonian` lives in
+> `hamiltonian.py` became `qubo_builder.py` (the old module name has since been retired);
+> `build_cost_hamiltonian` lives in
 > `qiskit_operator.py`; `PenaltyAnalysis.lower_bound` / `.candidate` are now
 > `penalty_weight_bound` / `suggested_penalty_weight` (the old names still work, with a
 > deprecation warning). See [`qaoa_api_migration.md`](qaoa_api_migration.md).
@@ -90,7 +91,13 @@ The 36 transition pairs do not overlap the 48 constraint pairs, so the QUBO has
 
 ## 7. Penalty weight
 
-`penalty.analyze_penalty(matrix)` enumerates all tours and all assignments:
+`penalty.analyze_penalty(matrix)` evaluates the 24 valid tours of the current matrix and uses the
+proven constant P_min = 2 (below). It does **not** enumerate the 65,536 assignments: that took
+about 1.4 s per call and was repeated on every QAOA request; the closed form takes about 0.3 ms
+and gives bit-for-bit the same numbers (`exhaustive_min_invalid_penalty` keeps the enumeration
+for the tests only).
+
+    λ = 1.25 × C_max / P_min = 1.25 × C_max / 2,   C_max = max over the 24 tours of the matrix
 
 | Quantity | Value |
 |---|---:|
@@ -104,10 +111,26 @@ The 36 transition pairs do not overlap the 48 constraint pairs, so the QUBO has
 has Q(x) ≥ λP_min. A valid x has no penalty, so Q(x) = C(x) ≤ C_max. If λP_min > C_max, every
 invalid assignment is above every valid one.
 
-**Why P_min is 2 and not 1.** Both penalties sum the deviations of the same total. If the number
-of selected variables is not 4, both a position and a city group are violated, so P ≥ 2. If it
-is 4, the deviations within a violated family sum to zero, so at least two groups are violated.
-The enumeration confirms it: 816 assignments have P = 2 and none has P = 1.
+**Why P_min is 2 and not 1, for every matrix.** Write R_i for the number of positions given to city
+i and K_t for the number of cities at position t. Both families count the same ones:
+ΣR_i = ΣK_t = N. If P_position = 0, every K_t = 1, so N = 4 and the deviations R_i − 1 sum to
+zero; the assignment is invalid, so some deviation is non-zero and another has the opposite sign,
+giving P_city ≥ 2. The same holds with the families swapped, and if both parts are non-zero each
+is ≥ 1. So P ≥ 2 for every invalid assignment, and clearing one bit of a valid tour gives exactly
+P = 1 + 1 = 2. P_min therefore depends only on the encoding, never on the distances, so it is a
+constant (`penalty.MIN_INVALID_PENALTY`). The exhaustive search confirms it for 2 to 5 locations
+(`tests/test_qaoa_five_location_qubo.py`); for five locations 816 assignments have P = 2 and none
+has P = 1.
+
+**Input validation.** Before any penalty or QUBO is built, the matrix passes
+`validation.validate_distance_matrix`: square; exactly 5 locations on the application path
+(any size ≥ 2 for research and toy matrices); real numbers only; no missing or unreachable
+distance (None / NaN); no ±∞; zero diagonal within 1e-8; no negative off-diagonal distance. The
+values are never symmetrized or modified, and errors name the offending `from->to` pairs.
+Negative or infinite distances would break the bound above (it needs C(x) ≥ 0 for every x), so
+they are rejected for QAOA. `core.check_matrix`, which Brute Force and the CSV loader use, stays
+permissive on purpose. A matrix whose every tour costs 0 is rejected by `analyze_penalty`, since
+the bound would give λ = 0.
 
 Energies with the suggested weight:
 
@@ -122,7 +145,7 @@ Energies with the suggested weight:
 The suggested weight is provisional. The 25% margin is an engineering choice, not a theoretical
 constant, and it is **not** claimed to be the best λ for QAOA (section 15). In code it is
 `analyze_penalty(matrix).suggested_penalty_weight` (called `candidate` in the original
-implementation and in `results/qaoa_real/penalty_analysis.json`).
+implementation and its result files).
 
 **The bound is conservative.** It ignores that most invalid assignments also have a positive
 route cost. From the full enumeration, the exact thresholds for this matrix are:
@@ -274,5 +297,9 @@ No angles were optimized and no 16-qubit circuit was simulated.
   `qiskit_operator.build_cost_hamiltonian`) uses λ = 20 only for the four-location toy; any other
   size without an explicit λ raises `ValueError`, and `run_qaoa` always requires λ. (An earlier
   version of this document said the default applied to any size; that was not accurate.)
-- **The exhaustive checks stop at 16 variables.** `analyze_penalty` rejects larger problems.
+- **The exhaustive checks stop at 16 variables.** `analyze_penalty` rejects larger problems (the
+  project's QAOA simulates at most 16 qubits), although its closed form no longer enumerates.
+- **Problem size is explicit.** Encoding functions that receive an assignment derive the size from
+  its length (16 values → 5 locations); those that cannot (`variable_index`, `encode_tour`,
+  `num_variables`, …) fall back to the four-location toy only with a `DeprecationWarning`.
 - Distances are a fixed snapshot from the routing server. Traffic and time are not modelled.

@@ -1,247 +1,26 @@
 {
-  "optimizers": [
-    "COBYLA",
-    "SPSA",
-    "ADAM",
-    "NELDER_MEAD",
-    "POWELL"
-  ],
-  "default_optimizer": "COBYLA",
-  "optimizer_details": {
-    "COBYLA": {
-      "label": "COBYLA",
-      "kind": "Derivative-free, linear trust region (scipy)",
-      "gradient": null,
-      "options": {
-        "rhobeg": {
-          "type": "number",
-          "nullable": true,
-          "default": null,
-          "description": "Initial trust radius",
-          "maximum": 10,
-          "exclusiveMinimum": 0
-        },
-        "tol": {
-          "type": "number",
-          "nullable": true,
-          "default": null,
-          "description": "Final trust radius",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        }
-      }
+  "fixed_configuration": {
+    "source": "benchmark",
+    "user_configurable": false,
+    "optimizer": "COBYLA",
+    "optimizer_label": "COBYLA",
+    "optimizer_kind": "Derivative-free, linear trust region (scipy)",
+    "optimizer_settings": {
+      "name": "COBYLA",
+      "rhobeg": null,
+      "tol": null
     },
-    "SPSA": {
-      "label": "SPSA",
-      "kind": "Stochastic gradient approximation",
-      "gradient": "2-point random-direction estimate",
-      "options": {
-        "maxiter": {
-          "type": "integer",
-          "nullable": false,
-          "default": 100,
-          "description": "SPSA steps",
-          "minimum": 1,
-          "maximum": 10000
-        },
-        "learning_rate": {
-          "type": "number",
-          "nullable": true,
-          "default": null,
-          "description": "a; empty = calibrate automatically",
-          "maximum": 100,
-          "exclusiveMinimum": 0
-        },
-        "perturbation": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.2,
-          "description": "c",
-          "maximum": 3.2,
-          "exclusiveMinimum": 0
-        },
-        "alpha": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.602,
-          "description": "Learning-rate decay",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        },
-        "gamma": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.101,
-          "description": "Perturbation decay",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        },
-        "stability_constant": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.0,
-          "description": "A",
-          "minimum": 0,
-          "maximum": 10000
-        },
-        "blocking": {
-          "type": "boolean",
-          "nullable": false,
-          "default": false,
-          "description": "Reject steps that raise the energy"
-        },
-        "seed": {
-          "type": "integer",
-          "nullable": true,
-          "default": null,
-          "description": "Empty = derived from the run seed",
-          "minimum": 0,
-          "maximum": 2147483647
-        }
-      }
-    },
-    "ADAM": {
-      "label": "Adam",
-      "kind": "Adaptive first-order (gradient-based)",
-      "gradient": "exact parameter shift or FD",
-      "options": {
-        "maxiter": {
-          "type": "integer",
-          "nullable": false,
-          "default": 100,
-          "description": "Adam steps",
-          "minimum": 1,
-          "maximum": 10000
-        },
-        "learning_rate": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.05,
-          "description": "",
-          "maximum": 10,
-          "exclusiveMinimum": 0
-        },
-        "beta1": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.9,
-          "description": "",
-          "minimum": 0,
-          "exclusiveMaximum": 1
-        },
-        "beta2": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.999,
-          "description": "",
-          "minimum": 0,
-          "exclusiveMaximum": 1
-        },
-        "epsilon": {
-          "type": "number",
-          "nullable": false,
-          "default": 1e-08,
-          "description": "",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        },
-        "tol": {
-          "type": "number",
-          "nullable": false,
-          "default": 1e-06,
-          "description": "Stop when a step is smaller",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "gradient": {
-          "type": "string",
-          "nullable": false,
-          "default": "parameter_shift",
-          "description": "parameter_shift is exact",
-          "options": [
-            "parameter_shift",
-            "finite_difference"
-          ]
-        },
-        "finite_difference_step": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.0001,
-          "description": "Only for finite_difference",
-          "maximum": 0.1,
-          "exclusiveMinimum": 0
-        }
-      }
-    },
-    "NELDER_MEAD": {
-      "label": "Nelder-Mead",
-      "kind": "Derivative-free simplex (scipy)",
-      "gradient": null,
-      "options": {
-        "maxiter": {
-          "type": "integer",
-          "nullable": true,
-          "default": null,
-          "description": "Simplex iterations",
-          "minimum": 1,
-          "maximum": 10000
-        },
-        "xatol": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.0001,
-          "description": "Parameter tolerance",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        },
-        "fatol": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.0001,
-          "description": "Energy tolerance",
-          "maximum": 100,
-          "exclusiveMinimum": 0
-        },
-        "adaptive": {
-          "type": "boolean",
-          "nullable": false,
-          "default": false,
-          "description": "Dimension-adapted coefficients"
-        }
-      }
-    },
-    "POWELL": {
-      "label": "Powell",
-      "kind": "Derivative-free direction set (scipy)",
-      "gradient": null,
-      "options": {
-        "maxiter": {
-          "type": "integer",
-          "nullable": true,
-          "default": null,
-          "description": "Direction sweeps",
-          "minimum": 1,
-          "maximum": 10000
-        },
-        "xtol": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.0001,
-          "description": "Line-search tolerance",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        },
-        "ftol": {
-          "type": "number",
-          "nullable": false,
-          "default": 0.0001,
-          "description": "Relative energy tolerance",
-          "maximum": 1,
-          "exclusiveMinimum": 0
-        }
-      }
-    }
+    "simulator": "aer",
+    "simulator_label": "Aer",
+    "simulator_kind": "qiskit-aer EstimatorV2 / SamplerV2, statevector method (exact expectation values, noise-free)",
+    "initialization": "random",
+    "initialization_label": "Random",
+    "benchmark_id": "benchmark_20261202_134734",
+    "benchmark": "results/QAOA_Benchmark",
+    "selection_report": "results/QAOA_Benchmark/REPORT.md",
+    "summary": "Selected from 36 benchmark runs (COBYLA, SPSA, Adam x Aer, Reference x p = 1, 2 x 3 seeds): COBYLA gave valid routes in 12/12 runs with the highest valid-solution rate; Aer matches Reference's exact energies about 9.5x faster."
   },
+  "budget_unit": "circuit executions per restart (maxiter)",
   "parameters": {
     "p": {
       "default": 1,
@@ -267,24 +46,6 @@
       "default": null,
       "minimum": 0,
       "maximum": 2147483647
-    },
-    "simulator": {
-      "default": "aer",
-      "options": [
-        "aer",
-        "reference"
-      ]
-    },
-    "initialization": {
-      "default": "random",
-      "options": [
-        "random",
-        "layerwise"
-      ]
     }
-  },
-  "simulators": [
-    "aer",
-    "reference"
-  ]
+  }
 }

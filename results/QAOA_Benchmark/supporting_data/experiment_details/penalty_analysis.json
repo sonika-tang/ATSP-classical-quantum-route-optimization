@@ -1,0 +1,16 @@
+{
+  "analysis": {
+    "num_variables": 16,
+    "num_valid": 24,
+    "num_invalid": 65512,
+    "min_valid_cost": 44.085,
+    "max_valid_cost": 58.823,
+    "min_invalid_penalty": 2,
+    "penalty_weight_bound": 29.4115,
+    "margin": 1.25,
+    "suggested_penalty_weight": 36.764375
+  },
+  "selected_penalty_weight": 36.764375,
+  "rule": "atsp.qaoa.penalty.analyze_penalty(matrix).suggested_penalty_weight (margin x sufficient bound C_max / P_min), computed once and frozen for all runs",
+  "above_sufficient_bound": true
+}

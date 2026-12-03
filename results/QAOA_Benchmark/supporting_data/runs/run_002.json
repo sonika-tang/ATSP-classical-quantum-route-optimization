@@ -1,0 +1,152 @@
+{
+  "run_id": "run_002",
+  "optimizer": "COBYLA",
+  "simulator": "aer",
+  "p": 1,
+  "seed": 1,
+  "status": "completed",
+  "initialization": "random",
+  "initial_betas": [
+    1.6079350561067187
+  ],
+  "initial_gammas": [
+    5.971939531762716
+  ],
+  "final_betas": [
+    2.173209692667716
+  ],
+  "final_gammas": [
+    7.200333522148238
+  ],
+  "final_physical_gammas": [
+    0.08163226957976337
+  ],
+  "penalty_weight": 36.764375,
+  "shots": 4096,
+  "initial_expected_energy": 720.0633099725479,
+  "final_expected_energy": 231.82245874367734,
+  "energy_source": "recorded",
+  "uniform_superposition_energy": 712.2374999999997,
+  "energy_progress": 0.7190200459570572,
+  "best_valid_distance_km": 44.085,
+  "best_route": "0-2-4-3-1-0",
+  "mean_valid_distance_km": 51.262521739130435,
+  "median_valid_distance_km": 51.472,
+  "valid_measurements": 23,
+  "invalid_measurements": 4073,
+  "total_measurements": 4096,
+  "valid_solution_rate_percent": 0.5615234375,
+  "optimality_gap_percent": 0.0,
+  "reference_optimum_km": 44.085,
+  "found_optimum": true,
+  "optimal_measurements": 2,
+  "distinct_bitstrings": 1509,
+  "exact_p_valid": 0.0051138431213083695,
+  "exact_p_optimal": 0.0001954362431608477,
+  "exact_mean_valid_distance": 51.82959738221276,
+  "counters": {
+    "budget_circuit_executions": 100,
+    "optimizer_iterations": null,
+    "objective_evaluations": 33,
+    "gradient_evaluations": 0,
+    "gradient_circuit_executions": 0,
+    "circuit_executions_charged": 33,
+    "estimator_primitive_calls": 33,
+    "uncharged_verification_evaluations": 0,
+    "sampler_primitive_calls": 1,
+    "sampled_shots": 4096
+  },
+  "termination": "converged",
+  "budget_reached": false,
+  "converged": true,
+  "optimizer_success": true,
+  "optimizer_status": 0,
+  "optimizer_message": "Return from COBYLA because the trust region radius reaches its lower bound.",
+  "optimizer_settings": {
+    "name": "COBYLA",
+    "rhobeg": null,
+    "tol": null
+  },
+  "optimizer_seed": null,
+  "sampling_seed": 1,
+  "parameter_initialization_seed": 1,
+  "simulator_settings": {
+    "simulator": "aer",
+    "estimator": "qiskit_aer.primitives.EstimatorV2",
+    "sampler": "qiskit_aer.primitives.SamplerV2",
+    "aer_method": "statevector",
+    "sampler_seed": 1,
+    "versions": {
+      "python": "3.11.15",
+      "qiskit": "2.6.2",
+      "qiskit_aer": "0.18.4",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1"
+    }
+  },
+  "circuit": {
+    "qubits": 16,
+    "depth": 96,
+    "gates": 396,
+    "cx": 168,
+    "scale": 88.2045
+  },
+  "energy_history": [
+    720.0633099725479,
+    1024.497085068326,
+    651.4821472439863,
+    1992.0360970764111,
+    249.58380746719791,
+    338.2710572859421,
+    235.90459821313385,
+    314.8625955082538,
+    233.3453265340119,
+    231.8859714577959,
+    235.22300671692972,
+    233.168461912724,
+    231.972466177352,
+    232.04496039104714,
+    231.91191162107802,
+    231.84493895993373,
+    231.89486613774812,
+    231.83351427007563,
+    231.82420428402543,
+    231.82900998962776,
+    231.82463373571454,
+    231.82458279983558,
+    231.8240622653189,
+    231.82574751948067,
+    231.82296510822374,
+    231.82265719024343,
+    231.82245874367734,
+    231.8227023525796,
+    231.82261573438046,
+    231.82246126980232,
+    231.82248120937084,
+    231.8224623056321,
+    231.8224595520275
+  ],
+  "timing": {
+    "execution_time_s": 9.345213300000069,
+    "optimizer_time_s": 9.148954899999808,
+    "note": "execution_time_s = wall clock of solver.run_qaoa (circuit build, optimization, sampling, decoding, metrics); optimizer_time_s = the optimizer loop only"
+  },
+  "software_versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "error": null,
+  "raw_counts_file": "raw_counts/run_002.json",
+  "raw_counts_sha256": "b0a91a9f4e87d4bc47415ebe42af819b27506573b227a781eca01c5354d44cd0",
+  "config_fingerprint": "996fbd55a45ba64df6a8f1f275f79b03cf5aba80cd0977a003d1f0c343df7064",
+  "started_at": "2026-12-02T13:47:43+07:00",
+  "finished_at": "2026-12-02T13:47:54+07:00",
+  "record_sha256": "8aff24230ed4b18fb533cd5b0a506197c148fb0563f8a1161249ca405c63b43c"
+}

@@ -1,6 +1,6 @@
 import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
 import { useAppState } from '../../state/AppState.jsx';
-import { activeRun, algorithmAvailable, currentMatrix, qaoaOptimizerErrors, runsInOrder } from '../../state/selectors.js';
+import { activeRun, algorithmAvailable, currentMatrix, runsInOrder } from '../../state/selectors.js';
 import QaoaSettings from './QaoaSettings.jsx';
 
 const STEP_ICON = { queued: '○', running: null, succeeded: '✓', failed: '✕' };
@@ -40,8 +40,6 @@ export default function RunPanel() {
   const available = ALGORITHM_KEYS.filter((key) => algorithmAvailable(state, key));
   const latest = matrix ? runsInOrder(state).find((run) => run.matrix_id === matrix.matrix_id) : null;
   const grover = state.capabilities.data?.algorithms?.grover;
-  const optionErrors = Object.keys(qaoaOptimizerErrors(state));
-  const qaoaInvalid = optionErrors.length > 0;
   const blocked = !matrix || !matrix.complete || Boolean(running) || state.runs.starting;
   const reason = !matrix
     ? 'Generate the distance matrix first.'
@@ -49,9 +47,7 @@ export default function RunPanel() {
       ? 'The matrix has unreachable pairs.'
       : running
         ? 'A run is in progress.'
-        : qaoaInvalid
-          ? `Fix the QAOA optimizer setting${optionErrors.length > 1 ? 's' : ''}: ${optionErrors.join(', ').replaceAll('_', ' ')}.`
-          : null;
+        : null;
 
   return (
     <section className="card" aria-labelledby="run-title">
@@ -86,7 +82,7 @@ export default function RunPanel() {
         <button
           type="button"
           className="btn primary"
-          disabled={blocked || !algorithmAvailable(state, selected) || (selected === 'qaoa' && qaoaInvalid)}
+          disabled={blocked || !algorithmAvailable(state, selected)}
           onClick={() => actions.startRun([selected])}
         >
           Run {ALGORITHMS[selected].short}
@@ -94,7 +90,7 @@ export default function RunPanel() {
         <button
           type="button"
           className="btn"
-          disabled={blocked || available.length < 2 || (available.includes('qaoa') && qaoaInvalid)}
+          disabled={blocked || available.length < 2}
           onClick={() => actions.startRun(available)}
           title={`Runs ${available.map((k) => ALGORITHMS[k].short).join(', ')} on the same matrix snapshot`}
         >

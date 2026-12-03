@@ -19,15 +19,15 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from atsp.core import START, check_matrix
+from atsp.core import START
 from atsp.qaoa.encoding import assignment_grid, num_variables, variable_index
 from atsp.qaoa.qubo import QUBO
+from atsp.qaoa.validation import validate_distance_matrix
 
 
 def _as_matrix(matrix: np.ndarray) -> np.ndarray:
-    matrix = np.asarray(matrix, dtype=float)
-    check_matrix(matrix)
-    return matrix
+    """validation.validate_distance_matrix for any size (toy and real matrices)."""
+    return validate_distance_matrix(matrix, num_locations=None)
 
 
 def calculate_route_cost(assignment: Sequence[int], matrix: np.ndarray) -> float:
@@ -62,7 +62,7 @@ def route_cost_qubo(matrix: np.ndarray) -> QUBO:
     quadratic = directed transitions between consecutive positions).
 
     For i == j the product x[i,t] x[i,t+1] has coefficient d[i][i] = 0 (zero diagonal,
-    enforced by check_matrix), so it is skipped.
+    enforced by validate_distance_matrix), so it is skipped.
     """
     matrix = _as_matrix(matrix)
     n = matrix.shape[0]

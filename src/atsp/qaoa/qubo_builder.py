@@ -19,17 +19,22 @@ the global minimum of Q is the brute-force optimum (cost 10).
 
 Other sizes have no default: pass lambda explicitly. penalty.analyze_penalty computes a
 sufficient bound and a provisional candidate from the matrix.
+
+Input: build_qubo first checks the matrix with validation.validate_distance_matrix (any size;
+finite, non-negative, zero diagonal, nothing missing), so nothing is built from a matrix the
+penalty argument above does not cover. The matrix is never symmetrized.
 """
 
+import math
 from collections.abc import Sequence
 
 import numpy as np
 
-from atsp.core import check_matrix
 from atsp.qaoa.constraints import city_penalty_qubo, position_penalty_qubo
 from atsp.qaoa.encoding import TOY_NUM_CITIES, validate_bits
 from atsp.qaoa.objective import route_cost_qubo
 from atsp.qaoa.qubo import QUBO
+from atsp.qaoa.validation import validate_distance_matrix
 
 TOY_PENALTY_WEIGHT = 20
 
@@ -46,11 +51,11 @@ def build_qubo(matrix: np.ndarray, penalty_weight: float | None = None) -> QUBO:
         A QUBO with constant c, linear {i: a_i} and quadratic {(i, j): b_ij, i < j}.
 
     Raises:
-        ValueError: If penalty_weight is not positive, or is omitted for a matrix that does
-            not have 4 locations.
+        ValueError: If the matrix fails validation.validate_distance_matrix, if
+            penalty_weight is not a finite positive number, or if it is omitted for a matrix
+            that does not have 4 locations.
     """
-    matrix = np.asarray(matrix, dtype=float)
-    check_matrix(matrix)
+    matrix = validate_distance_matrix(matrix, num_locations=None)
     n = matrix.shape[0]
     if penalty_weight is None:
         if n != TOY_NUM_CITIES:
@@ -59,8 +64,10 @@ def build_qubo(matrix: np.ndarray, penalty_weight: float | None = None) -> QUBO:
                 f"default {TOY_PENALTY_WEIGHT} is only justified for the toy matrix."
             )
         penalty_weight = TOY_PENALTY_WEIGHT
-    if penalty_weight <= 0:
-        raise ValueError(f"Penalty weight must be positive, got {penalty_weight}.")
+    if not (math.isfinite(penalty_weight) and penalty_weight > 0):
+        raise ValueError(
+            f"Penalty weight must be positive and finite, got {penalty_weight}."
+        )
 
     cost = route_cost_qubo(matrix)
     qubo = QUBO(cost.num_variables, penalty_weight=float(penalty_weight))

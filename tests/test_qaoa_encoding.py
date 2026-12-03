@@ -5,6 +5,7 @@ import pytest
 
 from atsp.core import all_tours
 from atsp.qaoa.encoding import (
+    TOY_NUM_CITIES,
     TOY_NUM_VARIABLES,
     all_assignments,
     decode_assignment,
@@ -49,24 +50,30 @@ def test_nine_variables():
 def test_variable_index_city_major():
     for city in (1, 2, 3):
         for position in (0, 1, 2):
-            assert variable_index(city, position) == (city - 1) * 3 + position
-    assert [variable_label(k) for k in range(9)] == EXPECTED_LABELS
+            assert (
+                variable_index(city, position, TOY_NUM_CITIES)
+                == (city - 1) * 3 + position
+            )
+    assert [variable_label(k, TOY_NUM_CITIES) for k in range(9)] == EXPECTED_LABELS
 
 
 def test_variable_index_round_trip():
     for k in range(9):
-        assert variable_index(*variable_city_position(k)) == k
+        assert (
+            variable_index(*variable_city_position(k, TOY_NUM_CITIES), TOY_NUM_CITIES)
+            == k
+        )
 
 
 @pytest.mark.parametrize("city, position", [(0, 0), (4, 0), (1, -1), (1, 3)])
 def test_variable_index_rejects_out_of_range(city, position):
     with pytest.raises(ValueError):
-        variable_index(city, position)
+        variable_index(city, position, TOY_NUM_CITIES)
 
 
 @pytest.mark.parametrize("tour", list(EXPECTED_ENCODINGS))
 def test_encode_tour(tour):
-    bits = encode_tour(tour)
+    bits = encode_tour(tour, TOY_NUM_CITIES)
     assert len(bits) == 9
     assert bits == EXPECTED_ENCODINGS[tour]
     assert sum(bits) == 3
@@ -74,13 +81,13 @@ def test_encode_tour(tour):
 
 @pytest.mark.parametrize("tour", all_tours(4))
 def test_all_six_tours_round_trip(tour):
-    assert decode_assignment(encode_tour(tour)) == tour
-    assert is_valid_assignment(encode_tour(tour))
+    assert decode_assignment(encode_tour(tour, TOY_NUM_CITIES)) == tour
+    assert is_valid_assignment(encode_tour(tour, TOY_NUM_CITIES))
 
 
 def test_encode_rejects_invalid_tour():
     with pytest.raises(ValueError):
-        encode_tour((1, 1, 3))
+        encode_tour((1, 1, 3), TOY_NUM_CITIES)
 
 
 @pytest.mark.parametrize(
@@ -126,7 +133,7 @@ def test_validate_assignment_accepts_numpy_and_lists():
 
 
 def test_all_assignments_count():
-    assignments = all_assignments()
+    assignments = all_assignments(TOY_NUM_CITIES)
     assert len(assignments) == 512
     assert len(set(assignments)) == 512
     assert sum(is_valid_assignment(bits) for bits in assignments) == 6
