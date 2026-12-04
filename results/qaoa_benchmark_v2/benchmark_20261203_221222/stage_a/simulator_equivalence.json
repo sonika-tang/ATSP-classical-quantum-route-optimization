@@ -1,0 +1,391 @@
+{
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/2",
+  "stage": "A",
+  "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+  "estimator": [
+    {
+      "instance": "I1",
+      "p": 1,
+      "points": 20,
+      "max_abs_aer_vs_reference": 6.252776074688882e-12,
+      "max_rel_aer_vs_reference": 8.413771117153837e-15,
+      "max_rel_aer_vs_statevector": 6.847668925157251e-15,
+      "max_rel_reference_vs_statevector": 2.2349079529939932e-15,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "points": 20,
+      "max_abs_aer_vs_reference": 7.958078640513122e-12,
+      "max_rel_aer_vs_reference": 1.0362449357660864e-14,
+      "max_rel_aer_vs_statevector": 1.0362449357660864e-14,
+      "max_rel_reference_vs_statevector": 1.2835944877679325e-16,
+      "passed": true
+    }
+  ],
+  "sampler": [
+    {
+      "instance": "I1",
+      "p": 1,
+      "point": "seed0_p1",
+      "simulator": "aer",
+      "sampler_seed": 3141116543,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.6961348838962391,
+      "total_variation_null_median": 0.6959636134807697,
+      "total_variation_mc_p": 0.4718,
+      "hamming_weight_chi2": 10.420945201320261,
+      "hamming_weight_chi2_mc_p": 0.8411,
+      "valid_shots": 5,
+      "expected_valid_shots": 6.7625579979467565,
+      "valid_binomial_p": 0.6978959320496434,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 1,
+      "point": "seed0_p1",
+      "simulator": "reference",
+      "sampler_seed": 3141116543,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.6939937777009906,
+      "total_variation_null_median": 0.6959246992199413,
+      "total_variation_mc_p": 0.803,
+      "hamming_weight_chi2": 14.115011205132669,
+      "hamming_weight_chi2_mc_p": 0.5769,
+      "valid_shots": 6,
+      "expected_valid_shots": 6.7625579979467565,
+      "valid_binomial_p": 1.0,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 1,
+      "point": "seed1_p1",
+      "simulator": "aer",
+      "sampler_seed": 1596810411,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.8770129600511474,
+      "total_variation_null_median": 0.8767018475837289,
+      "total_variation_mc_p": 0.2407,
+      "hamming_weight_chi2": 10.431511226225842,
+      "hamming_weight_chi2_mc_p": 0.7897,
+      "valid_shots": 0,
+      "expected_valid_shots": 0.9334668527159004,
+      "valid_binomial_p": 1.0,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 1,
+      "point": "seed1_p1",
+      "simulator": "reference",
+      "sampler_seed": 1596810411,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.8761259890905913,
+      "total_variation_null_median": 0.8767031105573009,
+      "total_variation_mc_p": 0.904,
+      "hamming_weight_chi2": 15.44558607783796,
+      "hamming_weight_chi2_mc_p": 0.4245,
+      "valid_shots": 0,
+      "expected_valid_shots": 0.9334668527159004,
+      "valid_binomial_p": 1.0,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "point": "seed0_p2",
+      "simulator": "aer",
+      "sampler_seed": 3141116543,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.7951983993654459,
+      "total_variation_null_median": 0.7955107845379461,
+      "total_variation_mc_p": 0.6002,
+      "hamming_weight_chi2": 11.385862229447355,
+      "hamming_weight_chi2_mc_p": 0.5194,
+      "valid_shots": 9,
+      "expected_valid_shots": 9.898764032802,
+      "valid_binomial_p": 1.0,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "point": "seed0_p2",
+      "simulator": "reference",
+      "sampler_seed": 3141116543,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.7949268990857967,
+      "total_variation_null_median": 0.7955113733054615,
+      "total_variation_mc_p": 0.6809,
+      "hamming_weight_chi2": 18.19120421726969,
+      "hamming_weight_chi2_mc_p": 0.1676,
+      "valid_shots": 12,
+      "expected_valid_shots": 9.898764032802,
+      "valid_binomial_p": 0.5210109498360302,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "point": "seed1_p2",
+      "simulator": "aer",
+      "sampler_seed": 1596810411,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.7669807646441067,
+      "total_variation_null_median": 0.7671624039263577,
+      "total_variation_mc_p": 0.5409,
+      "hamming_weight_chi2": 11.88538082719417,
+      "hamming_weight_chi2_mc_p": 0.6128,
+      "valid_shots": 2,
+      "expected_valid_shots": 4.8218263661333705,
+      "valid_binomial_p": 0.25577981780454406,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "point": "seed1_p2",
+      "simulator": "reference",
+      "sampler_seed": 1596810411,
+      "shots": 8192,
+      "monte_carlo_replicates": 9999,
+      "shots_with_zero_exact_probability": 0,
+      "total_variation": 0.7692976348775284,
+      "total_variation_null_median": 0.7671367234015622,
+      "total_variation_mc_p": 0.1034,
+      "hamming_weight_chi2": 12.35651388618429,
+      "hamming_weight_chi2_mc_p": 0.5724,
+      "valid_shots": 5,
+      "expected_valid_shots": 4.8218263661333705,
+      "valid_binomial_p": 0.8186027979179471,
+      "minimum_attainable_mc_p": 0.0001,
+      "passed": true
+    }
+  ],
+  "timing": [
+    {
+      "instance": "I1",
+      "p": 1,
+      "simulator": "aer",
+      "single_estimator_call": {
+        "median_s": 0.05226279999988037,
+        "all_s": [
+          0.04920230000061565,
+          0.050770200000442856,
+          0.05226279999988037,
+          0.055281499999182415,
+          0.05691039999965142
+        ]
+      },
+      "batched_estimator_call": {
+        "batch_size": 100,
+        "median_s": 2.8172340999999506,
+        "all_s": [
+          2.6146122999998624,
+          2.9171696000003067,
+          4.119754700000158,
+          2.8172340999999506,
+          2.592736500000683
+        ]
+      },
+      "sampler_call": {
+        "shots": 8192,
+        "median_s": 0.07278150000001915,
+        "all_s": [
+          0.07406489999993937,
+          0.06563719999940076,
+          0.06270899999981339,
+          0.07278150000001915,
+          0.09011019999979908
+        ]
+      }
+    },
+    {
+      "instance": "I1",
+      "p": 1,
+      "simulator": "reference",
+      "single_estimator_call": {
+        "median_s": 0.5390132000002268,
+        "all_s": [
+          0.8555489000000307,
+          0.6145480000004682,
+          0.5390132000002268,
+          0.5035211000003983,
+          0.4895571999995809
+        ]
+      },
+      "batched_estimator_call": {
+        "batch_size": 100,
+        "median_s": 60.45534640000005,
+        "all_s": [
+          64.88685269999951,
+          67.32671930000015,
+          60.45534640000005,
+          54.76454730000023,
+          54.90010259999963
+        ]
+      },
+      "sampler_call": {
+        "shots": 8192,
+        "median_s": 1.0247012999998333,
+        "all_s": [
+          1.04928689999997,
+          1.0170897000007244,
+          1.119701100000384,
+          1.0247012999998333,
+          1.0202451000004658
+        ]
+      }
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "simulator": "aer",
+      "single_estimator_call": {
+        "median_s": 0.12043749999975262,
+        "all_s": [
+          0.11275609999938752,
+          0.11278859999947599,
+          0.12384539999948174,
+          0.12778590000016266,
+          0.12043749999975262
+        ]
+      },
+      "batched_estimator_call": {
+        "batch_size": 100,
+        "median_s": 5.052648199999567,
+        "all_s": [
+          5.142353400000502,
+          5.052648199999567,
+          4.31026810000003,
+          5.744222399999671,
+          4.473367700000381
+        ]
+      },
+      "sampler_call": {
+        "shots": 8192,
+        "median_s": 0.12112030000025698,
+        "all_s": [
+          0.12132569999994303,
+          0.1209233999998105,
+          0.12112030000025698,
+          0.12063140000009298,
+          0.12138099999992846
+        ]
+      }
+    },
+    {
+      "instance": "I1",
+      "p": 2,
+      "simulator": "reference",
+      "single_estimator_call": {
+        "median_s": 0.993536399999357,
+        "all_s": [
+          1.0462846000000354,
+          0.9789276999999856,
+          0.993536399999357,
+          0.9873416999998881,
+          1.0093415999999706
+        ]
+      },
+      "batched_estimator_call": {
+        "batch_size": 100,
+        "median_s": 144.24431209999966,
+        "all_s": [
+          148.08775510000032,
+          148.2071789999991,
+          124.31432219999988,
+          144.24431209999966,
+          124.90012960000058
+        ]
+      },
+      "sampler_call": {
+        "shots": 8192,
+        "median_s": 1.3425254999983736,
+        "all_s": [
+          1.47942890000013,
+          1.4999798999997438,
+          1.3299425000004703,
+          1.2350029999997787,
+          1.3425254999983736
+        ]
+      }
+    }
+  ],
+  "memory": [
+    {
+      "simulator": "aer",
+      "instance": "I1",
+      "p": 2,
+      "batch_size": 100,
+      "shots": 8192,
+      "baseline": {
+        "rss_bytes": 145915904,
+        "peak_rss_bytes": 145915904,
+        "scope": "whole process since it started (not this run alone)",
+        "source": "psutil"
+      },
+      "after": {
+        "rss_bytes": 157605888,
+        "peak_rss_bytes": 219082752,
+        "scope": "whole process since it started (not this run alone)",
+        "source": "psutil"
+      },
+      "note": "peak resident memory of a fresh Python process (imports included)"
+    },
+    {
+      "simulator": "reference",
+      "instance": "I1",
+      "p": 2,
+      "batch_size": 100,
+      "shots": 8192,
+      "baseline": {
+        "rss_bytes": 145891328,
+        "peak_rss_bytes": 145891328,
+        "scope": "whole process since it started (not this run alone)",
+        "source": "psutil"
+      },
+      "after": {
+        "rss_bytes": 157839360,
+        "peak_rss_bytes": 424960000,
+        "scope": "whole process since it started (not this run alone)",
+        "source": "psutil"
+      },
+      "note": "peak resident memory of a fresh Python process (imports included)"
+    }
+  ],
+  "passed": {
+    "estimator": true,
+    "sampler": true,
+    "sampler_tests": 8,
+    "sampler_tests_failed": 0,
+    "sampler_method": "Monte Carlo calibrated total variation and Hamming-weight chi-square, exact binomial on valid shots; each case passes if all three p >= alpha (no multiplicity correction: with 3 tests x the cases, about 3 x cases x alpha false alarms are expected by chance)"
+  },
+  "note": "time is wall-clock simulation time on this computer, not quantum hardware time; counts are never compared between simulators (different random generators)",
+  "finished_at": "2026-12-03T22:39:49+07:00",
+  "record_sha256": "9910a038e71348eb2ddb32dac2314b065cba53f32c7d4bded7f3fd1572f6efaa"
+}

@@ -1,0 +1,49 @@
+{
+  "hostname_sha256": "deddda631bfd2801",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "system": "Windows",
+  "release": "10",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "logical_cpus": 8,
+  "python": "3.11.15 (main, Jun 11 2026, 04:59:07) [MSC v.1944 64 bit (AMD64)]",
+  "python_executable": "D:\\Y4\\Quatum\\ATSP-classical-quantum-route-optimization\\.venv\\Scripts\\python.exe",
+  "versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "thread_environment": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null
+  },
+  "git_commit": "06d06b99c8b15df2e6dae72d425dab6045d6b366",
+  "git_branch": "feature/qaoa-cleanup-fixes-frontend",
+  "git_dirty_files": [
+    "M README.md",
+    " M data/README.md",
+    " M docs/qaoa_benchmark_v2.md",
+    " M results/README.md",
+    " M src/atsp/experiments/benchmark_instances.py",
+    " M src/atsp/experiments/benchmark_v2_analysis.py",
+    " M src/atsp/experiments/benchmark_v2_charts.py",
+    " M src/atsp/experiments/optimizer_simulator_benchmark_v2.py",
+    " M src/atsp/qaoa/optimizer.py",
+    " M src/atsp/qaoa/optimizers.py",
+    " M tests/test_benchmark_instances.py",
+    " M tests/test_benchmark_v2.py",
+    "?? data/benchmark_instances/",
+    "?? results/qaoa_benchmark_v2/"
+  ],
+  "execution": "sequential, one process, one run at a time",
+  "physical_cpus": 4,
+  "total_memory_gb": 7.73,
+  "cpu_max_mhz": 1382.0
+}

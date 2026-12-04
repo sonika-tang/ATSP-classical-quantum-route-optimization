@@ -1,0 +1,985 @@
+{
+  "run_id": "D_I1_ADAM-FD_aer_p1_s01",
+  "stage": "D",
+  "instance": "I1",
+  "optimizer": "ADAM",
+  "variant": "ADAM-FD",
+  "simulator": "aer",
+  "p": 1,
+  "seed": 1,
+  "budget": 101,
+  "sampler_seed": 1596810411,
+  "checkpoints": [
+    {
+      "budget": 100,
+      "candidates_available": 20,
+      "reached": true,
+      "candidate_index": 19,
+      "candidate_kind": "measured",
+      "best_energy": 557.8891321611338,
+      "p_optimal": 0.00013905873104265407,
+      "p_valid": 0.0042003414086029395,
+      "optimal_enrichment": 9.113352997611377,
+      "valid_enrichment": 11.46973227309176,
+      "conditional_distance_ratio": 1.1855267634798903
+    }
+  ],
+  "gradient": "finite_difference",
+  "adam_steps": 20,
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/2",
+  "status": "completed",
+  "instance_sha256": "c77786ed3c4f4fb423bfd115557b8d39d1fdac5a842fb452a93508565de13feb",
+  "penalty_weight": 36.764375,
+  "shots": 8192,
+  "seeds": {
+    "initial_parameters": 1,
+    "spsa": null,
+    "sampler": 1596810411
+  },
+  "initial_params": {
+    "betas": [
+      1.6079350561067187
+    ],
+    "gammas": [
+      5.971939531762716
+    ]
+  },
+  "optimizer_config": {
+    "name": "ADAM",
+    "maxiter": 20,
+    "learning_rate": 0.05,
+    "beta1": 0.9,
+    "beta2": 0.999,
+    "epsilon": 1e-08,
+    "tol": 1e-06,
+    "gradient": "finite_difference",
+    "finite_difference_step": 0.0001
+  },
+  "simulator_config": {
+    "simulator": "aer",
+    "estimator": "qiskit_aer.primitives.EstimatorV2",
+    "sampler": "qiskit_aer.primitives.SamplerV2",
+    "aer_method": "statevector",
+    "sampler_seed": 1596810411,
+    "versions": {
+      "python": "3.11.15",
+      "qiskit": "2.6.2",
+      "qiskit_aer": "0.18.4",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1"
+    },
+    "mode": "ideal_statevector",
+    "method": "statevector",
+    "estimator_precision": 0.0,
+    "shots": 8192,
+    "injected": {
+      "estimator": false,
+      "sampler": false
+    }
+  },
+  "final_params": {
+    "best_candidate": {
+      "betas": [
+        0.7215697664816243
+      ],
+      "gammas": [
+        5.829424635726957
+      ]
+    },
+    "returned": {
+      "betas": [
+        0.7215697664816243
+      ],
+      "gammas": [
+        5.829424635726957
+      ]
+    },
+    "best_evaluated": [
+      0.7215697664816243,
+      5.829424635726957
+    ],
+    "parameter_order": "betas (layer 1..p), then normalized gammas (layer 1..p); best_evaluated is a flat vector in circuit.parameters order"
+  },
+  "candidate_selection": {
+    "rule": "the start and every iterate (role 'candidate'); the 2P finite-difference probes are excluded",
+    "candidates": 21,
+    "chosen_index": 20,
+    "kind": "measured",
+    "sources": [
+      100
+    ],
+    "paid_by_evaluations": 101,
+    "fallback_to_returned": false
+  },
+  "energies": {
+    "initial": 720.0633099725479,
+    "best_candidate_judged": 544.5221392553808,
+    "best_candidate_exact": 544.5221392553793,
+    "returned": 544.5221392553808,
+    "best_evaluated": 544.5221392553808,
+    "energy_source": "recorded",
+    "uniform_superposition": 712.2374999999997,
+    "energy_progress": 0.251013594568035,
+    "energy_progress_best_candidate": 0.2510135945680372,
+    "note": "judged = the estimator energy measured (and charged) at the best candidate's own parameter vector; exact = statevector value at the same point, simulation only (equal up to floating point for exact simulators)"
+  },
+  "termination": {
+    "label": "max_iterations",
+    "converged": false,
+    "budget_reached": false,
+    "success": false,
+    "status": 1,
+    "message": "Reached maxiter = 20 Adam steps.",
+    "iterations": 20
+  },
+  "counters": {
+    "budget": 101,
+    "circuit_executions": 101,
+    "objective_evaluations": 101,
+    "candidate_evaluations": 21,
+    "gradient_probe_evaluations": 80,
+    "calibration_evaluations": 0,
+    "gradient_evaluations": 20,
+    "gradient_circuit_executions": 0,
+    "estimator_primitive_calls": 41,
+    "charged": "circuit_executions = objective_evaluations (candidates + probes + calibration) + gradient_circuit_executions",
+    "uncharged_verification_executions": 0,
+    "uncharged_final_sampling": {
+      "sampler_calls": 2,
+      "shots_per_call": 8192,
+      "at": [
+        "best_candidate (primary)",
+        "returned (secondary)"
+      ]
+    },
+    "sampler_calls": 2,
+    "shots": 8192
+  },
+  "points_used": {
+    "primary_comparison": "best_candidate",
+    "exact_probabilities": "exact.best_candidate at final_params.best_candidate; exact.returned at final_params.returned",
+    "final_sampling": "sampled at final_params.best_candidate; sampled_returned at final_params.returned",
+    "route_decoding": "sampled.best_route comes from the best-candidate counts (raw_counts: counts); sampled_returned.best_route from counts_returned"
+  },
+  "sampled": {
+    "at": "best_candidate",
+    "valid_rate_percent": 0.37841796875,
+    "optimal_hit_rate": 0.0001220703125,
+    "best_route": "0-2-4-3-1-0",
+    "best_distance": 44.085,
+    "optimality_gap_percent": 0.0,
+    "found_optimum": true,
+    "distinct_bitstrings": 6754
+  },
+  "sampled_returned": {
+    "at": "returned",
+    "valid_rate_percent": 0.37841796875,
+    "optimal_hit_rate": 0.0001220703125,
+    "best_route": "0-2-4-3-1-0",
+    "best_distance": 44.085,
+    "optimality_gap_percent": 0.0,
+    "found_optimum": true,
+    "distinct_bitstrings": 6754
+  },
+  "exact": {
+    "primary": "best_candidate",
+    "best_candidate": {
+      "p_valid": 0.004923798117434431,
+      "p_optimal": 0.00016800787603102584,
+      "conditional_mean_distance_km": 52.21807866137117,
+      "conditional_distance_ratio": 1.1844863028551929,
+      "valid_enrichment": 13.445251392674287,
+      "optimal_enrichment": 11.01056416356931,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "num_optimal_tours": 1,
+      "per_shot_budget": {
+        "1024": {
+          "p_any_valid": 0.9936189523599287,
+          "p_optimum_found": 0.1580667292050204,
+          "expected_best_gap_percent": 5.973370871712873
+        },
+        "4096": {
+          "p_any_valid": 0.9999999983420633,
+          "p_optimum_found": 0.49752936314244356,
+          "expected_best_gap_percent": 0.9067810588914056
+        },
+        "8192": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.7475232590959616,
+          "expected_best_gap_percent": 0.3554921121891415
+        }
+      },
+      "tour_probabilities": [
+        0.00017069011464884557,
+        0.0001905834880789056,
+        0.0001887276707419418,
+        0.00016071438390840608,
+        0.00016626582310636854,
+        0.00013763002506719,
+        0.00024283008773381032,
+        0.0002307895011798394,
+        0.00024002994259645144,
+        0.00013937807079179653,
+        0.00022897718632002457,
+        0.00016800787603102584,
+        0.0002751421741726075,
+        0.0002100978544873382,
+        0.00025662068747241574,
+        0.00016727454817193398,
+        0.0002157358436473781,
+        0.00017912241786360205,
+        0.0002513843491135742,
+        0.00023099746398021247,
+        0.0002841814493599008,
+        0.0001948405188365719,
+        0.000233362626944263,
+        0.0001604140131800277
+      ]
+    },
+    "returned": {
+      "p_valid": 0.004923798117434431,
+      "p_optimal": 0.00016800787603102584,
+      "conditional_mean_distance_km": 52.21807866137117,
+      "conditional_distance_ratio": 1.1844863028551929,
+      "valid_enrichment": 13.445251392674287,
+      "optimal_enrichment": 11.01056416356931,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "num_optimal_tours": 1,
+      "per_shot_budget": {
+        "1024": {
+          "p_any_valid": 0.9936189523599287,
+          "p_optimum_found": 0.1580667292050204,
+          "expected_best_gap_percent": 5.973370871712873
+        },
+        "4096": {
+          "p_any_valid": 0.9999999983420633,
+          "p_optimum_found": 0.49752936314244356,
+          "expected_best_gap_percent": 0.9067810588914056
+        },
+        "8192": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.7475232590959616,
+          "expected_best_gap_percent": 0.3554921121891415
+        }
+      },
+      "tour_probabilities": [
+        0.00017069011464884557,
+        0.0001905834880789056,
+        0.0001887276707419418,
+        0.00016071438390840608,
+        0.00016626582310636854,
+        0.00013763002506719,
+        0.00024283008773381032,
+        0.0002307895011798394,
+        0.00024002994259645144,
+        0.00013937807079179653,
+        0.00022897718632002457,
+        0.00016800787603102584,
+        0.0002751421741726075,
+        0.0002100978544873382,
+        0.00025662068747241574,
+        0.00016727454817193398,
+        0.0002157358436473781,
+        0.00017912241786360205,
+        0.0002513843491135742,
+        0.00023099746398021247,
+        0.0002841814493599008,
+        0.0001948405188365719,
+        0.000233362626944263,
+        0.0001604140131800277
+      ]
+    },
+    "best_evaluated": {
+      "p_optimal": 0.00016800787603102584,
+      "p_valid": 0.004923798117434431,
+      "optimal_enrichment": 11.01056416356931,
+      "valid_enrichment": 13.445251392674287,
+      "conditional_distance_ratio": 1.1844863028551929
+    },
+    "note": "exact statevector probabilities: simulation only, no sampling noise. best_candidate is the primary comparison point; returned is the optimizer's native answer; best_evaluated includes gradient probes (transparency only)"
+  },
+  "resources": {
+    "qubits": 16,
+    "transpiled_depth": 96,
+    "transpiled_gates": 396,
+    "transpiled_cx": 168,
+    "logical": {
+      "source": "logical",
+      "qubits": 16,
+      "clbits": 0,
+      "depth": 32,
+      "gates": 132,
+      "two_qubit_gates": 84,
+      "measurements": 0,
+      "parameters": 2,
+      "gate_counts": {
+        "rzz": 84,
+        "h": 16,
+        "rz": 16,
+        "rx": 16
+      }
+    }
+  },
+  "timing": {
+    "qaoa_total_s": 5.991192200002843,
+    "phases_s": {
+      "build_s": 0.010566600001766346,
+      "optimize_s": 5.6702676999993855,
+      "sample_s": 0.10106510000332491,
+      "score_s": 0.20566859999962617
+    },
+    "optimizer_loop_s": 5.669012300000759,
+    "estimator_s": 5.660766699991655,
+    "exact_analysis_s": 2.9050413000004482,
+    "best_candidate_sample_s": 0.056706399998802226,
+    "run_wall_s": 5.991227800004708,
+    "run_cpu_s": 40.65625,
+    "note": "wall-clock time on this computer's simulator, not quantum hardware time; qaoa_total_s excludes the exact analysis; cpu time may exceed wall time (multithreaded simulation)"
+  },
+  "memory": {
+    "before": {
+      "rss_bytes": 327454720,
+      "peak_rss_bytes": 481263616,
+      "scope": "whole process since it started (not this run alone)",
+      "source": "psutil"
+    },
+    "after": {
+      "rss_bytes": 315990016,
+      "peak_rss_bytes": 481263616,
+      "scope": "whole process since it started (not this run alone)",
+      "source": "psutil"
+    }
+  },
+  "energy_history": [
+    720.0633099725479,
+    720.0853740365982,
+    720.0412515164995,
+    720.0602869256646,
+    720.0663317415562,
+    710.281570320198,
+    710.2964663752765,
+    710.266679003489,
+    710.2828720436737,
+    710.2802690393573,
+    704.5695675339334,
+    704.5808988979331,
+    704.5582390967711,
+    704.5761727891406,
+    704.5629643371708,
+    696.9101691429764,
+    696.9228849479531,
+    696.8974546174726,
+    696.9209465904873,
+    696.899395253108,
+    686.0548014110943,
+    686.0702498054776,
+    686.0393532256487,
+    686.068247649182,
+    686.0413601725915,
+    672.3722914931641,
+    672.3905260601863,
+    672.3540567111152,
+    672.3867554103639,
+    672.3578339457886,
+    656.8332699784964,
+    656.8535925664446,
+    656.8129473821097,
+    656.846967908596,
+    656.8195796310814,
+    640.8644905537793,
+    640.8856684196033,
+    640.843313411337,
+    640.8756297282652,
+    640.8533598738709,
+    626.1551543207809,
+    626.1756470062226,
+    626.1346634219349,
+    626.1621560259007,
+    626.1481615539782,
+    614.3169826644676,
+    614.3352512318186,
+    614.2987170219232,
+    614.3187640925453,
+    614.3152100269125,
+    606.3477135826807,
+    606.3625982819677,
+    606.332832759418,
+    606.3439313924735,
+    606.3515038380589,
+    602.0693191028603,
+    602.0803615931586,
+    602.058281072332,
+    602.060390727974,
+    602.0782544472692,
+    600.1222872789674,
+    600.1297841051867,
+    600.1147951015543,
+    600.1090736084037,
+    600.1355067734992,
+    598.7652279861867,
+    598.7699748617483,
+    598.7604856606231,
+    598.7486008111684,
+    598.7818600536608,
+    596.6430163096318,
+    596.6459898903323,
+    596.6400470458633,
+    596.6236440055176,
+    596.6623929218149,
+    592.9459755383182,
+    592.9481396143839,
+    592.9438155497062,
+    592.9243440449644,
+    592.9676111423813,
+    587.2701538024646,
+    587.2723796993871,
+    587.2679318733747,
+    587.2466684263495,
+    587.2936434714675,
+    579.4810775133765,
+    579.4841171955152,
+    579.4780418693616,
+    579.4561496521301,
+    579.5060101933923,
+    569.6286758141378,
+    569.6331479596147,
+    569.624208031381,
+    569.6027680295252,
+    569.6545892285292,
+    557.8891321611338,
+    557.895500059431,
+    557.8827692636401,
+    557.8627647278091,
+    557.9155062461017,
+    544.5221392553808
+  ],
+  "evaluated_points": [
+    [
+      1.6079350561067187,
+      5.971939531762716
+    ],
+    [
+      1.6080350561067187,
+      5.971939531762716
+    ],
+    [
+      1.6078350561067187,
+      5.971939531762716
+    ],
+    [
+      1.6079350561067187,
+      5.972039531762716
+    ],
+    [
+      1.6079350561067187,
+      5.971839531762717
+    ],
+    [
+      1.557935056108985,
+      6.021939531746173
+    ],
+    [
+      1.558035056108985,
+      6.021939531746173
+    ],
+    [
+      1.557835056108985,
+      6.021939531746173
+    ],
+    [
+      1.557935056108985,
+      6.022039531746173
+    ],
+    [
+      1.557935056108985,
+      6.021839531746173
+    ],
+    [
+      1.509346310259741,
+      6.037986558886247
+    ],
+    [
+      1.509446310259741,
+      6.037986558886247
+    ],
+    [
+      1.509246310259741,
+      6.037986558886247
+    ],
+    [
+      1.509346310259741,
+      6.0380865588862465
+    ],
+    [
+      1.509346310259741,
+      6.037886558886247
+    ],
+    [
+      1.462273567021833,
+      6.014921016711444
+    ],
+    [
+      1.462373567021833,
+      6.014921016711444
+    ],
+    [
+      1.462173567021833,
+      6.014921016711444
+    ],
+    [
+      1.462273567021833,
+      6.015021016711444
+    ],
+    [
+      1.462273567021833,
+      6.014821016711444
+    ],
+    [
+      1.415277083198179,
+      5.980271509781601
+    ],
+    [
+      1.415377083198179,
+      5.980271509781601
+    ],
+    [
+      1.415177083198179,
+      5.980271509781601
+    ],
+    [
+      1.415277083198179,
+      5.980371509781601
+    ],
+    [
+      1.415277083198179,
+      5.980171509781601
+    ],
+    [
+      1.3676074619111565,
+      5.940302227481417
+    ],
+    [
+      1.3677074619111564,
+      5.940302227481417
+    ],
+    [
+      1.3675074619111565,
+      5.940302227481417
+    ],
+    [
+      1.3676074619111565,
+      5.9404022274814166
+    ],
+    [
+      1.3676074619111565,
+      5.940202227481417
+    ],
+    [
+      1.3191143930135663,
+      5.897081247709206
+    ],
+    [
+      1.3192143930135662,
+      5.897081247709206
+    ],
+    [
+      1.3190143930135663,
+      5.897081247709206
+    ],
+    [
+      1.3191143930135663,
+      5.897181247709206
+    ],
+    [
+      1.3191143930135663,
+      5.896981247709206
+    ],
+    [
+      1.2698752045513626,
+      5.851729733098938
+    ],
+    [
+      1.2699752045513626,
+      5.851729733098938
+    ],
+    [
+      1.2697752045513626,
+      5.851729733098938
+    ],
+    [
+      1.2698752045513626,
+      5.8518297330989375
+    ],
+    [
+      1.2698752045513626,
+      5.851629733098938
+    ],
+    [
+      1.2200263343256261,
+      5.80535038613847
+    ],
+    [
+      1.2201263343256261,
+      5.80535038613847
+    ],
+    [
+      1.2199263343256261,
+      5.80535038613847
+    ],
+    [
+      1.2200263343256261,
+      5.80545038613847
+    ],
+    [
+      1.2200263343256261,
+      5.8052503861384706
+    ],
+    [
+      1.1697795563862485,
+      5.759647263811155
+    ],
+    [
+      1.1698795563862485,
+      5.759647263811155
+    ],
+    [
+      1.1696795563862485,
+      5.759647263811155
+    ],
+    [
+      1.1697795563862485,
+      5.759747263811155
+    ],
+    [
+      1.1697795563862485,
+      5.759547263811156
+    ],
+    [
+      1.1195036294229876,
+      5.717509526776626
+    ],
+    [
+      1.1196036294229876,
+      5.717509526776626
+    ],
+    [
+      1.1194036294229877,
+      5.717509526776626
+    ],
+    [
+      1.1195036294229876,
+      5.717609526776625
+    ],
+    [
+      1.1195036294229876,
+      5.717409526776626
+    ],
+    [
+      1.0697818164054862,
+      5.683024116161574
+    ],
+    [
+      1.0698818164054862,
+      5.683024116161574
+    ],
+    [
+      1.0696818164054862,
+      5.683024116161574
+    ],
+    [
+      1.0697818164054862,
+      5.683124116161574
+    ],
+    [
+      1.0697818164054862,
+      5.6829241161615744
+    ],
+    [
+      1.021371996853246,
+      5.660020078396135
+    ],
+    [
+      1.021471996853246,
+      5.660020078396135
+    ],
+    [
+      1.021271996853246,
+      5.660020078396135
+    ],
+    [
+      1.021371996853246,
+      5.660120078396135
+    ],
+    [
+      1.021371996853246,
+      5.659920078396135
+    ],
+    [
+      0.9750493810746662,
+      5.650117240857077
+    ],
+    [
+      0.9751493810746662,
+      5.650117240857077
+    ],
+    [
+      0.9749493810746662,
+      5.650117240857077
+    ],
+    [
+      0.9750493810746662,
+      5.650217240857077
+    ],
+    [
+      0.9750493810746662,
+      5.6500172408570775
+    ],
+    [
+      0.9314151792750597,
+      5.652578747837382
+    ],
+    [
+      0.9315151792750597,
+      5.652578747837382
+    ],
+    [
+      0.9313151792750597,
+      5.652578747837382
+    ],
+    [
+      0.9314151792750597,
+      5.652678747837382
+    ],
+    [
+      0.9314151792750597,
+      5.652478747837383
+    ],
+    [
+      0.8907699359491269,
+      5.665554723081604
+    ],
+    [
+      0.8908699359491269,
+      5.665554723081604
+    ],
+    [
+      0.8906699359491269,
+      5.665554723081604
+    ],
+    [
+      0.8907699359491269,
+      5.6656547230816034
+    ],
+    [
+      0.8907699359491269,
+      5.665454723081604
+    ],
+    [
+      0.8530761548184612,
+      5.687079114514174
+    ],
+    [
+      0.8531761548184612,
+      5.687079114514174
+    ],
+    [
+      0.8529761548184612,
+      5.687079114514174
+    ],
+    [
+      0.8530761548184612,
+      5.687179114514174
+    ],
+    [
+      0.8530761548184612,
+      5.686979114514174
+    ],
+    [
+      0.8179854054478758,
+      5.715457215055844
+    ],
+    [
+      0.8180854054478758,
+      5.715457215055844
+    ],
+    [
+      0.8178854054478758,
+      5.715457215055844
+    ],
+    [
+      0.8179854054478758,
+      5.715557215055844
+    ],
+    [
+      0.8179854054478758,
+      5.715357215055844
+    ],
+    [
+      0.7848993287435557,
+      5.749325655748837
+    ],
+    [
+      0.7849993287435557,
+      5.749325655748837
+    ],
+    [
+      0.7847993287435557,
+      5.749325655748837
+    ],
+    [
+      0.7848993287435557,
+      5.749425655748837
+    ],
+    [
+      0.7848993287435557,
+      5.7492256557488375
+    ],
+    [
+      0.7530463016890254,
+      5.787603783486973
+    ],
+    [
+      0.7531463016890254,
+      5.787603783486973
+    ],
+    [
+      0.7529463016890254,
+      5.787603783486973
+    ],
+    [
+      0.7530463016890254,
+      5.787703783486973
+    ],
+    [
+      0.7530463016890254,
+      5.787503783486973
+    ],
+    [
+      0.7215697664816243,
+      5.829424635726957
+    ]
+  ],
+  "evaluation_roles": [
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate",
+    "probe",
+    "probe",
+    "probe",
+    "probe",
+    "candidate"
+  ],
+  "software_versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "error": null,
+  "raw_counts_file": "raw_counts/D_I1_ADAM-FD_aer_p1_s01.json",
+  "raw_counts_sha256": "21c12582b16da8329137e3266b1f28596ede986120f4c770b56403014248869b",
+  "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+  "started_at": "2026-12-04T10:14:21+07:00",
+  "finished_at": "2026-12-04T10:14:30+07:00",
+  "record_sha256": "8eba96b5c1440e9242fb634fb7bb3e23f033dba2963c302803d33ae7286072c3"
+}

@@ -1,0 +1,103 @@
+{
+  "pilot": "pilot_20261203_210501",
+  "used_for_selection": false,
+  "cobyla_path_independence": [
+    {
+      "p": 1,
+      "compared_evaluations": 100,
+      "max_abs_energy_difference": 0.0,
+      "max_abs_point_difference": 0.0,
+      "path_independent": true
+    },
+    {
+      "p": 2,
+      "compared_evaluations": 100,
+      "max_abs_energy_difference": 0.0,
+      "max_abs_point_difference": 0.0,
+      "path_independent": true
+    }
+  ],
+  "timing_aer": [
+    {
+      "run_id": "P_I1_COBYLA_aer_p1_s1000",
+      "variant": "COBYLA",
+      "p": 1,
+      "termination": "converged",
+      "circuit_executions": 117,
+      "qaoa_total_s": 8.423361500000283,
+      "seconds_per_execution": 0.0692921025641024,
+      "exact_p_optimal": 1.1998961608962775e-05
+    },
+    {
+      "run_id": "P_I1_SPSA_aer_p1_s1000",
+      "variant": "SPSA",
+      "p": 1,
+      "termination": "max_evaluations",
+      "circuit_executions": 999,
+      "qaoa_total_s": 50.96917099999973,
+      "seconds_per_execution": 0.05053408478478458,
+      "exact_p_optimal": 1.6215812374186712e-05
+    },
+    {
+      "run_id": "P_I1_ADAM_aer_p1_s1000",
+      "variant": "ADAM",
+      "p": 1,
+      "termination": "converged",
+      "circuit_executions": 836,
+      "qaoa_total_s": 43.924293099999886,
+      "seconds_per_execution": 0.052108492822966444,
+      "exact_p_optimal": 1.5257421318711039e-05
+    },
+    {
+      "run_id": "P_I1_COBYLA_aer_p2_s1000",
+      "variant": "COBYLA",
+      "p": 2,
+      "termination": "converged",
+      "circuit_executions": 137,
+      "qaoa_total_s": 15.671671900000092,
+      "seconds_per_execution": 0.11259764233576736,
+      "exact_p_optimal": 0.0003098787639034693
+    },
+    {
+      "run_id": "P_I1_SPSA_aer_p2_s1000",
+      "variant": "SPSA",
+      "p": 2,
+      "termination": "max_evaluations",
+      "circuit_executions": 999,
+      "qaoa_total_s": 67.81542190000027,
+      "seconds_per_execution": 0.06737346536536531,
+      "exact_p_optimal": 8.407253932064677e-06
+    },
+    {
+      "run_id": "P_I1_ADAM_aer_p2_s1000",
+      "variant": "ADAM",
+      "p": 2,
+      "termination": "max_evaluations",
+      "circuit_executions": 1000,
+      "qaoa_total_s": 47.27826499999992,
+      "seconds_per_execution": 0.04694290359999968,
+      "exact_p_optimal": 9.479931473947691e-05
+    },
+    {
+      "run_id": "P_I1_COBYLA-B100_aer_p1_s1000",
+      "variant": "COBYLA-B100",
+      "p": 1,
+      "termination": "max_evaluations",
+      "circuit_executions": 100,
+      "qaoa_total_s": 6.633429199999682,
+      "seconds_per_execution": 0.06341028800000004,
+      "exact_p_optimal": 1.1980023257234648e-05
+    },
+    {
+      "run_id": "P_I1_COBYLA-B100_aer_p2_s1000",
+      "variant": "COBYLA-B100",
+      "p": 2,
+      "termination": "max_evaluations",
+      "circuit_executions": 100,
+      "qaoa_total_s": 9.711794400000144,
+      "seconds_per_execution": 0.09505277899999783,
+      "exact_p_optimal": 0.00031928921782460346
+    }
+  ],
+  "note": "Aer only. Reference is not timed in the pilot; Stage A times both. Seconds per execution = optimizer loop / circuit executions."
+}

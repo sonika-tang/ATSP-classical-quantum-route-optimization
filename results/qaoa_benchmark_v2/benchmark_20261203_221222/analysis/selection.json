@@ -1,0 +1,163 @@
+{
+  "optimizer": {
+    "primary": {
+      "p": 2,
+      "simulator": "aer",
+      "point": "best_candidate",
+      "planned_runs": 30,
+      "steps": [
+        {
+          "step": "0 eligibility",
+          "details": {
+            "COBYLA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.7,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "SPSA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.3,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "ADAM": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.6,
+              "finite_energies": true,
+              "eligible": false
+            }
+          },
+          "kept": []
+        }
+      ],
+      "winner": null,
+      "status": "no eligible optimizer"
+    },
+    "p1": {
+      "p": 1,
+      "simulator": "aer",
+      "point": "best_candidate",
+      "planned_runs": 30,
+      "steps": [
+        {
+          "step": "0 eligibility",
+          "details": {
+            "COBYLA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.7,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "SPSA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.2,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "ADAM": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.5,
+              "finite_energies": true,
+              "eligible": false
+            }
+          },
+          "kept": []
+        }
+      ],
+      "winner": null,
+      "status": "no eligible optimizer"
+    },
+    "reference_p2": {
+      "p": 2,
+      "simulator": "reference",
+      "point": "best_candidate",
+      "planned_runs": 30,
+      "steps": [
+        {
+          "step": "0 eligibility",
+          "details": {
+            "COBYLA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.7,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "SPSA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.3,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "ADAM": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.6,
+              "finite_energies": true,
+              "eligible": false
+            }
+          },
+          "kept": []
+        }
+      ],
+      "winner": null,
+      "status": "no eligible optimizer"
+    },
+    "returned_p2": {
+      "p": 2,
+      "simulator": "aer",
+      "point": "returned",
+      "planned_runs": 30,
+      "steps": [
+        {
+          "step": "0 eligibility",
+          "details": {
+            "COBYLA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.7,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "SPSA": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.2,
+              "finite_energies": true,
+              "eligible": false
+            },
+            "ADAM": {
+              "runs": 10,
+              "failed": 0,
+              "fraction_meeting_validity_bar": 0.6,
+              "finite_energies": true,
+              "eligible": false
+            }
+          },
+          "kept": []
+        }
+      ],
+      "winner": null,
+      "status": "no eligible optimizer"
+    }
+  },
+  "simulator": {
+    "winner": "aer",
+    "status": "decided",
+    "reason": "Aer faster (ratio CI > 1)",
+    "median_ratio_reference_over_aer": 9.265022219792012,
+    "ratio_ci95": [
+      7.7188878522227755,
+      10.527830319902705
+    ]
+  },
+  "scope": "One instance only (I1, Phnom Penh OSRM matrix, 5 locations): the conclusions apply to this instance and do not establish generalization to other road networks."
+}

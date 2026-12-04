@@ -2,12 +2,12 @@
 
     python -m atsp.experiments.optimizer_simulator_benchmark_v2 analyze DIR
 
-Reads ONLY the sealed run records and the Stage A file of DIR; nothing is invented, and a run
-that is missing or failed is reported as such. Writes DIR/analysis/:
+Reads ONLY the sealed run records and the Stage A file of DIR (never the pilot); nothing is
+invented, and a run that is missing or failed is reported as such. Writes DIR/analysis/:
 
-    optimizer_summary.md / .csv     table 1: the three optimizers (p = 2 and p = 1)
+    optimizer_summary.md / .csv     table 1: the three optimizers (p = 2 and 1, Aer and Reference)
     simulator_summary.md / .csv     table 2: Aer vs Reference
-    figures/1_optimizer_performance.png   (+ .csv with the plotted numbers)
+    figures/1_optimizer_performance.png    (+ .csv with the plotted numbers)
     figures/2_optimization_convergence.png (+ .csv)
     figures/3_simulator_runtime.png        (+ .csv)
     runs.csv, checkpoints.csv       one row per run / per (run, checkpoint)
@@ -15,36 +15,43 @@ that is missing or failed is reported as such. Writes DIR/analysis/:
     summary.json                    everything above in one file
     REPORT.md                       the short written report
 
-The decision follows the selection protocol frozen in the configuration (Phase 6.1, section 11),
-never the look of a graph:
+Scope: one instance, I1 (the Phnom Penh OSRM matrix). The conclusions apply to this
+five-location instance and do not establish generalization to other road networks.
 
-Optimizer (decided at p = 2 on the pooled set: Aer, I1 seeds 0-4 and I2-I5 seeds 0-4, i.e. 25
-paired blocks (instance, seed) per optimizer):
-    0. eligibility: no failed run, and P_1024(at least one valid tour) >= 0.99 in >= 90 % of runs
-    1. primary: log10 enrichment of exact P(optimal); Friedman test; leader vs each other by a
-       two-sided Wilcoxon signed-rank test, Holm-corrected; an optimizer stays a candidate if it
-       is not significantly worse (adjusted p >= 0.05) OR within a ratio of 1.10 of the leader
-    2. exact P(valid) (same rule, on log10)
-    3. E[distance | valid] / optimum (lower; margin 0.01)
-    4. worst run's P(optimal) (higher; within a ratio of 1.10)
-    5. median circuit executions used (lower; within 10 %)
-    6. median Aer run time (lower; within 10 %)
-    7. tie-break order COBYLA, SPSA, ADAM (simplest first)
-The procedure stops as soon as one candidate is left. p = 1, the primary instance alone (10
-seeds) and each instance separately are reported as supporting evidence; a disagreement is
-flagged, it does not override the decision.
+Comparison point: the BEST CANDIDATE of each run (record["exact"]["best_candidate"]; see
+optimizer_simulator_benchmark_v2.candidate_points). The optimizer's native returned point is
+reported as secondary information, never mixed into the primary comparison.
 
-Simulator: Stage A must show equivalence (estimator values within 1e-8 relative of each other
-and of an independent statevector; sampled counts consistent with the exact distribution).
-Then the faster one by the median paired run-time ratio (Stage B pairs: same optimizer, p, seed
-and start), if its bootstrap 95 % interval excludes 1; otherwise lower peak memory (by > 10 %),
-otherwise Reference (fewer dependencies).
+Optimizer decision (frozen in the configuration's selection_protocol, never from a graph),
+on Stage B, Aer, p = 2, seeds 0-9: 10 paired blocks (one per seed) per optimizer.
+    0. eligibility: no failed run, no non-finite energy, and P_1024(any valid tour) >= 0.99
+       in at least 90 % of the runs.
+    1. primary metric: log10 enrichment of exact P(optimal) over the uniform baseline.
+       Friedman test across the eligible optimizers; a two-sided Wilcoxon signed-rank test
+       for EVERY pair, Holm-corrected; median paired differences with seeded bootstrap 95 %
+       intervals (10,000 resamples).
+       An optimizer is SELECTED if it beats every other eligible optimizer with Holm-adjusted
+       p < 0.05 and a median advantage larger than log10(1.10).
+    2. otherwise, among the optimizers not significantly worse than the best-median one, the
+       same rule on exact P(valid) enrichment, then on E[d | valid] / optimum (margin 0.01).
+    3. otherwise NO WINNER: the report says the evidence does not distinguish them and lists
+       the descriptive secondary metrics (wins per seed, worst seed, IQR, executions,
+       checkpoints, run time). No tie-break order is applied.
+Supporting evidence (never overrides the decision): the same procedure at p = 1, on the
+Reference runs at p = 2, and at the native returned points; sampled route quality (sampled at
+the best candidate, the same point as the exact metrics).
+
+Simulator: Stage A must show equivalence (estimator values within 1e-8 relative; sampled
+counts consistent with the exact distribution). Then the faster one by the median paired run-
+time ratio (Stage B pairs: same optimizer, p, seed and start) if its bootstrap 95 % interval
+excludes 1; otherwise lower peak memory (by > 10 %); otherwise Reference (fewer dependencies).
 
 Times are wall-clock simulation times on the benchmark computer, not quantum hardware time.
 """
 
 import csv
 import io
+import itertools
 import math
 from pathlib import Path
 from typing import Any
@@ -62,36 +69,46 @@ AER, REFERENCE = bench.AER, bench.REFERENCE
 OPTIMIZERS = bench.OPTIMIZERS
 DEPTHS = bench.DEPTHS
 SIMULATOR_LABELS = {AER: "Aer", REFERENCE: "Reference"}
+PRIMARY_POINT, NATIVE_POINT = "best_candidate", "returned"
+SCOPE_NOTE = (
+    "One instance only (I1, Phnom Penh OSRM matrix, 5 locations): the conclusions apply to "
+    "this instance and do not establish generalization to other road networks."
+)
 
 
 # ----------------------------------------------------------------- metrics
 
 
-def p_optimal(r: dict) -> float:
-    return r["exact"]["returned"]["p_optimal"]
+def exact(r: dict, point: str = PRIMARY_POINT) -> dict:
+    """Exact-distribution summary of a run at `point` ('best_candidate' or 'returned')."""
+    return r["exact"][point]
 
 
-def p_valid(r: dict) -> float:
-    return r["exact"]["returned"]["p_valid"]
+def p_optimal(r: dict, point: str = PRIMARY_POINT) -> float:
+    return exact(r, point)["p_optimal"]
 
 
-def log_enrichment(r: dict, floor: float) -> float:
-    exact = r["exact"]["returned"]
-    return math.log10(max(exact["p_optimal"], floor) / exact["uniform_p_optimal"])
+def p_valid(r: dict, point: str = PRIMARY_POINT) -> float:
+    return exact(r, point)["p_valid"]
 
 
-def log_valid_enrichment(r: dict, floor: float) -> float:
-    exact = r["exact"]["returned"]
-    return math.log10(max(exact["p_valid"], floor) / exact["uniform_p_valid"])
+def log_enrichment(r: dict, floor: float, point: str = PRIMARY_POINT) -> float:
+    e = exact(r, point)
+    return math.log10(max(e["p_optimal"], floor) / e["uniform_p_optimal"])
 
 
-def distance_ratio(r: dict) -> float:
-    value = r["exact"]["returned"]["conditional_distance_ratio"]
+def log_valid_enrichment(r: dict, floor: float, point: str = PRIMARY_POINT) -> float:
+    e = exact(r, point)
+    return math.log10(max(e["p_valid"], floor) / e["uniform_p_valid"])
+
+
+def distance_ratio(r: dict, point: str = PRIMARY_POINT) -> float:
+    value = exact(r, point)["conditional_distance_ratio"]
     return math.inf if value is None else value
 
 
-def any_valid(r: dict, shots: int) -> float:
-    return r["exact"]["returned"]["per_shot_budget"][str(shots)]["p_any_valid"]
+def any_valid(r: dict, shots: int, point: str = PRIMARY_POINT) -> float:
+    return exact(r, point)["per_shot_budget"][str(shots)]["p_any_valid"]
 
 
 def executions(r: dict) -> int:
@@ -102,8 +119,8 @@ def runtime(r: dict) -> float:
     return r["timing"]["qaoa_total_s"]
 
 
-def block(r: dict) -> tuple[str, int]:
-    return (r["instance"], r["seed"])
+def _finite_energy(value) -> bool:
+    return value is not None and math.isfinite(value)
 
 
 def _median(values) -> float | None:
@@ -123,7 +140,7 @@ def _quantile(values, q) -> float | None:
 # -------------------------------------------------------------- statistics
 
 
-def holm(pvalues: dict[str, float]) -> dict[str, float]:
+def holm(pvalues: dict[Any, float]) -> dict[Any, float]:
     """Holm-Bonferroni adjusted p-values (monotone)."""
     items = sorted(pvalues.items(), key=lambda item: item[1])
     adjusted, running, m = {}, 0.0, len(items)
@@ -184,122 +201,134 @@ def completed(records):
     return [r for r in records if r["status"] == "completed"]
 
 
-def in_pooled_set(spec: dict, config: dict, p: int) -> bool:
-    """The pooled set of the decision: Aer, I1 seeds 0-4 (stage B) and I2-I5 (stage C)."""
-    if spec["p"] != p or spec["simulator"] != AER or spec["variant"] not in OPTIMIZERS:
-        return False
-    if spec["stage"] == "B":
-        return spec["seed"] in set(config["design"]["secondary_seeds"])
-    return spec["stage"] == "C"
-
-
-def pooled(records, config, p, optimizer=None):
+def stage_b(records, p, simulator, optimizer=None):
+    """Planned Stage B entries (records or placeholders) of one depth and simulator."""
     return [
         r
         for r in records
-        if in_pooled_set(r, config, p)
+        if r["stage"] == "B"
+        and r["p"] == p
+        and r["simulator"] == simulator
+        and r["variant"] in OPTIMIZERS
         and (optimizer is None or r["variant"] == optimizer)
     ]
 
 
-def by_block(runs, metric) -> dict[tuple, float]:
-    return {block(r): metric(r) for r in runs if r["status"] == "completed"}
+def by_seed(runs, metric) -> dict[int, float]:
+    return {r["seed"]: metric(r) for r in runs if r["status"] == "completed"}
 
 
-# ---------------------------------------------------------- selection steps
+# ------------------------------------------------------------ paired tests
 
 
-def paired_step(name, values, candidates, higher_better, margin, protocol, order):
-    """Leader by median; keep every candidate not significantly worse or within `margin`
-    (margin in the metric's own units, e.g. log10(1.10))."""
-    blocks = sorted(set.intersection(*(set(values[o]) for o in candidates)))
-    if not blocks:
-        return {"step": name, "error": "no common blocks", "kept": list(candidates)}
+def pairwise(
+    values: dict[str, dict],
+    candidates: list[str],
+    higher_better: bool,
+    margin,
+    protocol,
+) -> dict[str, Any]:
+    """Every pair (a, b) of `candidates`: paired differences over the common seeds,
+    Wilcoxon p, Holm-adjusted p, median difference and its bootstrap 95 % interval.
+    Differences are oriented so that > 0 means `a` is better."""
     sign = 1.0 if higher_better else -1.0
-    medians = {o: float(np.median([values[o][b] for b in blocks])) for o in candidates}
-    leader = sorted(candidates, key=lambda o: (-sign * medians[o], order.index(o)))[0]
-    comparisons, raw = {}, {}
-    for o in candidates:
-        if o == leader:
-            continue
-        diffs = [
-            sign * (values[leader][b] - values[o][b]) for b in blocks
-        ]  # > 0: leader better
-        raw[o] = wilcoxon_p(diffs)
+    blocks = sorted(set.intersection(*(set(values[o]) for o in candidates)))
+    medians = {o: _median([values[o][b] for b in blocks]) for o in candidates}
+    pairs, raw = {}, {}
+    for a, b in itertools.combinations(candidates, 2):
+        diffs = [sign * (values[a][s] - values[b][s]) for s in blocks]
+        finite = [d for d in diffs if math.isfinite(d)]
+        key = f"{a} vs {b}"
+        raw[key] = wilcoxon_p(finite) if finite else None
         lo, hi = bootstrap_median_ci(
-            diffs, protocol["bootstrap_resamples"], protocol["bootstrap_seed"]
+            finite, protocol["bootstrap_resamples"], protocol["bootstrap_seed"]
         )
-        comparisons[o] = {
-            "median_advantage_of_leader": float(np.median(diffs)),
-            "advantage_ci95": [lo, hi],
-            "leader_better_in_blocks": int(sum(d > 0 for d in diffs)),
-            "ties": int(sum(d == 0 for d in diffs)),
+        pairs[key] = {
+            "a": a,
+            "b": b,
             "blocks": len(blocks),
-            "p": raw[o],
+            "median_difference_a_better": _median(finite),
+            "difference_ci95": [lo, hi],
+            "a_better_in_seeds": int(sum(d > 0 for d in diffs)),
+            "b_better_in_seeds": int(sum(d < 0 for d in diffs)),
+            "ties": int(sum(d == 0 for d in diffs)),
+            "p": raw[key],
         }
-    adjusted = holm(raw) if raw else {}
-    kept = [leader]
-    for o, comparison in comparisons.items():
-        comparison["p_holm"] = adjusted[o]
-        comparison["significantly_worse"] = adjusted[o] < protocol["alpha"]
-        comparison["within_margin"] = comparison["median_advantage_of_leader"] <= margin
-        if not comparison["significantly_worse"] or comparison["within_margin"]:
-            kept.append(o)
-    return {
-        "step": name,
-        "blocks": len(blocks),
-        "medians": medians,
-        "leader": leader,
-        "margin": margin,
-        "comparisons": comparisons,
-        "kept": [o for o in order if o in kept],
-    }
+    adjusted = holm({k: v for k, v in raw.items() if v is not None})
+    for key, pair in pairs.items():
+        pair["p_holm"] = adjusted.get(key)
+        pair["significant"] = (
+            pair["p_holm"] is not None and pair["p_holm"] < protocol["alpha"]
+        )
+        median = pair["median_difference_a_better"] or 0.0
+        pair["beyond_margin"] = abs(median) > margin
+        pair["winner"] = (
+            (pair["a"] if median > 0 else pair["b"])
+            if pair["significant"] and pair["beyond_margin"] and median != 0
+            else None
+        )
+    return {"blocks": len(blocks), "medians": medians, "margin": margin, "pairs": pairs}
 
 
-def value_step(name, summary, candidates, higher_better, relative_margin, order):
-    """Keep every candidate within `relative_margin` of the best summary value."""
-    present = {o: summary[o] for o in candidates if summary.get(o) is not None}
-    if not present:
-        return {"step": name, "error": "no values", "kept": list(candidates)}
-    best = max(present.values()) if higher_better else min(present.values())
-    kept = []
-    for o in candidates:
-        v = present.get(o)
-        if v is None:
-            continue
-        if higher_better:
-            ok = v >= best / (1 + relative_margin)
-        else:
-            ok = v <= best * (1 + relative_margin)
-        if ok:
-            kept.append(o)
-    return {
-        "step": name,
-        "values": present,
-        "best": best,
-        "relative_margin": relative_margin,
-        "kept": [o for o in order if o in kept],
-    }
+def _beats(result: dict, x: str, y: str) -> bool:
+    for pair in result["pairs"].values():
+        if {pair["a"], pair["b"]} == {x, y}:
+            return pair["winner"] == x
+    return False
 
 
-def select_optimizer(config: dict, records: list[dict], p: int) -> dict[str, Any]:
-    """The pre-registered procedure at depth p on the pooled set."""
+def statistical_step(name, values, candidates, higher_better, margin, protocol):
+    """One step: who (if anyone) beats every other candidate, and who stays in the top group."""
+    result = pairwise(values, candidates, higher_better, margin, protocol)
+    result["step"] = name
+    result["friedman"] = friedman(values, candidates)
+    sign = 1.0 if higher_better else -1.0
+    present = [o for o in candidates if result["medians"][o] is not None]
+    leader = (
+        max(present, key=lambda o: sign * result["medians"][o]) if present else None
+    )
+    result["best_median"] = leader
+    dominant = [
+        o for o in candidates if all(_beats(result, o, q) for q in candidates if q != o)
+    ]
+    result["dominant"] = dominant[0] if len(dominant) == 1 else None
+    result["top_group"] = [
+        o for o in candidates if o == leader or not _beats(result, leader, o)
+    ]
+    return result
+
+
+# ------------------------------------------------------------- selection
+
+
+def select_optimizer(
+    config: dict,
+    records: list[dict],
+    p: int = 2,
+    simulator: str = AER,
+    point: str = PRIMARY_POINT,
+) -> dict[str, Any]:
+    """The frozen procedure on Stage B (p, simulator), seeds as blocks, at `point`."""
     protocol = config["selection_protocol"]
-    order = list(protocol["tie_break_order"])
     floor = protocol["log_floor"]
     shots = protocol["eligibility_shots"]
-    planned = [s for s in config["runs"] if in_pooled_set(s, config, p)]
-    runs = pooled(records, config, p)
-    missing = [r["run_id"] for r in runs if r["status"] not in ("completed", "failed")]
+    runs = stage_b(records, p, simulator)
     trail: list[dict] = []
-    result: dict[str, Any] = {"p": p, "planned_runs": len(planned), "steps": trail}
-    if missing:
+    result: dict[str, Any] = {
+        "p": p,
+        "simulator": simulator,
+        "point": point,
+        "planned_runs": len(runs),
+        "steps": trail,
+        "winner": None,
+    }
+    missing = [r["run_id"] for r in runs if r["status"] not in ("completed", "failed")]
+    if missing or not runs:
         result.update(
             {
-                "winner": None,
                 "status": "incomplete",
-                "reason": f"{len(missing)} planned runs of the pooled set are not completed "
-                "(no decision on partial data)",
+                "reason": f"{len(missing)} planned runs are not completed (no decision "
+                "on partial data)",
                 "missing_runs": missing,
             }
         )
@@ -309,12 +338,12 @@ def select_optimizer(config: dict, records: list[dict], p: int) -> dict[str, Any
     for o in OPTIMIZERS:
         mine = [r for r in runs if r["variant"] == o]
         done = completed(mine)
-        failed = len(mine) - len(done)
         fraction = (
             float(
                 np.mean(
                     [
-                        any_valid(r, shots) >= protocol["eligibility_p_any_valid"]
+                        any_valid(r, shots, point)
+                        >= protocol["eligibility_p_any_valid"]
                         for r in done
                     ]
                 )
@@ -322,149 +351,143 @@ def select_optimizer(config: dict, records: list[dict], p: int) -> dict[str, Any
             if done
             else 0.0
         )
-        # records store a non-finite energy as null (_jsonable)
         finite = all(
-            r["energies"]["returned"] is not None
-            and math.isfinite(r["energies"]["returned"])
+            _finite_energy(r["energies"]["returned"])
+            and _finite_energy(r["energies"].get("best_candidate_exact"))
             for r in done
         )
         eligibility[o] = {
             "runs": len(mine),
-            "failed": failed,
+            "failed": len(mine) - len(done),
             "fraction_meeting_validity_bar": fraction,
             "finite_energies": finite,
-            "eligible": failed == 0
+            "eligible": len(done) == len(mine)
             and finite
             and fraction >= protocol["eligibility_fraction"],
         }
-    candidates = [o for o in order if eligibility[o]["eligible"]]
-    trail.append(
-        {"step": "0 eligibility", "details": eligibility, "kept": list(candidates)}
-    )
+    candidates = [o for o in OPTIMIZERS if eligibility[o]["eligible"]]
+    trail.append({"step": "0 eligibility", "details": eligibility, "kept": candidates})
     if not candidates:
-        result.update({"winner": None, "status": "no eligible optimizer"})
+        result.update({"status": "no eligible optimizer"})
         return result
-
-    def finish(step_name):
+    if len(candidates) == 1:
         result.update(
-            {"winner": candidates[0], "status": "decided", "decided_at": step_name}
+            {
+                "winner": candidates[0],
+                "status": "selected",
+                "decided_at": "0 eligibility (the only eligible optimizer)",
+            }
         )
         return result
 
-    if len(candidates) == 1:
-        return finish("0 eligibility")
-
-    values = {
-        o: by_block(
-            [r for r in runs if r["variant"] == o], lambda r: log_enrichment(r, floor)
-        )
-        for o in OPTIMIZERS
-    }
-    primary = paired_step(
-        "1 exact P(optimal), log10 enrichment",
-        values,
-        candidates,
-        True,
-        math.log10(protocol["equivalence_ratio"]),
-        protocol,
-        order,
-    )
-    primary["friedman"] = friedman(values, candidates)
-    trail.append(primary)
-    candidates = primary["kept"]
-    if len(candidates) == 1:
-        return finish(primary["step"])
-
-    values = {
-        o: by_block(
-            [r for r in runs if r["variant"] == o],
-            lambda r: log_valid_enrichment(r, floor),
-        )
-        for o in OPTIMIZERS
-    }
-    step = paired_step(
-        "2 exact P(valid), log10 enrichment",
-        values,
-        candidates,
-        True,
-        math.log10(protocol["equivalence_ratio"]),
-        protocol,
-        order,
-    )
-    trail.append(step)
-    candidates = step["kept"]
-    if len(candidates) == 1:
-        return finish(step["step"])
-
-    values = {
-        o: by_block([r for r in runs if r["variant"] == o], distance_ratio)
-        for o in OPTIMIZERS
-    }
-    step = paired_step(
-        "3 E[distance | valid] / optimum",
-        values,
-        candidates,
-        False,
-        protocol["distance_ratio_margin"],
-        protocol,
-        order,
-    )
-    trail.append(step)
-    candidates = step["kept"]
-    if len(candidates) == 1:
-        return finish(step["step"])
-
-    done = {o: completed([r for r in runs if r["variant"] == o]) for o in OPTIMIZERS}
-    for name, metric, higher, reducer in (
-        ("4 worst run's exact P(optimal)", p_optimal, True, min),
-        ("5 median circuit executions used", executions, False, _median),
-        ("6 median Aer run time (s)", runtime, False, _median),
-    ):
-        summary = {
-            o: reducer([metric(r) for r in done[o]]) if done[o] else None
+    def values_of(metric):
+        return {
+            o: by_seed([r for r in runs if r["variant"] == o], metric)
             for o in OPTIMIZERS
         }
-        margin = (
-            protocol["equivalence_ratio"] - 1 if higher else protocol["cost_margin"]
-        )
-        step = value_step(name, summary, candidates, higher, margin, order)
-        trail.append(step)
-        candidates = step["kept"]
-        if len(candidates) == 1:
-            return finish(step["step"])
 
-    trail.append({"step": "7 tie-break order", "order": order, "kept": candidates[:1]})
-    candidates = candidates[:1]
-    return finish("7 tie-break order")
-
-
-def primary_step_only(
-    config, runs_by_optimizer: dict[str, list[dict]]
-) -> dict[str, Any]:
-    """Step 1 alone on a given subset (supporting evidence)."""
-    protocol = config["selection_protocol"]
-    floor = protocol["log_floor"]
-    values = {
-        o: by_block(runs_by_optimizer.get(o, []), lambda r: log_enrichment(r, floor))
-        for o in OPTIMIZERS
-    }
-    candidates = [o for o in protocol["tie_break_order"] if values[o]]
-    if len(candidates) < 2:
-        return {"error": "fewer than two optimizers with data"}
-    step = paired_step(
-        "exact P(optimal), log10 enrichment",
-        values,
-        candidates,
-        True,
-        math.log10(protocol["equivalence_ratio"]),
-        protocol,
-        list(protocol["tie_break_order"]),
+    log_margin = math.log10(protocol["equivalence_ratio"])
+    steps = (
+        (
+            "1 primary: exact P(optimal), log10 enrichment",
+            values_of(lambda r: log_enrichment(r, floor, point)),
+            True,
+            log_margin,
+        ),
+        (
+            "2 secondary: exact P(valid), log10 enrichment",
+            values_of(lambda r: log_valid_enrichment(r, floor, point)),
+            True,
+            log_margin,
+        ),
+        (
+            "3 secondary: E[distance | valid] / optimum",
+            values_of(lambda r: distance_ratio(r, point)),
+            False,
+            protocol["distance_ratio_margin"],
+        ),
     )
-    step["friedman"] = friedman(values, candidates)
-    return step
+    group = list(candidates)
+    for name, values, higher, margin in steps:
+        if len(group) < 2:
+            break
+        step = statistical_step(name, values, group, higher, margin, protocol)
+        trail.append(step)
+        if step["dominant"]:
+            result.update(
+                {"winner": step["dominant"], "status": "selected", "decided_at": name}
+            )
+            return result
+        if name.startswith("1 "):
+            group = step["top_group"]  # not significantly worse than the best median
+        if len(group) == 1:
+            result.update(
+                {"winner": group[0], "status": "selected", "decided_at": name}
+            )
+            return result
+    result.update(
+        {
+            "status": "no statistically supported winner",
+            "indistinguishable": group,
+            "reason": "no optimizer beats every other one with Holm-adjusted p < "
+            f"{protocol['alpha']} and an advantage beyond the equivalence margin; no "
+            "tie-break order is applied",
+        }
+    )
+    return result
+
+
+def descriptive(records, p: int, simulator: str = AER, point=PRIMARY_POINT) -> dict:
+    """Secondary descriptive metrics per optimizer (Stage B, one depth and simulator)."""
+    runs = {o: completed(stage_b(records, p, simulator, o)) for o in OPTIMIZERS}
+    seeds = sorted(
+        set.intersection(*(set(r["seed"] for r in runs[o]) for o in OPTIMIZERS))
+    )
+    wins = dict.fromkeys(OPTIMIZERS, 0)
+    for s in seeds:
+        values = {
+            o: next(p_optimal(r, point) for r in runs[o] if r["seed"] == s)
+            for o in OPTIMIZERS
+        }
+        top = max(values.values())
+        for o, v in values.items():
+            if v == top:
+                wins[o] += 1  # ties credit every tied optimizer
+    out = {}
+    for o in OPTIMIZERS:
+        popt = [100 * p_optimal(r, point) for r in runs[o]]
+        out[o] = {
+            "runs": len(runs[o]),
+            "seeds_with_highest_p_optimal": wins[o],
+            "seeds_compared": len(seeds),
+            "median_p_optimal_percent": _median(popt),
+            "iqr_p_optimal_percent": None
+            if not popt
+            else _quantile(popt, 0.75) - _quantile(popt, 0.25),
+            "worst_seed_p_optimal_percent": min(popt) if popt else None,
+            "median_circuit_executions": _median([executions(r) for r in runs[o]]),
+            "median_time_s": _median([runtime(r) for r in runs[o]]),
+            "checkpoints_median_p_optimal_percent": {
+                str(b): _median(
+                    [
+                        100 * c["p_optimal"]
+                        for r in runs[o]
+                        for c in r.get("checkpoints") or []
+                        if c["budget"] == b and "p_optimal" in c
+                    ]
+                )
+                for b in bench.CHECKPOINTS
+            },
+        }
+    return out
 
 
 # --------------------------------------------------------------- simulators
+
+
+def _angles(r: dict, point: str = NATIVE_POINT) -> np.ndarray:
+    params = r["final_params"][point]
+    return np.array(params["betas"] + params["gammas"], dtype=float)
 
 
 def simulator_analysis(
@@ -476,18 +499,9 @@ def simulator_analysis(
     for r in done.values():
         if r["simulator"] != AER:
             continue
-        partner_id = r["run_id"].replace(f"_{AER}_", f"_{REFERENCE}_")
-        other = done.get(partner_id)
+        other = done.get(r["run_id"].replace(f"_{AER}_", f"_{REFERENCE}_"))
         if other is None:
             continue
-        angles_a = np.array(
-            r["final_params"]["returned"]["betas"]
-            + r["final_params"]["returned"]["gammas"]
-        )
-        angles_r = np.array(
-            other["final_params"]["returned"]["betas"]
-            + other["final_params"]["returned"]["gammas"]
-        )
         pairs.append(
             {
                 "optimizer": r["variant"],
@@ -502,7 +516,9 @@ def simulator_analysis(
                     r["energies"]["returned"] - other["energies"]["returned"]
                 ),
                 "abs_p_optimal_difference": abs(p_optimal(r) - p_optimal(other)),
-                "max_abs_angle_difference": float(np.max(np.abs(angles_a - angles_r))),
+                "max_abs_angle_difference": float(
+                    np.max(np.abs(_angles(r) - _angles(other)))
+                ),
                 "same_circuit_executions": executions(r) == executions(other),
             }
         )
@@ -526,6 +542,7 @@ def simulator_analysis(
             runs = [
                 r for r in done.values() if r["simulator"] == simulator and r["p"] == p
             ]
+            phases = [r["timing"].get("phases_s") or {} for r in runs]
             row[simulator] = {
                 "runs": len(runs),
                 "median_qaoa_total_s": _median([runtime(r) for r in runs]),
@@ -535,12 +552,8 @@ def simulator_analysis(
                 "median_estimator_s": _median(
                     [r["timing"]["estimator_s"] for r in runs]
                 ),
-                "median_sample_s": _median(
-                    [(r["timing"]["phases_s"] or {}).get("sample_s") for r in runs]
-                ),
-                "median_build_s": _median(
-                    [(r["timing"]["phases_s"] or {}).get("build_s") for r in runs]
-                ),
+                "median_sample_s": _median([x.get("sample_s") for x in phases]),
+                "median_build_s": _median([x.get("build_s") for x in phases]),
             }
         per_depth.append(row)
 
@@ -555,8 +568,9 @@ def simulator_analysis(
     memory = {}
     if stage_a:
         for row in stage_a.get("memory", []):
-            peak = (row.get("after") or {}).get("peak_rss_bytes")
-            memory[row.get("simulator")] = peak
+            memory[row.get("simulator")] = (row.get("after") or {}).get(
+                "peak_rss_bytes"
+            )
 
     decision: dict[str, Any] = {"winner": None}
     planned_pairs = sum(
@@ -565,9 +579,7 @@ def simulator_analysis(
     if stage_a is None:
         decision["status"] = "undecided: Stage A has not been run"
     elif not (stage_a["passed"]["estimator"] and stage_a["passed"]["sampler"]):
-        decision["status"] = (
-            "undecided: Stage A equivalence failed; investigate before choosing"
-        )
+        decision["status"] = "undecided: Stage A equivalence failed; investigate first"
     elif len(pairs) < planned_pairs:
         decision["status"] = (
             f"incomplete: {len(pairs)} of {planned_pairs} Stage B pairs completed"
@@ -614,6 +626,7 @@ def simulator_analysis(
     decision["ratio_ci95"] = [lo, hi]
     return {
         "pairs": pairs,
+        "planned_pairs": planned_pairs,
         "per_depth": per_depth,
         "divergent_pairs": len(divergent),
         "max_abs_energy_difference": max(
@@ -645,19 +658,13 @@ def stage_d_analysis(records: list[dict]) -> list[dict]:
         other = done.get(r["run_id"].replace("ADAM-PS", "ADAM-FD"))
         if other is None:
             continue
-        a = np.array(
-            r["final_params"]["returned"]["betas"]
-            + r["final_params"]["returned"]["gammas"]
-        )
-        b = np.array(
-            other["final_params"]["returned"]["betas"]
-            + other["final_params"]["returned"]["gammas"]
-        )
         rows.append(
             {
                 "p": r["p"],
                 "seed": r["seed"],
-                "max_abs_angle_difference": float(np.max(np.abs(a - b))),
+                "max_abs_angle_difference": float(
+                    np.max(np.abs(_angles(r) - _angles(other)))
+                ),
                 "abs_energy_difference": abs(
                     r["energies"]["returned"] - other["energies"]["returned"]
                 ),
@@ -680,54 +687,63 @@ def optimizer_table(config, records) -> list[dict]:
     shots = config["selection_protocol"]["eligibility_shots"]
     rows = []
     for p in sorted(DEPTHS, reverse=True):
-        for o in OPTIMIZERS:
-            mine = pooled(records, config, p, o)
-            done = completed(mine)
-            popt = [100 * p_optimal(r) for r in done]
-            rows.append(
-                {
-                    "p": p,
-                    "optimizer": o,
-                    "runs_completed": f"{len(done)}/{len(mine)}",
-                    "median_p_optimal_percent": _median(popt),
-                    "p25_p_optimal_percent": _quantile(popt, 0.25),
-                    "p75_p_optimal_percent": _quantile(popt, 0.75),
-                    "worst_p_optimal_percent": min(popt) if popt else None,
-                    "runs_with_p_optimal_zero": sum(v == 0 for v in popt),
-                    "runs_below_random_guess": sum(
-                        p_optimal(r) < r["exact"]["returned"]["uniform_p_optimal"]
-                        for r in done
-                    ),
-                    "median_optimal_enrichment": _median(
-                        [r["exact"]["returned"]["optimal_enrichment"] for r in done]
-                    ),
-                    "median_p_valid_percent": _median([100 * p_valid(r) for r in done]),
-                    "median_distance_ratio": _median([distance_ratio(r) for r in done]),
-                    f"fraction_p_any_valid_{shots}_ge_0.99": _median(
-                        [float(np.mean([any_valid(r, shots) >= 0.99 for r in done]))]
+        for simulator in bench.SIMULATORS:
+            wins = descriptive(records, p, simulator)
+            for o in OPTIMIZERS:
+                mine = stage_b(records, p, simulator, o)
+                done = completed(mine)
+                popt = [100 * p_optimal(r) for r in done]
+                rows.append(
+                    {
+                        "p": p,
+                        "simulator": SIMULATOR_LABELS[simulator],
+                        "optimizer": o,
+                        "runs_completed": f"{len(done)}/{len(mine)}",
+                        "median_p_optimal_percent": _median(popt),
+                        "p25_p_optimal_percent": _quantile(popt, 0.25),
+                        "p75_p_optimal_percent": _quantile(popt, 0.75),
+                        "worst_seed_p_optimal_percent": min(popt) if popt else None,
+                        "runs_with_p_optimal_zero": sum(v == 0 for v in popt),
+                        "runs_below_random_guess": sum(
+                            p_optimal(r) < exact(r)["uniform_p_optimal"] for r in done
+                        ),
+                        "seeds_with_highest_p_optimal": wins[o][
+                            "seeds_with_highest_p_optimal"
+                        ],
+                        "median_optimal_enrichment": _median(
+                            [exact(r)["optimal_enrichment"] for r in done]
+                        ),
+                        "median_p_valid_percent": _median(
+                            [100 * p_valid(r) for r in done]
+                        ),
+                        "median_distance_ratio": _median(
+                            [distance_ratio(r) for r in done]
+                        ),
+                        f"fraction_p_any_valid_{shots}_ge_0.99": float(
+                            np.mean([any_valid(r, shots) >= 0.99 for r in done])
+                        )
                         if done
-                        else []
-                    ),
-                    f"median_expected_best_gap_{shots}_percent": _median(
-                        [
-                            r["exact"]["returned"]["per_shot_budget"][str(shots)][
-                                "expected_best_gap_percent"
-                            ]
-                            for r in done
-                        ]
-                    ),
-                    "median_sampled_valid_rate_percent": _median(
-                        [r["sampled"]["valid_rate_percent"] for r in done]
-                    ),
-                    "median_circuit_executions": _median([executions(r) for r in done]),
-                    "converged_fraction": float(
-                        np.mean([r["termination"]["converged"] for r in done])
-                    )
-                    if done
-                    else None,
-                    "median_aer_time_s": _median([runtime(r) for r in done]),
-                }
-            )
+                        else None,
+                        "median_p_optimal_returned_percent": _median(
+                            [100 * p_optimal(r, NATIVE_POINT) for r in done]
+                        ),
+                        "median_sampled_valid_rate_percent": _median(
+                            [r["sampled"]["valid_rate_percent"] for r in done]
+                        ),
+                        "sampled_found_optimum": sum(
+                            bool(r["sampled"].get("found_optimum")) for r in done
+                        ),
+                        "median_circuit_executions": _median(
+                            [executions(r) for r in done]
+                        ),
+                        "converged_fraction": float(
+                            np.mean([r["termination"]["converged"] for r in done])
+                        )
+                        if done
+                        else None,
+                        "median_time_s": _median([runtime(r) for r in done]),
+                    }
+                )
     return rows
 
 
@@ -808,19 +824,21 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 OPTIMIZER_COLUMNS = [
     ("p", "p"),
+    ("simulator", "simulator"),
     ("optimizer", "optimizer"),
     ("runs_completed", "runs"),
     ("median_p_optimal_percent", "median exact P(optimal) %"),
     ("p25_p_optimal_percent", "25th pct %"),
     ("p75_p_optimal_percent", "75th pct %"),
-    ("worst_p_optimal_percent", "worst run %"),
+    ("worst_seed_p_optimal_percent", "worst seed %"),
     ("runs_with_p_optimal_zero", "runs at 0"),
+    ("seeds_with_highest_p_optimal", "seeds won"),
     ("median_optimal_enrichment", "× random guess"),
     ("median_p_valid_percent", "median exact P(valid) %"),
     ("median_distance_ratio", "E[d|valid]/optimum"),
+    ("median_p_optimal_returned_percent", "returned point P(optimal) %"),
     ("median_circuit_executions", "executions"),
-    ("converged_fraction", "converged"),
-    ("median_aer_time_s", "Aer time s"),
+    ("median_time_s", "time per run s"),
 ]
 SIMULATOR_COLUMNS = [
     ("p", "p"),
@@ -857,30 +875,59 @@ def run_rows(records) -> list[dict]:
             )
         }
         if r["status"] == "completed":
-            exact = r["exact"]["returned"]
-            per = exact["per_shot_budget"].get("1024", {})
+            cand, native = exact(r, PRIMARY_POINT), exact(r, NATIVE_POINT)
+            per = cand["per_shot_budget"].get("1024", {})
+            counters = r["counters"]
             row.update(
                 {
                     "termination": r["termination"]["label"],
                     "circuit_executions": executions(r),
-                    "objective_evaluations": r["counters"]["objective_evaluations"],
-                    "gradient_evaluations": r["counters"]["gradient_evaluations"],
+                    "objective_evaluations": counters["objective_evaluations"],
+                    "candidate_evaluations": counters.get("candidate_evaluations"),
+                    "gradient_probe_evaluations": counters.get(
+                        "gradient_probe_evaluations"
+                    ),
+                    "calibration_evaluations": counters.get("calibration_evaluations"),
+                    "gradient_circuit_executions": counters.get(
+                        "gradient_circuit_executions"
+                    ),
                     "iterations": r["termination"]["iterations"],
-                    "exact_p_optimal": exact["p_optimal"],
-                    "exact_p_valid": exact["p_valid"],
-                    "optimal_enrichment": exact["optimal_enrichment"],
-                    "conditional_distance_ratio": exact["conditional_distance_ratio"],
+                    "best_candidate_kind": (r.get("candidate_selection") or {}).get(
+                        "kind"
+                    ),
+                    "exact_p_optimal": cand["p_optimal"],
+                    "exact_p_valid": cand["p_valid"],
+                    "optimal_enrichment": cand["optimal_enrichment"],
+                    "conditional_distance_ratio": cand["conditional_distance_ratio"],
                     "p_any_valid_1024": per.get("p_any_valid"),
                     "p_optimum_found_1024": per.get("p_optimum_found"),
                     "expected_best_gap_1024_percent": per.get(
                         "expected_best_gap_percent"
                     ),
+                    "returned_exact_p_optimal": native["p_optimal"],
+                    "returned_exact_p_valid": native["p_valid"],
                     "energy_initial": r["energies"]["initial"],
+                    "energy_best_candidate_judged": r["energies"].get(
+                        "best_candidate_judged"
+                    ),
+                    "energy_best_candidate_exact": r["energies"].get(
+                        "best_candidate_exact"
+                    ),
                     "energy_returned": r["energies"]["returned"],
-                    "energy_best_evaluated": r["energies"]["best_evaluated"],
+                    "energy_best_evaluated_incl_probes": r["energies"][
+                        "best_evaluated"
+                    ],
+                    "sampled_at": r["sampled"].get("at", "returned"),
                     "sampled_valid_rate_percent": r["sampled"]["valid_rate_percent"],
                     "sampled_best_distance": r["sampled"]["best_distance"],
                     "sampled_gap_percent": r["sampled"]["optimality_gap_percent"],
+                    "sampled_found_optimum": r["sampled"].get("found_optimum"),
+                    "returned_sampled_valid_rate_percent": (
+                        r.get("sampled_returned") or {}
+                    ).get("valid_rate_percent"),
+                    "returned_sampled_found_optimum": (
+                        r.get("sampled_returned") or {}
+                    ).get("found_optimum"),
                     "qaoa_total_s": runtime(r),
                     "optimizer_loop_s": r["timing"]["optimizer_loop_s"],
                     "estimator_s": r["timing"]["estimator_s"],
@@ -900,13 +947,13 @@ def checkpoint_rows(records) -> list[dict]:
                 {
                     "run_id": r["run_id"],
                     "stage": r["stage"],
-                    "instance": r["instance"],
                     "optimizer": r["variant"],
                     "simulator": r["simulator"],
                     "p": r["p"],
                     "seed": r["seed"],
                     "budget": c["budget"],
                     "reached": c.get("reached"),
+                    "candidate_kind": c.get("candidate_kind"),
                     "best_energy": c.get("best_energy"),
                     "p_optimal": c.get("p_optimal"),
                     "p_valid": c.get("p_valid"),
@@ -926,81 +973,130 @@ def _stage_a_text(sim) -> str:
         f"Stage A: estimator equivalence {'passed' if a['estimator_passed'] else 'FAILED'} "
         f"(largest relative Aer–Reference difference {_fmt(a['max_rel_aer_vs_reference'])}); "
         f"{a['sampler_tests'] - a['sampler_tests_failed']} of {a['sampler_tests']} sampler "
-        "tests consistent with the exact distribution."
+        "cases consistent with the exact distribution (Monte Carlo calibrated total "
+        "variation and Hamming-weight chi-square, exact binomial test on valid shots; "
+        "each at alpha = 1e-3)."
     )
 
 
+def _decision_line(label: str, sel: dict) -> str:
+    if sel["winner"]:
+        return f"{label}: **{sel['winner']}** (decided at “{sel['decided_at']}”)"
+    if sel["status"] == "no statistically supported winner":
+        return (
+            f"{label}: **no statistically supported winner**; indistinguishable: "
+            f"{', '.join(sel['indistinguishable'])}"
+        )
+    return f"{label}: no decision ({sel.get('reason') or sel['status']})"
+
+
+def _pair_lines(step: dict) -> list[str]:
+    lines = []
+    for key, pair in step["pairs"].items():
+        lo, hi = pair["difference_ci95"]
+        lines.append(
+            f"  - {key}: median difference {_fmt(pair['median_difference_a_better'])} "
+            f"(95 % CI {_fmt(lo)} to {_fmt(hi)}; > 0 favours {pair['a']}), {pair['a']} "
+            f"better in {pair['a_better_in_seeds']} seeds, {pair['b']} in "
+            f"{pair['b_better_in_seeds']}, ties {pair['ties']}; Wilcoxon p = "
+            f"{_fmt(pair['p'], 4)}, Holm p = {_fmt(pair['p_holm'], 4)}"
+        )
+    return lines
+
+
 def report_markdown(config, summary) -> str:
-    opt = summary["selection"]["p2"]
+    sel = summary["selection"]
+    opt = sel["primary"]
     sim = summary["simulators"]
     counts = summary["counts"]
     lines = [
         "# QAOA benchmark v2 — results",
         "",
-        f"Benchmark `{summary['benchmark']}` · configuration `{config['config_fingerprint'][:12]}…` · "
-        f"{counts['completed']} of {counts['planned']} runs completed, {counts['failed']} failed, "
+        f"Benchmark `{summary['benchmark']}` · configuration "
+        f"`{config['config_fingerprint'][:12]}…` · {counts['completed']} of "
+        f"{counts['planned']} planned runs completed ({counts['stage_b_completed']} of 120 "
+        f"Stage B, {counts['stage_d_completed']} of 8 Stage D), {counts['failed']} failed, "
         f"{counts['pending']} pending.",
         "",
-        "Real instances (I1–I3): road distances from the OSRM demo server, OpenStreetMap data "
-        "© OpenStreetMap contributors (ODbL). I4 and I5 are synthetic. Times are simulation "
-        "times on the benchmark computer, not quantum hardware times. Exact probabilities come "
-        "from the simulated statevector (simulation only).",
+        f"**Scope.** {SCOPE_NOTE} Road distances from the OSRM demo server, OpenStreetMap "
+        "data © OpenStreetMap contributors (ODbL). Times are simulation times on the "
+        "benchmark computer, not quantum hardware times. Exact probabilities come from the "
+        "simulated statevector (simulation only). The pilot is not part of these results.",
+        "",
+        "**Comparison point.** Every optimizer is compared at its *best candidate*: the "
+        "actually evaluated candidate point with the lowest measured energy within the "
+        "1,000-execution budget (COBYLA: every evaluated point; Adam: start and iterates, "
+        "not its finite-difference probes; SPSA: start and iterates, each measured at its "
+        "own parameters and charged to the budget, not its probe or calibration pairs). "
+        "Exact probabilities, the final 8,192-shot sampling and the decoded route all refer "
+        "to that point. The native returned point is reported separately (exact metrics and "
+        "a second sampling).",
         "",
         "## Decision",
         "",
+        "- " + _decision_line("Optimizer (p = 2, Aer, 10 seeds)", opt),
     ]
-    if opt["winner"]:
-        lines.append(
-            f"- **Optimizer: {opt['winner']}**, decided at step “{opt['decided_at']}” of the "
-            "pre-registered procedure (p = 2, pooled set of 25 paired blocks)."
-        )
-    else:
-        lines.append(
-            f"- **Optimizer: no decision** — {opt.get('reason') or opt['status']}."
-        )
     decision = sim["decision"]
     if decision["winner"]:
         lines.append(
-            f"- **Simulator: {SIMULATOR_LABELS[decision['winner']]}** — {decision['reason']} "
-            f"(median Reference/Aer time ratio {_fmt(decision['median_ratio_reference_over_aer'], 2)}, "
-            f"95 % CI {_fmt(decision['ratio_ci95'][0], 2)}–{_fmt(decision['ratio_ci95'][1], 2)})."
+            f"- Simulator: **{SIMULATOR_LABELS[decision['winner']]}** — {decision['reason']} "
+            f"(median Reference/Aer time ratio "
+            f"{_fmt(decision['median_ratio_reference_over_aer'], 2)}, 95 % CI "
+            f"{_fmt(decision['ratio_ci95'][0], 2)}–{_fmt(decision['ratio_ci95'][1], 2)})."
         )
     else:
-        lines.append(f"- **Simulator: no decision** — {decision['status']}.")
-    if opt["winner"] and decision["winner"]:
-        lines.append(
-            f"- **Combination: {opt['winner']} + {SIMULATOR_LABELS[decision['winner']]}.** "
-            f"Interaction check: {summary['interaction']}"
-        )
+        lines.append(f"- Simulator: no decision — {decision['status']}.")
     lines += [
+        "",
+        "Primary statistics (log10 enrichment of exact P(optimal), seeds as blocks):",
+        "",
+    ]
+    primary_step = next((s for s in opt["steps"] if s["step"].startswith("1 ")), None)
+    if primary_step:
+        fr = primary_step["friedman"]
+        lines.append(
+            f"- Friedman test: statistic {_fmt(fr['statistic'])}, p = {_fmt(fr['p'], 4)} "
+            f"({fr['blocks']} seeds)."
+        )
+        lines.append("- Pairwise Wilcoxon signed-rank tests, Holm-corrected:")
+        lines += _pair_lines(primary_step)
+    lines += [
+        "",
+        "With 10 seeds the smallest possible two-sided Wilcoxon p-value is about 0.002, so "
+        "only consistent differences across nearly all seeds can be significant.",
+        "",
+        "Supporting evidence (does not override the decision):",
+        "",
+        "- " + _decision_line("Same procedure at p = 1 (Aer)", sel["p1"]),
+        "- "
+        + _decision_line("Same procedure on Reference (p = 2)", sel["reference_p2"]),
+        "- "
+        + _decision_line(
+            "Same procedure at the native returned points (p = 2, Aer)",
+            sel["returned_p2"],
+        ),
         "",
         "The full trail of every step, with test statistics, is in `selection.json`.",
         "",
-    ]
-
-    lines += [
         "## Optimizers",
         "",
         markdown_table(summary["optimizer_table"], OPTIMIZER_COLUMNS),
         "",
-    ]
-    lines += [
-        "Pooled set: Aer runs of I1 (seeds 0–4) and I2–I5 (seeds 0–4). “× random guess” = "
-        "exact P(optimal) divided by the probability of guessing the optimum uniformly.",
+        "Exact metrics at the best candidate unless marked “returned point”. “× random "
+        "guess” = exact P(optimal) divided by the probability of guessing the optimum "
+        "uniformly. “Seeds won” counts the seeds where an optimizer had the highest "
+        "P(optimal) (ties credit each tied optimizer).",
         "",
         "![Optimizer performance](figures/1_optimizer_performance.png)",
         "",
         "![Optimization convergence](figures/2_optimization_convergence.png)",
         "",
-    ]
-    lines += [
         "## Simulators",
         "",
         markdown_table(summary["simulator_table"], SIMULATOR_COLUMNS),
         "",
-    ]
-    lines += [_stage_a_text(sim), ""]
-    lines += [
+        _stage_a_text(sim),
+        "",
         f"Paired Stage B runs whose final angles differ by more than 1e-6 between the "
         f"simulators: {sim['divergent_pairs']} of {len(sim['pairs'])} (floating-point path "
         "divergence; counts are never compared because the samplers use different random "
@@ -1008,35 +1104,28 @@ def report_markdown(config, summary) -> str:
         "",
         "![Simulator runtime](figures/3_simulator_runtime.png)",
         "",
+        "## p = 1 versus p = 2 (Aer)",
+        "",
     ]
-
-    lines += ["## p = 1 versus p = 2", ""]
     for row in summary["depth_comparison"]:
         lines.append(
             f"- {row['optimizer']}: median exact P(optimal) {_fmt(row['median_p1_percent'], 4)} % "
             f"(p = 1) vs {_fmt(row['median_p2_percent'], 4)} % (p = 2); p = 2 higher in "
-            f"{row['p2_better_blocks']} of {row['blocks']} blocks, Wilcoxon p = {_fmt(row['p'], 4)}."
+            f"{row['p2_better_seeds']} of {row['seeds']} seeds, Wilcoxon p = {_fmt(row['p'], 4)}."
         )
-    p1 = summary["selection"]["p1"]
-    lines.append(
-        f"- The same procedure at p = 1 selects {p1['winner'] or 'nothing'} ({p1['status']})."
-    )
-    lines.append("")
-
-    lines += ["## Consistency across instances and seeds", ""]
-    for row in summary["per_instance"]:
-        medians = ", ".join(f"{o} {_fmt(row[o], 4)} %" for o in OPTIMIZERS)
-        lines.append(
-            f"- {row['instance']} (p = 2): {medians}; highest median: {row['leader']}."
+    lines += ["", "## Consistency across seeds (p = 2, Aer)", ""]
+    for o, d in summary["descriptive_p2"].items():
+        cps = ", ".join(
+            f"{b}: {_fmt(v, 4)} %"
+            for b, v in d["checkpoints_median_p_optimal_percent"].items()
         )
-    primary = summary["primary_only"]
-    if "leader" in primary:
         lines.append(
-            f"- Primary instance alone (I1, 10 seeds, Aer, p = 2): leader {primary['leader']}; "
-            f"candidates kept: {', '.join(primary['kept'])}."
+            f"- {o}: highest P(optimal) in {d['seeds_with_highest_p_optimal']} of "
+            f"{d['seeds_compared']} seeds; worst seed {_fmt(d['worst_seed_p_optimal_percent'], 4)} %, "
+            f"IQR {_fmt(d['iqr_p_optimal_percent'], 4)} points; median best-so-far at "
+            f"checkpoints {cps}."
         )
     lines.append("")
-
     if summary["stage_d"]:
         lines += ["## Adam: parameter shift vs finite differences (Stage D)", ""]
         for row in summary["stage_d"]:
@@ -1047,14 +1136,19 @@ def report_markdown(config, summary) -> str:
                 f"({_fmt(row['cost_ratio'], 1)}× more for parameter shift)."
             )
         lines.append("")
-
     lines += ["## Limitations and unexpected results", ""]
     lines += [f"- {note}" for note in summary["notes"]]
     lines += [
+        f"- {SCOPE_NOTE}",
+        "- 10 seeds per comparison: modest statistical power; non-significant differences "
+        "are not evidence of equivalence.",
         "- One computer, sequential runs: absolute times do not transfer to other machines.",
         "- Noise-free simulation only; a noisy device could change the ranking.",
         "- Default optimizer settings (pre-registered, not tuned).",
-        "- 5 instances of 5 locations: the conclusions are about this problem size.",
+        "- The best candidate is chosen by its measured (noise-free) energy, not by P(optimal); "
+        "a lower energy does not guarantee a higher P(optimal).",
+        "- SPSA pays one extra execution per step to measure its iterate, so it takes fewer "
+        "steps (329) within the budget than it would without that measurement.",
         "",
     ]
     return "\n".join(lines)
@@ -1065,7 +1159,8 @@ def _notes(config, records, summary) -> list[str]:
     failed = [r["run_id"] for r in records if r["status"] == "failed"]
     if failed:
         notes.append(
-            f"{len(failed)} runs failed: {', '.join(failed[:10])}{' …' if len(failed) > 10 else ''}."
+            f"{len(failed)} runs failed: {', '.join(failed[:10])}"
+            f"{' …' if len(failed) > 10 else ''}."
         )
     pending = [
         r["run_id"] for r in records if r["status"] not in ("completed", "failed")
@@ -1074,31 +1169,42 @@ def _notes(config, records, summary) -> list[str]:
         notes.append(
             f"{len(pending)} planned runs are not completed; results are partial."
         )
-    below = [
-        r["run_id"]
-        for r in completed(records)
-        if p_optimal(r) < r["exact"]["returned"]["uniform_p_optimal"]
-    ]
-    if below:
-        notes.append(f"{len(below)} runs ended with P(optimal) below random guessing.")
-    p1, p2 = summary["selection"]["p1"]["winner"], summary["selection"]["p2"]["winner"]
-    if p1 and p2 and p1 != p2:
-        notes.append(f"p = 1 selects {p1}, p = 2 selects {p2} (p = 2 decides).")
-    leaders = {row["leader"] for row in summary["per_instance"] if row["leader"]}
-    if p2 and leaders - {p2}:
+    main = [r for r in completed(records) if r["stage"] == "B"]
+    zero = [r["run_id"] for r in main if p_optimal(r) == 0]
+    if zero:
         notes.append(
-            "Not every instance has the selected optimizer as its highest median: "
-            + ", ".join(
-                f"{row['instance']}: {row['leader']}" for row in summary["per_instance"]
-            )
-            + "."
+            f"{len(zero)} Stage B runs have exact P(optimal) = 0 at the best candidate; they "
+            "are kept in every table, test and graph (log-scale values use a floor of "
+            f"{config['selection_protocol']['log_floor']:g})."
         )
-    if (
-        summary["primary_only"].get("leader")
-        and p2
-        and summary["primary_only"]["leader"] != p2
-    ):
-        notes.append(f"On I1 alone the leader is {summary['primary_only']['leader']}.")
+    below = [r["run_id"] for r in main if p_optimal(r) < exact(r)["uniform_p_optimal"]]
+    if below:
+        notes.append(f"{len(below)} Stage B runs ended below random guessing.")
+    worse = [r["run_id"] for r in main if p_optimal(r, NATIVE_POINT) < p_optimal(r)]
+    if worse:
+        notes.append(
+            f"{len(worse)} Stage B runs returned a point with lower P(optimal) than their "
+            "best candidate."
+        )
+    primary, p1 = (
+        summary["selection"]["primary"]["winner"],
+        summary["selection"]["p1"]["winner"],
+    )
+    ref = summary["selection"]["reference_p2"]["winner"]
+    native = summary["selection"]["returned_p2"]["winner"]
+    if p1 != primary:
+        notes.append(
+            f"p = 1 gives {p1 or 'no winner'}; p = 2 gives {primary or 'no winner'} (p = 2 decides)."
+        )
+    if ref != primary:
+        notes.append(
+            f"Reference runs give {ref or 'no winner'}; Aer runs give {primary or 'no winner'}."
+        )
+    if native != primary:
+        notes.append(
+            f"At the native returned points the procedure gives {native or 'no winner'} "
+            f"instead of {primary or 'no winner'}."
+        )
     for row in summary["stage_d"]:
         if row["max_abs_angle_difference"] > 1e-3:
             notes.append(
@@ -1110,10 +1216,25 @@ def _notes(config, records, summary) -> list[str]:
         notes.append(
             f"{stage_a['sampler_tests_failed']} Stage A sampler tests fell below alpha."
         )
-    notes.append(
-        "Checkpoints 100–500 assume the optimizers' paths do not depend on the budget; the "
-        "pilot checks this for COBYLA (pilot_check.json in the pilot directory)."
+    check = summary.get("checkpoint_check", "not run")
+    base = (
+        "Checkpoints 100–500 are read from the 1,000-execution runs, which assumes an "
+        "optimizer's first evaluations do not depend on the budget (verified for COBYLA by "
+        "the pilot, first 100 evaluations)."
     )
+    if check == "passed":
+        notes.append(
+            base
+            + " The I1 checkpoint check (Aer, seed 0, budgets 100 vs 250, all three "
+            "optimizers, p = 1 and 2) passed."
+        )
+    else:
+        notes.append(
+            base
+            + f" The I1 checkpoint check is {check}: for SPSA and Adam the assumption "
+            "rests on the code and on toy-problem tests only, so Figure 2 and the checkpoint "
+            "medians are provisional. Run `checkpoint-check` before interpreting them."
+        )
     return notes
 
 
@@ -1126,7 +1247,8 @@ def analyze(directory: Path) -> dict[str, Any]:
     config, records = bench.load_records(directory)
     if config.get("kind") != bench.BENCHMARK:
         raise ValueError(
-            f"{directory} is a {config.get('kind')} directory; only a benchmark is analyzed."
+            f"{directory} is a {config.get('kind')} directory; only a benchmark is analyzed "
+            "(the pilot is never used for selection)."
         )
     stage_a = None
     if layout.stage_a_file.exists():
@@ -1137,86 +1259,67 @@ def analyze(directory: Path) -> dict[str, Any]:
         ):
             stage_a = stored
 
-    selection = {f"p{p}": select_optimizer(config, records, p) for p in DEPTHS}
-    sims = simulator_analysis(config, records, stage_a)
-
-    primary_runs = {
-        o: [
-            r
-            for r in completed(records)
-            if r["stage"] == "B"
-            and r["simulator"] == AER
-            and r["p"] == 2
-            and r["variant"] == o
-        ]
-        for o in OPTIMIZERS
+    selection = {
+        "primary": select_optimizer(config, records, 2, AER),
+        "p1": select_optimizer(config, records, 1, AER),
+        "reference_p2": select_optimizer(config, records, 2, REFERENCE),
+        "returned_p2": select_optimizer(config, records, 2, AER, NATIVE_POINT),
     }
-    per_instance = []
-    for instance_id in config["instance_order"]:
-        row = {"instance": instance_id}
-        for o in OPTIMIZERS:
-            runs = [
-                r for r in pooled(records, config, 2, o) if r["instance"] == instance_id
-            ]
-            row[o] = _median([100 * p_optimal(r) for r in completed(runs)])
-        present = {o: row[o] for o in OPTIMIZERS if row[o] is not None}
-        row["leader"] = max(present, key=present.get) if present else None
-        per_instance.append(row)
+    sims = simulator_analysis(config, records, stage_a)
 
     depth_comparison = []
     for o in OPTIMIZERS:
-        v1 = by_block(pooled(records, config, 1, o), p_optimal)
-        v2 = by_block(pooled(records, config, 2, o), p_optimal)
-        blocks = sorted(set(v1) & set(v2))
-        diffs = [v2[b] - v1[b] for b in blocks]
+        v1 = by_seed(stage_b(records, 1, AER, o), p_optimal)
+        v2 = by_seed(stage_b(records, 2, AER, o), p_optimal)
+        seeds = sorted(set(v1) & set(v2))
+        diffs = [v2[s] - v1[s] for s in seeds]
         depth_comparison.append(
             {
                 "optimizer": o,
-                "blocks": len(blocks),
-                "median_p1_percent": _median([100 * v1[b] for b in blocks]),
-                "median_p2_percent": _median([100 * v2[b] for b in blocks]),
-                "p2_better_blocks": int(sum(d > 0 for d in diffs)),
+                "seeds": len(seeds),
+                "median_p1_percent": _median([100 * v1[s] for s in seeds]),
+                "median_p2_percent": _median([100 * v2[s] for s in seeds]),
+                "p2_better_seeds": int(sum(d > 0 for d in diffs)),
                 "p": wilcoxon_p(diffs),
             }
         )
-
-    interaction = "not evaluated"
-    winner = selection["p2"]["winner"]
-    if winner:
-        mine = [x for x in sims["pairs"] if x["optimizer"] == winner]
-        if mine:
-            interaction = (
-                f"{len(mine)} Aer/Reference pairs of {winner}; largest final-energy difference "
-                f"{max(x['abs_energy_difference'] for x in mine):.2e}, largest P(optimal) "
-                f"difference {max(x['abs_p_optimal_difference'] for x in mine):.2e}."
-            )
 
     summary: dict[str, Any] = {
         "schema": bench.SCHEMA,
         "benchmark": directory.name,
         "config_fingerprint": config["config_fingerprint"],
+        "scope": SCOPE_NOTE,
+        "comparison_point": PRIMARY_POINT,
         "counts": {
             "planned": len(records),
             "completed": sum(r["status"] == "completed" for r in records),
             "failed": sum(r["status"] == "failed" for r in records),
             "pending": sum(r["status"] not in ("completed", "failed") for r in records),
+            "stage_b_completed": sum(
+                r["status"] == "completed" and r["stage"] == "B" for r in records
+            ),
+            "stage_d_completed": sum(
+                r["status"] == "completed" and r["stage"] == "D" for r in records
+            ),
         },
         "selection": selection,
-        "primary_only": primary_step_only(config, primary_runs),
-        "per_instance": per_instance,
+        "descriptive_p2": descriptive(records, 2, AER),
+        "descriptive_p1": descriptive(records, 1, AER),
         "depth_comparison": depth_comparison,
         "simulators": sims,
-        "interaction": interaction,
         "stage_d": stage_d_analysis(records),
         "optimizer_table": optimizer_table(config, records),
     }
     summary["simulator_table"] = simulator_table(sims)
+    summary["checkpoint_check"] = bench.checkpoint_check_status(directory, config)
     summary["notes"] = _notes(config, records, summary)
     summary["decision"] = {
-        "optimizer": selection["p2"]["winner"],
-        "optimizer_status": selection["p2"]["status"],
+        "optimizer": selection["primary"]["winner"],
+        "optimizer_status": selection["primary"]["status"],
+        "optimizer_decided_at": selection["primary"].get("decided_at"),
         "simulator": sims["decision"]["winner"],
         "simulator_status": sims["decision"]["status"],
+        "scope": SCOPE_NOTE,
     }
 
     out = layout.analysis
@@ -1238,7 +1341,8 @@ def analyze(directory: Path) -> dict[str, Any]:
         + "\n",
     )
     atomic_write_json(
-        out / "selection.json", {"optimizer": selection, "simulator": sims["decision"]}
+        out / "selection.json",
+        {"optimizer": selection, "simulator": sims["decision"], "scope": SCOPE_NOTE},
     )
     summary["figures"] = write_figures(layout.figures, config, records)
     atomic_write_json(out / "summary.json", summary)

@@ -2,7 +2,7 @@
 
 | Folder / file | What it contains |
 |---|---|
-| [`qaoa_benchmark_v2/`](qaoa_benchmark_v2/) | **Benchmark v2** (Phase 6): COBYLA, SPSA and Adam × Aer and Reference, 5 instances, p = 1 and 2, 1,000 circuit executions, 8,192 shots, exact-distribution metrics. Created by the runner; one sub-folder per benchmark (`benchmark_YYYYMMDD_HHMMSS/`) or pilot (`pilot_…/`). Open `analysis/REPORT.md` inside a completed benchmark. How to run it: [`docs/qaoa_benchmark_v2.md`](../docs/qaoa_benchmark_v2.md) |
+| [`qaoa_benchmark_v2/`](qaoa_benchmark_v2/) | **Benchmark v2** (Phase 6): COBYLA, SPSA and Adam × Aer and Reference on one instance (I1, Phnom Penh), p = 1 and 2, seeds 0–9 (120 main runs), 1,000 circuit executions, 8,192 shots, exact-distribution metrics at the best candidate. Created by the runner; one sub-folder per benchmark (`benchmark_YYYYMMDD_HHMMSS/`). The completed pilot (`pilot_…/`) is kept alongside for reference only and is never read by a benchmark's analysis. Open `analysis/REPORT.md` inside a completed benchmark. How to run it: [`docs/qaoa_benchmark_v2.md`](../docs/qaoa_benchmark_v2.md) |
 | [`archive/`](archive/) | Earlier benchmarks, kept unchanged and never mixed with v2 |
 | └─ [`old_benchmark_v1/`](archive/old_benchmark_v1/) | Benchmark v1 (`benchmark_20261202_134734`, 36 runs, formerly `results/QAOA_Benchmark/`). It chose the configuration the web app still uses: **COBYLA + Aer + random initialization**. Open `REPORT.md` |
 | [`circuits/`](circuits/) | Diagrams of the 4-location toy QAOA circuit (p = 1, 2) |

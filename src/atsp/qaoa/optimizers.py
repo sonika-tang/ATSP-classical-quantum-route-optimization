@@ -62,6 +62,16 @@ from atsp.qaoa.gradients import (
     parameter_shift_gradient,
 )
 
+# Why a parameter vector was evaluated (ObjectiveEvaluator.roles; measurement only, it never
+# changes what is evaluated or charged):
+#   CANDIDATE    a point the optimizer proposes as a solution (COBYLA's trial points, the start,
+#                Adam's iterates, SPSA's baseline, its blocking checks and, with
+#                SpsaConfig.evaluate_iterates, every SPSA iterate theta_k)
+#   PROBE        a point evaluated only to estimate a gradient (SPSA's theta +- c_k delta,
+#                Adam's central finite-difference points theta +- h e_i)
+#   CALIBRATION  SPSA's learning-rate calibration pairs at the start point
+CANDIDATE, PROBE, CALIBRATION = "candidate", "probe", "calibration"
+
 # How a run ended (OptimizerRun.termination).
 CONVERGED = "converged"
 MAX_EVALUATIONS = "max_evaluations"  # the shared circuit-execution budget ran out
@@ -135,9 +145,22 @@ class SpsaConfig(_Config):
         False  # reject a step that raises the energy (+1 evaluation per step)
     )
     seed: int | None = None  # perturbation directions; None: derived from the run seed
+    # Measure every new iterate theta_{k+1} once (role CANDIDATE, charged to the budget):
+    # 1 extra execution per step. Measurement only: the value never enters the update, so
+    # the iterates are the same as without it. A step is started only if its 3 executions
+    # (2 probes + the iterate) still fit in the budget. Off by default (original behaviour).
+    evaluate_iterates: bool = False
 
     CALIBRATION_STEPS: ClassVar[int] = 5
     TARGET_MAGNITUDE: ClassVar[float] = 2 * np.pi / 10
+
+    def to_dict(self) -> dict:
+        data = super().to_dict()
+        if (
+            not self.evaluate_iterates
+        ):  # omitted when off: older stored configs unchanged
+            data.pop("evaluate_iterates")
+        return data
 
     def __post_init__(self):
         super().__post_init__()
@@ -235,6 +258,9 @@ class ObjectiveEvaluator:
     max_evaluations: int
     history: list[float] = field(default_factory=list)  # every E(theta), in order
     points: list[np.ndarray] = field(default_factory=list)
+    roles: list[str] = field(
+        default_factory=list
+    )  # CANDIDATE / PROBE / CALIBRATION per point
     objective_evaluations: int = 0
     gradient_evaluations: int = 0
     gradient_circuit_executions: int = 0
@@ -265,13 +291,19 @@ class ObjectiveEvaluator:
                 f"Evaluation budget of {self.max_evaluations} circuit executions reached."
             )
 
-    def _record(self, points: np.ndarray, values: np.ndarray) -> None:
+    def require(self, executions: int) -> None:
+        """Raise BudgetExhausted unless `executions` more circuit executions fit (reserves
+        nothing, counts nothing)."""
+        self._reserve(executions)
+
+    def _record(self, points: np.ndarray, values: np.ndarray, role: str) -> None:
         for point, value in zip(points, values, strict=True):
             self.points.append(np.array(point, dtype=float))
             self.history.append(float(value))
+            self.roles.append(role)
         self.objective_evaluations += len(points)
 
-    def energy(self, params: np.ndarray) -> float:
+    def energy(self, params: np.ndarray, role: str = CANDIDATE) -> float:
         params = check_params(self.circuit, params)
         self._reserve(1)
         started = time.perf_counter()
@@ -279,10 +311,10 @@ class ObjectiveEvaluator:
         self.estimator_time_s += time.perf_counter() - started
         self.primitive_calls += 1
         value = float(np.asarray(result[0].data.evs).reshape(-1)[0])
-        self._record(params[None, :], np.array([value]))
+        self._record(params[None, :], np.array([value]), role)
         return value
 
-    def energies(self, points: np.ndarray) -> np.ndarray:
+    def energies(self, points: np.ndarray, role: str = CANDIDATE) -> np.ndarray:
         """E at several parameter vectors in ONE primitive call."""
         points = np.asarray(points, dtype=float)
         for point in points:
@@ -293,7 +325,7 @@ class ObjectiveEvaluator:
         self.estimator_time_s += time.perf_counter() - started
         self.primitive_calls += 1
         values = np.asarray(result[0].data.evs, dtype=float).reshape(-1)
-        self._record(points, values)
+        self._record(points, values, role)
         return values
 
     def gradient(self, params: np.ndarray, method: str, step: float) -> np.ndarray:
@@ -311,7 +343,9 @@ class ObjectiveEvaluator:
             self.primitive_calls += 1
             self.gradient_circuit_executions += executions
         elif method == FINITE_DIFFERENCE:
-            grad, _ = finite_difference_gradient(self.energies, params, step)
+            grad, _ = finite_difference_gradient(
+                lambda points: self.energies(points, role=PROBE), params, step
+            )
         else:
             raise ValueError(f"Unknown gradient method {method!r}.")
         self.gradient_evaluations += 1
@@ -425,7 +459,7 @@ def run_spsa(cfg: SpsaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
             for _ in range(SpsaConfig.CALIBRATION_STEPS):
                 delta = rng.choice([-1.0, 1.0], size=n)
                 plus, minus = ev.energies(
-                    np.stack([theta + c * delta, theta - c * delta])
+                    np.stack([theta + c * delta, theta - c * delta]), role=CALIBRATION
                 )
                 magnitudes.append(abs(plus - minus) / (2 * c))
             mean = float(np.mean(magnitudes))
@@ -434,12 +468,15 @@ def run_spsa(cfg: SpsaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
                 if mean > 0
                 else 0.1
             )
+        measure_iterates = cfg.evaluate_iterates and not cfg.blocking
         for k in range(1, cfg.maxiter + 1):
+            if measure_iterates:
+                ev.require(3)  # 2 probes + the new iterate; never a half-paid step
             a_k = a / (k + A) ** alpha
             c_k = c / k**gamma
             delta = rng.choice([-1.0, 1.0], size=n)  # Rademacher directions
             plus, minus = ev.energies(
-                np.stack([theta + c_k * delta, theta - c_k * delta])
+                np.stack([theta + c_k * delta, theta - c_k * delta]), role=PROBE
             )
             ev.record_gradient_estimate()  # one stochastic gradient ESTIMATE
             with np.errstate(invalid="ignore"):  # non-finite values are rejected below
@@ -457,6 +494,10 @@ def run_spsa(cfg: SpsaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
                 current = value
             theta = candidate
             done = k
+            if measure_iterates:
+                ev.energy(
+                    theta
+                )  # the actual iterate, role CANDIDATE (not used by SPSA)
     except BudgetExhausted:
         return _budget_outcome(ev, theta, done)
     return Outcome(

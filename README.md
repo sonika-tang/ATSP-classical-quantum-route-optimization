@@ -212,20 +212,24 @@ over an existing result.
 |---|---|---|
 | `results/brute_force_toy.csv`, `brute_force_real.csv` | `bruteforce.save_results_csv` | every tour ranked by distance |
 | `results/circuits/` | `python -m atsp.qaoa.draw_circuits` | toy QAOA circuit diagrams (needs `pylatexenc`) |
-| **`results/qaoa_benchmark_v2/`** (open `analysis/REPORT.md` of a completed benchmark) | `python -m atsp.experiments.optimizer_simulator_benchmark_v2` | **Benchmark v2**: 3 optimizers × 2 simulators × 5 instances × p = 1, 2; 1,000 circuit executions; exact-distribution metrics |
+| **`results/qaoa_benchmark_v2/`** (open `analysis/REPORT.md` of a completed benchmark) | `python -m atsp.experiments.optimizer_simulator_benchmark_v2` | **Benchmark v2**: one instance (I1, Phnom Penh); 3 optimizers × 2 simulators × p = 1, 2 × 10 seeds = 120 runs; 1,000 circuit executions; exact-distribution metrics at the best candidate |
 | `results/archive/old_benchmark_v1/` (open `REPORT.md`) | `python -m atsp.experiments.optimizer_simulator_benchmark` | archived 36-run v1 benchmark that selected the web app's current configuration |
 
 `results/README.md` explains every folder. Benchmark v2 is run by hand, stage by stage; the
 commands, the expected outputs and the analysis are described in
 [`docs/qaoa_benchmark_v2.md`](docs/qaoa_benchmark_v2.md). In short:
 
-```bash
+```powershell
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances status
-python -m atsp.experiments.optimizer_simulator_benchmark_v2 pilot
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 create
-python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage A   # then B, C, D
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage A
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 checkpoint-check latest
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage B   # then D
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 analyze latest
 ```
+
+The pilot has already been run; its folder is kept for reference only and is never used for
+selection. Results apply to the I1 instance only.
 
 The v1 benchmark is archived unchanged (`REPORT.md`, `charts/`, `supporting_data/`); v2 never
 reads or extends it. Do not run the v1 `--resume` or `--analyze` on the archive folder (both

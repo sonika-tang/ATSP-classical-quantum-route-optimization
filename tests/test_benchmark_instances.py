@@ -1,16 +1,21 @@
-"""atsp.experiments.benchmark_instances: the 5-instance registry, the seeded synthetic
-generators and the one-request OSRM fetch. Everything is written to tmp_path; the network is
-replaced by a fake (tests must never call the OSRM server)."""
+"""atsp.experiments.benchmark_instances: the single-instance registry (I1, the Phnom Penh OSRM
+matrix), its validation, and the seeded generators that keep the retired I4 / I5 files
+verifiable. Nothing here uses the network; generated files go to tmp_path only."""
 
 import json
+import shutil
 
 import numpy as np
 import pytest
 
 from atsp import data_fetch
 from atsp.bruteforce import solve_brute_force
-from atsp.core import load_matrix
+from atsp.core import PHNOM_PENH_MATRIX_PATH, PHNOM_PENH_META_PATH, load_matrix
 from atsp.experiments import benchmark_instances as reg
+
+needs_i1 = pytest.mark.skipif(
+    not PHNOM_PENH_MATRIX_PATH.exists(), reason="data/phnom_penh_matrix.csv not present"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -40,98 +45,62 @@ def sorted_costs(matrix):
 # ---------------------------------------------------------------- registry
 
 
-def test_registry_has_five_instances_with_i1_primary():
-    ids = [spec.id for spec in reg.INSTANCES]
-    assert ids == ["I1", "I2", "I3", "I4", "I5"]
+def test_only_i1_is_active():
+    assert [spec.id for spec in reg.INSTANCES] == ["I1"]
     assert reg.PRIMARY_INSTANCE == "I1"
-    kinds = {spec.id: spec.kind for spec in reg.INSTANCES}
-    assert kinds == {
-        "I1": "real",
-        "I2": "real",
-        "I3": "real",
-        "I4": "synthetic",
-        "I5": "synthetic",
-    }
-    assert reg.instance_by_id("I5").generator == "near_tie"
-    with pytest.raises(KeyError):
-        reg.instance_by_id("I9")
+    i1 = reg.instance_by_id("I1")
+    assert i1.kind == reg.REAL
+    assert i1.matrix_path == PHNOM_PENH_MATRIX_PATH
+    assert i1.meta_path == PHNOM_PENH_META_PATH
+    for retired in ("I2", "I3", "I4", "I5"):
+        with pytest.raises(KeyError):
+            reg.instance_by_id(retired)
 
 
-def test_registry_paths_are_distinct():
-    paths = [spec.matrix_path for spec in reg.INSTANCES]
-    assert len(set(paths)) == 5
+def test_retired_instances_are_not_active():
+    assert [spec.id for spec in reg.RETIRED_INSTANCES] == ["I4", "I5"]
+    active = {spec.matrix_path for spec in reg.INSTANCES}
+    assert not active & {spec.matrix_path for spec in reg.RETIRED_INSTANCES}
+    assert not hasattr(reg, "fetch_instance")  # no network path remains
 
 
-# --------------------------------------------------------------- generators
-
-
-def test_road_like_is_deterministic_and_asymmetric():
-    a, details_a = reg.generate_road_like(4001)
-    b, details_b = reg.generate_road_like(4001)
-    np.testing.assert_array_equal(a, b)
-    assert details_a == details_b
-    assert a.shape == (5, 5)
-    assert np.all(np.diag(a) == 0)
-    off = a[~np.eye(5, dtype=bool)]
-    assert np.all(off > 0)
-    assert not np.allclose(a, a.T)
-    np.testing.assert_array_equal(a, np.round(a, reg.DECIMALS))
-    assert not np.array_equal(a, reg.generate_road_like(4002)[0])
-
-
-def test_near_tie_has_a_unique_optimum_within_one_percent():
-    matrix, details = reg.generate_near_tie(5001)
-    costs = sorted_costs(matrix)
-    gap = (costs[1] - costs[0]) / costs[0]
-    assert 0 < gap <= reg.NEAR_TIE_MAX_GAP
-    assert details["second_best_gap"] == pytest.approx(gap)
-    np.testing.assert_array_equal(matrix, reg.generate_near_tie(5001)[0])
-
-
-# ------------------------------------------------------------ generate_instance
-
-
-def test_generate_writes_then_verifies_and_never_overwrites(tmp_path):
-    spec = synthetic_spec(tmp_path)
-    assert "wrote" in reg.generate_instance(spec)
-    expected, _ = reg.generate_road_like(4001)
-    np.testing.assert_array_equal(load_matrix(spec.matrix_path), expected)
-    meta = json.loads(spec.meta_path.read_text("utf-8"))
-    assert meta["seed"] == 4001 and meta["kind"] == "synthetic"
-    assert meta["attribution"] is None
-
-    assert "already exists and matches" in reg.generate_instance(spec)
-
-    other = synthetic_spec(tmp_path, seed=4002)  # same file, different seed
-    before = spec.matrix_path.read_bytes()
-    with pytest.raises(RuntimeError, match="never overwritten"):
-        reg.generate_instance(other)
-    assert spec.matrix_path.read_bytes() == before
-
-
-def test_generate_refuses_a_real_instance(tmp_path):
-    with pytest.raises(ValueError):
-        reg.generate_instance(reg.instance_by_id("I2"))
-
-
-def test_check_and_describe_a_generated_instance(tmp_path):
-    spec = synthetic_spec(tmp_path, generator="near_tie", seed=5001, instance_id="I5")
-    reg.generate_instance(spec)
-    matrix = reg.check_instance(spec)
-    facts = reg.describe_instance(spec, matrix)
-    costs = sorted_costs(matrix)
-    assert facts["optimal_distance"] == pytest.approx(costs[0])
-    assert facts["num_optimal_tours"] == 1
-    assert 0 < facts["second_best_gap_percent"] <= 1.0
+@needs_i1
+def test_i1_is_valid_and_keeps_its_attribution():
+    matrix = reg.check_instance(reg.instance_by_id("I1"))
+    assert matrix.shape == (5, 5)
+    assert not np.allclose(matrix, matrix.T)
+    facts = reg.describe_instance(reg.instance_by_id("I1"), matrix)
+    assert facts["optimal_distance"] == pytest.approx(sorted_costs(matrix)[0])
+    assert facts["attribution"] == reg.OSM_ATTRIBUTION
     assert facts["uniform_p_valid"] == pytest.approx(24 / 2**16)
-    assert facts["uniform_p_optimal"] == pytest.approx(1 / 2**16)
-    assert facts["penalty"]["penalty_weight"] > 0
-    assert len(facts["sha256"]) == 64
+    assert [row["status"] for row in reg.instance_status()] == ["ready"]
+
+
+@needs_i1
+def test_i1_check_reads_but_never_writes():
+    before = (PHNOM_PENH_MATRIX_PATH.read_bytes(), PHNOM_PENH_META_PATH.read_bytes())
+    reg.check_instance(reg.instance_by_id("I1"))
+    reg.instance_status()
+    after = (PHNOM_PENH_MATRIX_PATH.read_bytes(), PHNOM_PENH_META_PATH.read_bytes())
+    assert before == after
+
+
+@needs_i1
+def test_a_real_instance_without_attribution_is_rejected(tmp_path):
+    spec = reg.InstanceSpec(
+        "I1", reg.REAL, "copy", tmp_path / "m.csv", tmp_path / "m.meta.json"
+    )
+    shutil.copyfile(PHNOM_PENH_MATRIX_PATH, spec.matrix_path)
+    meta = json.loads(PHNOM_PENH_META_PATH.read_text("utf-8"))
+    meta["attribution"] = None
+    spec.meta_path.write_text(json.dumps(meta), "utf-8")
+    with pytest.raises(ValueError, match="attribution"):
+        reg.check_instance(spec)
 
 
 def test_check_rejects_missing_and_symmetric(tmp_path):
     spec = synthetic_spec(tmp_path)
-    with pytest.raises(FileNotFoundError, match="instances generate"):
+    with pytest.raises(FileNotFoundError, match="missing"):
         reg.check_instance(spec)
     symmetric = np.array(
         [
@@ -153,89 +122,49 @@ def test_instance_status_reports_missing_files(tmp_path):
     assert rows[0]["status"] == "missing/invalid"
 
 
-# ------------------------------------------------------------------- fetch
-
-LOCATIONS = "name,lat,lon\nS,11.60,104.90\nA,11.57,104.92\nB,11.56,104.93\nC,11.55,104.91\nD,11.58,104.95\n"
-METERS = [
-    [0, 1500, 4200, 3100, 2600],
-    [2300, 0, 1250, 1800, 2900],
-    [3900, 1300, 0, 1700, 2100],
-    [3000, 1900, 1600, 0, 2500],
-    [2700, 2800, 2000, 2400, 0],
-]
+# ------------------------------------------------- retired synthetic files
 
 
-class FakeResponse:
-    status_code = 200
-
-    def __init__(self, payload):
-        self._payload = payload
-        self.text = json.dumps(payload)
-
-    def json(self):
-        return self._payload
-
-
-def real_spec(tmp_path):
-    return reg.InstanceSpec(
-        "I2",
-        reg.REAL,
-        "test real instance",
-        tmp_path / "I2_real.csv",
-        tmp_path / "I2_real.meta.json",
-        locations_path=tmp_path / "I2_locations.csv",
-    )
-
-
-def test_fetch_needs_the_locations_file(tmp_path):
-    with pytest.raises(FileNotFoundError, match="name,lat,lon"):
-        reg.fetch_instance(real_spec(tmp_path))
-
-
-def test_fetch_needs_exactly_five_locations(tmp_path):
-    spec = real_spec(tmp_path)
-    spec.locations_path.write_text(
-        "name,lat,lon\nS,11.6,104.9\nA,11.5,104.9\n", "utf-8"
-    )
-    with pytest.raises(ValueError, match="exactly 5"):
-        reg.fetch_instance(spec)
-
-
-def test_fetch_makes_one_request_and_never_refetches(tmp_path, monkeypatch):
-    spec = real_spec(tmp_path)
-    spec.locations_path.write_text(LOCATIONS, "utf-8")
-    urls = []
-
-    def fake_get(url):
-        urls.append(url)
-        return FakeResponse({"code": "Ok", "distances": METERS})
-
-    monkeypatch.setattr(data_fetch, "http_get", fake_get)
-    assert "fetched" in reg.fetch_instance(spec)
-    assert len(urls) == 1
-    np.testing.assert_allclose(load_matrix(spec.matrix_path), np.array(METERS) / 1000)
-    meta = json.loads(spec.meta_path.read_text("utf-8"))
-    assert meta["attribution"] == reg.OSM_ATTRIBUTION
-    assert meta["license"] == reg.OSM_LICENSE
-    assert meta["instance"] == "I2"
-
+@pytest.mark.parametrize("spec", reg.RETIRED_INSTANCES, ids=lambda s: s.id)
+def test_retired_files_still_match_their_generator(spec):
+    if not spec.matrix_path.exists():
+        pytest.skip(f"{spec.matrix_path.name} not present (never regenerated by tests)")
     before = spec.matrix_path.read_bytes()
-    assert "already exists" in reg.fetch_instance(spec)
-    assert len(urls) == 1
+    assert "already exists and matches" in reg.generate_instance(spec)
     assert spec.matrix_path.read_bytes() == before
 
 
-def test_real_instance_needs_the_attribution(tmp_path, monkeypatch):
-    spec = real_spec(tmp_path)
-    spec.locations_path.write_text(LOCATIONS, "utf-8")
-    monkeypatch.setattr(
-        data_fetch,
-        "http_get",
-        lambda url: FakeResponse({"code": "Ok", "distances": METERS}),
-    )
-    reg.fetch_instance(spec)
-    meta = json.loads(spec.meta_path.read_text("utf-8"))
-    meta["attribution"] = None
-    spec.meta_path.write_text(json.dumps(meta), "utf-8")
-    with pytest.raises(ValueError, match="attribution"):
-        reg.check_instance(spec)
+def test_road_like_is_deterministic_and_asymmetric():
+    a, details_a = reg.generate_road_like(4001)
+    b, details_b = reg.generate_road_like(4001)
+    np.testing.assert_array_equal(a, b)
+    assert details_a == details_b
+    assert a.shape == (5, 5)
+    assert np.all(np.diag(a) == 0)
+    assert np.all(a[~np.eye(5, dtype=bool)] > 0)
+    assert not np.allclose(a, a.T)
+    assert not np.array_equal(a, reg.generate_road_like(4002)[0])
+
+
+def test_near_tie_has_a_unique_optimum_within_one_percent():
+    matrix, details = reg.generate_near_tie(5001)
+    costs = sorted_costs(matrix)
+    gap = (costs[1] - costs[0]) / costs[0]
+    assert 0 < gap <= reg.NEAR_TIE_MAX_GAP
+    assert details["second_best_gap"] == pytest.approx(gap)
+
+
+def test_generate_writes_then_verifies_and_never_overwrites(tmp_path):
+    spec = synthetic_spec(tmp_path)
+    assert "wrote" in reg.generate_instance(spec)
+    assert "already exists and matches" in reg.generate_instance(spec)
+    other = synthetic_spec(tmp_path, seed=4002)  # same file, different seed
+    before = spec.matrix_path.read_bytes()
+    with pytest.raises(RuntimeError, match="never overwritten"):
+        reg.generate_instance(other)
+    assert spec.matrix_path.read_bytes() == before
+
+
+def test_generate_refuses_a_real_instance():
+    with pytest.raises(ValueError):
+        reg.generate_instance(reg.instance_by_id("I1"))

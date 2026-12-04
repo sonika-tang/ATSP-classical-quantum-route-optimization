@@ -1,0 +1,700 @@
+{
+  "run_id": "B_I1_COBYLA_aer_p1_s00",
+  "stage": "B",
+  "instance": "I1",
+  "optimizer": "COBYLA",
+  "variant": "COBYLA",
+  "simulator": "aer",
+  "p": 1,
+  "seed": 0,
+  "budget": 1000,
+  "sampler_seed": 3141116543,
+  "checkpoints": [
+    {
+      "budget": 100,
+      "candidates_available": 48,
+      "reached": false,
+      "candidate_index": 46,
+      "candidate_kind": "measured",
+      "best_energy": 179.80934279764267,
+      "p_optimal": 0.0010231471773054603,
+      "p_valid": 0.02297010763998816,
+      "optimal_enrichment": 67.05297341189065,
+      "valid_enrichment": 62.723707262261,
+      "conditional_distance_ratio": 1.1616317452542708
+    },
+    {
+      "budget": 250,
+      "candidates_available": 48,
+      "reached": false,
+      "candidate_index": 46,
+      "candidate_kind": "measured",
+      "best_energy": 179.80934279764267,
+      "p_optimal": 0.0010231471773054603,
+      "p_valid": 0.02297010763998816,
+      "optimal_enrichment": 67.05297341189065,
+      "valid_enrichment": 62.723707262261,
+      "conditional_distance_ratio": 1.1616317452542708
+    },
+    {
+      "budget": 500,
+      "candidates_available": 48,
+      "reached": false,
+      "candidate_index": 46,
+      "candidate_kind": "measured",
+      "best_energy": 179.80934279764267,
+      "p_optimal": 0.0010231471773054603,
+      "p_valid": 0.02297010763998816,
+      "optimal_enrichment": 67.05297341189065,
+      "valid_enrichment": 62.723707262261,
+      "conditional_distance_ratio": 1.1616317452542708
+    },
+    {
+      "budget": 1000,
+      "candidates_available": 48,
+      "reached": false,
+      "candidate_index": 46,
+      "candidate_kind": "measured",
+      "best_energy": 179.80934279764267,
+      "p_optimal": 0.0010231471773054603,
+      "p_valid": 0.02297010763998816,
+      "optimal_enrichment": 67.05297341189065,
+      "valid_enrichment": 62.723707262261,
+      "conditional_distance_ratio": 1.1616317452542708
+    }
+  ],
+  "gradient": null,
+  "adam_steps": null,
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/2",
+  "status": "completed",
+  "instance_sha256": "c77786ed3c4f4fb423bfd115557b8d39d1fdac5a842fb452a93508565de13feb",
+  "penalty_weight": 36.764375,
+  "shots": 8192,
+  "seeds": {
+    "initial_parameters": 0,
+    "spsa": null,
+    "sampler": 3141116543
+  },
+  "initial_params": {
+    "betas": [
+      2.0010741575072397
+    ],
+    "gammas": [
+      1.6951199159934145
+    ]
+  },
+  "optimizer_config": {
+    "name": "COBYLA",
+    "rhobeg": null,
+    "tol": null
+  },
+  "simulator_config": {
+    "simulator": "aer",
+    "estimator": "qiskit_aer.primitives.EstimatorV2",
+    "sampler": "qiskit_aer.primitives.SamplerV2",
+    "aer_method": "statevector",
+    "sampler_seed": 3141116543,
+    "versions": {
+      "python": "3.11.15",
+      "qiskit": "2.6.2",
+      "qiskit_aer": "0.18.4",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1"
+    },
+    "mode": "ideal_statevector",
+    "method": "statevector",
+    "estimator_precision": 0.0,
+    "shots": 8192,
+    "injected": {
+      "estimator": false,
+      "sampler": false
+    }
+  },
+  "final_params": {
+    "best_candidate": {
+      "betas": [
+        2.66212306282534
+      ],
+      "gammas": [
+        0.4818467863525444
+      ]
+    },
+    "returned": {
+      "betas": [
+        2.66212306282534
+      ],
+      "gammas": [
+        0.4818467863525444
+      ]
+    },
+    "best_evaluated": [
+      2.66212306282534,
+      0.4818467863525444
+    ],
+    "parameter_order": "betas (layer 1..p), then normalized gammas (layer 1..p); best_evaluated is a flat vector in circuit.parameters order"
+  },
+  "candidate_selection": {
+    "rule": "every evaluated point (all are candidates)",
+    "candidates": 48,
+    "chosen_index": 46,
+    "kind": "measured",
+    "sources": [
+      46
+    ],
+    "paid_by_evaluations": 47,
+    "fallback_to_returned": false
+  },
+  "energies": {
+    "initial": 656.8163404261485,
+    "best_candidate_judged": 179.80934279764267,
+    "best_candidate_exact": 179.80934279764296,
+    "returned": 179.80934279764267,
+    "best_evaluated": 179.80934279764267,
+    "energy_source": "recorded",
+    "uniform_superposition": 712.2374999999997,
+    "energy_progress": 0.7968662202152312,
+    "energy_progress_best_candidate": 0.7968662202152308,
+    "note": "judged = the estimator energy measured (and charged) at the best candidate's own parameter vector; exact = statevector value at the same point, simulation only (equal up to floating point for exact simulators)"
+  },
+  "termination": {
+    "label": "converged",
+    "converged": true,
+    "budget_reached": false,
+    "success": true,
+    "status": 0,
+    "message": "Return from COBYLA because the trust region radius reaches its lower bound.",
+    "iterations": null
+  },
+  "counters": {
+    "budget": 1000,
+    "circuit_executions": 48,
+    "objective_evaluations": 48,
+    "candidate_evaluations": 48,
+    "gradient_probe_evaluations": 0,
+    "calibration_evaluations": 0,
+    "gradient_evaluations": 0,
+    "gradient_circuit_executions": 0,
+    "estimator_primitive_calls": 48,
+    "charged": "circuit_executions = objective_evaluations (candidates + probes + calibration) + gradient_circuit_executions",
+    "uncharged_verification_executions": 0,
+    "uncharged_final_sampling": {
+      "sampler_calls": 2,
+      "shots_per_call": 8192,
+      "at": [
+        "best_candidate (primary)",
+        "returned (secondary)"
+      ]
+    },
+    "sampler_calls": 2,
+    "shots": 8192
+  },
+  "points_used": {
+    "primary_comparison": "best_candidate",
+    "exact_probabilities": "exact.best_candidate at final_params.best_candidate; exact.returned at final_params.returned",
+    "final_sampling": "sampled at final_params.best_candidate; sampled_returned at final_params.returned",
+    "route_decoding": "sampled.best_route comes from the best-candidate counts (raw_counts: counts); sampled_returned.best_route from counts_returned"
+  },
+  "sampled": {
+    "at": "best_candidate",
+    "valid_rate_percent": 2.08740234375,
+    "optimal_hit_rate": 0.0008544921875,
+    "best_route": "0-2-4-3-1-0",
+    "best_distance": 44.085,
+    "optimality_gap_percent": 0.0,
+    "found_optimum": true,
+    "distinct_bitstrings": 2683
+  },
+  "sampled_returned": {
+    "at": "returned",
+    "valid_rate_percent": 2.08740234375,
+    "optimal_hit_rate": 0.0008544921875,
+    "best_route": "0-2-4-3-1-0",
+    "best_distance": 44.085,
+    "optimality_gap_percent": 0.0,
+    "found_optimum": true,
+    "distinct_bitstrings": 2683
+  },
+  "exact": {
+    "primary": "best_candidate",
+    "best_candidate": {
+      "p_valid": 0.02297010763998816,
+      "p_optimal": 0.0010231471773054603,
+      "conditional_mean_distance_km": 51.21053548953453,
+      "conditional_distance_ratio": 1.1616317452542708,
+      "valid_enrichment": 62.723707262261,
+      "optimal_enrichment": 67.05297341189065,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "num_optimal_tours": 1,
+      "per_shot_budget": {
+        "1024": {
+          "p_any_valid": 0.9999999999536937,
+          "p_optimum_found": 0.649445485986366,
+          "expected_best_gap_percent": 0.5275964650830741
+        },
+        "4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9848984246058033,
+          "expected_best_gap_percent": 0.019460556769335828
+        },
+        "8192": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9997719424206134,
+          "expected_best_gap_percent": 0.0002928154031208386
+        }
+      },
+      "tour_probabilities": [
+        0.0009565415603764608,
+        0.000999968202876107,
+        0.0009894489160440548,
+        0.0010211289292834493,
+        0.000993529514123255,
+        0.0009908263110123057,
+        0.0009145718505213387,
+        0.0009224161578390106,
+        0.0009145364813588061,
+        0.0009853003386717523,
+        0.0009533174889873346,
+        0.0010231471773054603,
+        0.0009300351914480254,
+        0.0009586056108773895,
+        0.0008964542345320601,
+        0.0010011143655388628,
+        0.0009288617003291327,
+        0.000998204830902468,
+        0.0008922344941339862,
+        0.0009165563190610892,
+        0.0009210002924046514,
+        0.0009861767624738743,
+        0.0009198860319271505,
+        0.000956244877960134
+      ]
+    },
+    "returned": {
+      "p_valid": 0.02297010763998816,
+      "p_optimal": 0.0010231471773054603,
+      "conditional_mean_distance_km": 51.21053548953453,
+      "conditional_distance_ratio": 1.1616317452542708,
+      "valid_enrichment": 62.723707262261,
+      "optimal_enrichment": 67.05297341189065,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "num_optimal_tours": 1,
+      "per_shot_budget": {
+        "1024": {
+          "p_any_valid": 0.9999999999536937,
+          "p_optimum_found": 0.649445485986366,
+          "expected_best_gap_percent": 0.5275964650830741
+        },
+        "4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9848984246058033,
+          "expected_best_gap_percent": 0.019460556769335828
+        },
+        "8192": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9997719424206134,
+          "expected_best_gap_percent": 0.0002928154031208386
+        }
+      },
+      "tour_probabilities": [
+        0.0009565415603764608,
+        0.000999968202876107,
+        0.0009894489160440548,
+        0.0010211289292834493,
+        0.000993529514123255,
+        0.0009908263110123057,
+        0.0009145718505213387,
+        0.0009224161578390106,
+        0.0009145364813588061,
+        0.0009853003386717523,
+        0.0009533174889873346,
+        0.0010231471773054603,
+        0.0009300351914480254,
+        0.0009586056108773895,
+        0.0008964542345320601,
+        0.0010011143655388628,
+        0.0009288617003291327,
+        0.000998204830902468,
+        0.0008922344941339862,
+        0.0009165563190610892,
+        0.0009210002924046514,
+        0.0009861767624738743,
+        0.0009198860319271505,
+        0.000956244877960134
+      ]
+    },
+    "best_evaluated": {
+      "p_optimal": 0.0010231471773054603,
+      "p_valid": 0.02297010763998816,
+      "optimal_enrichment": 67.05297341189065,
+      "valid_enrichment": 62.723707262261,
+      "conditional_distance_ratio": 1.1616317452542708
+    },
+    "note": "exact statevector probabilities: simulation only, no sampling noise. best_candidate is the primary comparison point; returned is the optimizer's native answer; best_evaluated includes gradient probes (transparency only)"
+  },
+  "resources": {
+    "qubits": 16,
+    "transpiled_depth": 96,
+    "transpiled_gates": 396,
+    "transpiled_cx": 168,
+    "logical": {
+      "source": "logical",
+      "qubits": 16,
+      "clbits": 0,
+      "depth": 32,
+      "gates": 132,
+      "two_qubit_gates": 84,
+      "measurements": 0,
+      "parameters": 2,
+      "gate_counts": {
+        "rzz": 84,
+        "h": 16,
+        "rz": 16,
+        "rx": 16
+      }
+    }
+  },
+  "timing": {
+    "qaoa_total_s": 5.031696300000476,
+    "phases_s": {
+      "build_s": 0.009502400000201305,
+      "optimize_s": 4.813240600000427,
+      "sample_s": 0.09678709999934654,
+      "score_s": 0.10825929999919026
+    },
+    "optimizer_loop_s": 4.812614500002383,
+    "estimator_s": 4.692899699995905,
+    "exact_analysis_s": 2.987760600000911,
+    "best_candidate_sample_s": 0.07419769999978598,
+    "run_wall_s": 5.031727900000988,
+    "run_cpu_s": 30.9375,
+    "note": "wall-clock time on this computer's simulator, not quantum hardware time; qaoa_total_s excludes the exact analysis; cpu time may exceed wall time (multithreaded simulation)"
+  },
+  "memory": {
+    "before": {
+      "rss_bytes": 162738176,
+      "peak_rss_bytes": 436719616,
+      "scope": "whole process since it started (not this run alone)",
+      "source": "psutil"
+    },
+    "after": {
+      "rss_bytes": 163598336,
+      "peak_rss_bytes": 436719616,
+      "scope": "whole process since it started (not this run alone)",
+      "source": "psutil"
+    }
+  },
+  "energy_history": [
+    656.8163404261485,
+    806.2697553800613,
+    726.8874070967415,
+    1287.6169382819635,
+    909.8453977697286,
+    632.9716556930157,
+    722.6840783664611,
+    651.8360082293619,
+    612.8924099069327,
+    569.4557841664066,
+    458.9132808432001,
+    288.068525685293,
+    284.92571728440714,
+    595.023868011237,
+    340.5343628935067,
+    225.33747164792328,
+    279.0512311598625,
+    194.0518076771852,
+    181.54120926525647,
+    184.80503755092283,
+    190.08786455711402,
+    182.54926799974385,
+    180.3188578424583,
+    179.90227347135777,
+    181.49655459539062,
+    179.8853229739111,
+    180.13265265985757,
+    179.88968524777755,
+    180.02284917504068,
+    179.85463418815573,
+    179.84677211271156,
+    179.88005385826403,
+    179.84059333989563,
+    179.8305198549072,
+    179.8181135404537,
+    179.82422763179247,
+    179.8157442290547,
+    179.81138162033778,
+    179.8103505962526,
+    179.809384973737,
+    179.81102610079876,
+    179.80964944444045,
+    179.8095697430261,
+    179.80939922643296,
+    179.80934982651925,
+    179.80934950414985,
+    179.80934279764267,
+    179.8093603686925
+  ],
+  "evaluated_points": [
+    [
+      2.0010741575072397,
+      1.6951199159934145
+    ],
+    [
+      3.0010741575072397,
+      1.6951199159934145
+    ],
+    [
+      2.0010741575072397,
+      2.6951199159934145
+    ],
+    [
+      1.0956496320102072,
+      1.2706126385193133
+    ],
+    [
+      2.498783694557159,
+      1.647315975470117
+    ],
+    [
+      1.7533555436378836,
+      1.661422908075132
+    ],
+    [
+      1.558896135673871,
+      1.504306586025875
+    ],
+    [
+      1.7219322792280323,
+      1.7003147896679345
+    ],
+    [
+      1.85250054193823,
+      1.648374179707038
+    ],
+    [
+      1.8921185190600913,
+      1.5565568834673225
+    ],
+    [
+      1.960471525678849,
+      1.3685997966464845
+    ],
+    [
+      1.9730535693939335,
+      0.9687977303987576
+    ],
+    [
+      2.379214517265442,
+      0.2795711461580468
+    ],
+    [
+      2.0355091797664198,
+      0.07495775223017337
+    ],
+    [
+      2.4303678657474106,
+      0.19364481178329118
+    ],
+    [
+      2.459226594558929,
+      0.462868902519605
+    ],
+    [
+      2.3471510618922276,
+      0.6285163443274251
+    ],
+    [
+      2.5585055044687595,
+      0.47485631454705174
+    ],
+    [
+      2.653927476900883,
+      0.4449456613083972
+    ],
+    [
+      2.706793590615562,
+      0.5298289577848337
+    ],
+    [
+      2.6891271571201782,
+      0.40943534573025336
+    ],
+    [
+      2.6450498980063473,
+      0.4361457412535734
+    ],
+    [
+      2.645586097726633,
+      0.4685130411685212
+    ],
+    [
+      2.6595730125402866,
+      0.4892341949490323
+    ],
+    [
+      2.6445222181508594,
+      0.5091959981803837
+    ],
+    [
+      2.668897002489449,
+      0.4856198884556755
+    ],
+    [
+      2.6734341626800484,
+      0.49453135171402085
+    ],
+    [
+      2.665920888681623,
+      0.47607301741837404
+    ],
+    [
+      2.6738894489047627,
+      0.4853451544202513
+    ],
+    [
+      2.6665219605135597,
+      0.48640038548498693
+    ],
+    [
+      2.664163184304695,
+      0.48722874216932816
+    ],
+    [
+      2.662882045116266,
+      0.4893755263643211
+    ],
+    [
+      2.6639975129678266,
+      0.48675698692755515
+    ],
+    [
+      2.663443711229056,
+      0.48592433836175153
+    ],
+    [
+      2.6621346790100184,
+      0.4844122422505466
+    ],
+    [
+      2.6601800666637505,
+      0.4839885789693712
+    ],
+    [
+      2.6625127030378195,
+      0.48408498419578716
+    ],
+    [
+      2.662451539892875,
+      0.48308685641353655
+    ],
+    [
+      2.662914545477252,
+      0.4822005010509219
+    ],
+    [
+      2.662108407773812,
+      0.4816087730702646
+    ],
+    [
+      2.661919572027443,
+      0.48062676438349383
+    ],
+    [
+      2.661714975641052,
+      0.48191733612202525
+    ],
+    [
+      2.66205040765063,
+      0.4813655941531873
+    ],
+    [
+      2.6621570435572273,
+      0.4815971730456282
+    ],
+    [
+      2.6620950503208958,
+      0.48170787694734113
+    ],
+    [
+      2.662039880945797,
+      0.48179128162377594
+    ],
+    [
+      2.66212306282534,
+      0.4818467863525444
+    ],
+    [
+      2.6622037219559522,
+      0.4819058973045654
+    ]
+  ],
+  "evaluation_roles": [
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate"
+  ],
+  "software_versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "error": null,
+  "raw_counts_file": "raw_counts/B_I1_COBYLA_aer_p1_s00.json",
+  "raw_counts_sha256": "819a92075ac24230eb96d82683b0ca7859b538b673ecf6b3c35df1efbfe3c643",
+  "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+  "started_at": "2026-12-04T04:13:58+07:00",
+  "finished_at": "2026-12-04T04:14:06+07:00",
+  "record_sha256": "f9e576087ba66183599225aa0692e6ad2ecdc3896e914d28d2975e253a6588e1"
+}

@@ -1,30 +1,30 @@
-"""The five distance matrices of the QAOA benchmark v2: registry, generators and fetching.
+"""The distance matrix of the QAOA benchmark v2: registry and validation.
 
-| id | kind      | source                                                                 |
-|----|-----------|------------------------------------------------------------------------|
-| I1 | real      | data/phnom_penh_matrix.csv (existing; primary instance)                 |
-| I2 | real      | OSRM road distances for data/benchmark_instances/I2_locations.csv       |
-| I3 | real      | OSRM road distances for data/benchmark_instances/I3_locations.csv       |
-| I4 | synthetic | road-like: random points, Euclidean distance x asymmetry factor          |
-| I5 | synthetic | near-tie: second-best tour within 1 % of a unique optimum                |
+ACTIVE (the only instance of the final benchmark):
 
-Every instance has 5 locations (16 qubits), location 0 is the fixed start, distances are in km
-(synthetic: km-like units) rounded to 3 decimals, and the matrix is asymmetric.
+| id | kind | source                                                                       |
+|----|------|------------------------------------------------------------------------------|
+| I1 | real | data/phnom_penh_matrix.csv: 5 locations in Phnom Penh, OSRM road distances    |
 
-Real instances (I2, I3). You choose the five locations and write them to the locations CSV
-(header name,lat,lon; first row = start; the same format as data/locations.csv) BEFORE any
-QAOA result is seen. `fetch_instance` then asks the OSRM demo server once and writes the matrix
-and its metadata. The distances are derived from OpenStreetMap data, © OpenStreetMap
-contributors, available under the Open Database License (ODbL); the metadata keeps that
-attribution and every benchmark report repeats it. Respect the demo server's usage policy: one
-request per instance, never in a loop.
+I1 has 5 locations (16 qubits), location 0 is the fixed start, distances are directed road
+distances in km (rounded to 3 decimals), and the matrix is asymmetric. The distances are derived
+from OpenStreetMap data, © OpenStreetMap contributors, available under the Open Database
+License (ODbL); its metadata keeps that attribution and every benchmark report repeats it. The
+matrix and its metadata are only read and validated here, never rewritten, and no network
+request is ever made.
 
-Synthetic instances (I4, I5) are generated from fixed seeds by `generate_instance`, so anyone can
-regenerate them byte for byte; their metadata records the generator, its parameters, the seed
-and the attempt number.
+RETIRED (not part of the benchmark; kept only so their files stay verifiable). An earlier
+Phase 6.2 design used five instances. Two seeded synthetic matrices were generated for it and
+remain in data/benchmark_instances/ unchanged:
 
-Nothing here overwrites an existing matrix: a file that exists is verified instead (synthetic:
-regenerated and compared; real: loaded and validated).
+| id | kind      | file                                    | generator, seed  |
+|----|-----------|-----------------------------------------|------------------|
+| I4 | synthetic | I4_synthetic_road_like.csv (+ .meta.json) | road_like, 4001 |
+| I5 | synthetic | I5_synthetic_near_tie.csv (+ .meta.json)  | near_tie, 5001  |
+
+The two real instances of that design (I2, I3) were never created. No benchmark stage, plan or
+analysis uses I2-I5. `generate_instance` can still regenerate and compare I4 / I5 byte for byte;
+it never overwrites a file.
 """
 
 import json
@@ -72,7 +72,6 @@ class InstanceSpec:
     description: str
     matrix_path: Path
     meta_path: Path
-    locations_path: Path | None = None  # real instances fetched here
     generator: str | None = None  # synthetic: key of GENERATORS
     seed: int | None = None  # synthetic generator seed
 
@@ -87,32 +86,24 @@ def _spec_paths(stem: str) -> tuple[Path, Path]:
     return INSTANCE_DIR / f"{stem}.csv", INSTANCE_DIR / f"{stem}.meta.json"
 
 
+# The active benchmark: I1 only.
 INSTANCES: tuple[InstanceSpec, ...] = (
     InstanceSpec(
         "I1",
         REAL,
-        "Phnom Penh, 5 locations (existing project matrix; primary instance)",
+        "Phnom Penh, 5 locations, OSRM directed road distances (data/phnom_penh_matrix.csv)",
         PHNOM_PENH_MATRIX_PATH,
         PHNOM_PENH_META_PATH,
     ),
-    InstanceSpec(
-        "I2",
-        REAL,
-        "Real OSRM road distances, second 5-location set (chosen before any result)",
-        *_spec_paths("I2_real"),
-        locations_path=INSTANCE_DIR / "I2_locations.csv",
-    ),
-    InstanceSpec(
-        "I3",
-        REAL,
-        "Real OSRM road distances, third 5-location set (chosen before any result)",
-        *_spec_paths("I3_real"),
-        locations_path=INSTANCE_DIR / "I3_locations.csv",
-    ),
+)
+PRIMARY_INSTANCE = "I1"
+
+# Retired: files kept unchanged for provenance; never part of a benchmark plan or analysis.
+RETIRED_INSTANCES: tuple[InstanceSpec, ...] = (
     InstanceSpec(
         "I4",
         SYNTHETIC,
-        "Synthetic road-like: random points in a 20 km square, Euclidean x U(0.9, 1.3)",
+        "Retired synthetic road-like matrix (not used by the benchmark)",
         *_spec_paths("I4_synthetic_road_like"),
         generator="road_like",
         seed=4001,
@@ -120,13 +111,12 @@ INSTANCES: tuple[InstanceSpec, ...] = (
     InstanceSpec(
         "I5",
         SYNTHETIC,
-        "Synthetic near-tie: road-like, second-best tour within 1 % of a unique optimum",
+        "Retired synthetic near-tie matrix (not used by the benchmark)",
         *_spec_paths("I5_synthetic_near_tie"),
         generator="near_tie",
         seed=5001,
     ),
 )
-PRIMARY_INSTANCE = "I1"
 
 
 def instance_by_id(instance_id: str, instances=INSTANCES) -> InstanceSpec:
@@ -246,38 +236,6 @@ def generate_instance(spec: InstanceSpec) -> str:
     return f"{spec.id}: wrote {spec.relative(spec.matrix_path)}"
 
 
-def fetch_instance(spec: InstanceSpec) -> str:
-    """Fetch a real instance from OSRM (one request), unless its matrix already exists."""
-    from atsp.data_fetch import fetch_matrix, read_locations
-
-    if spec.kind != REAL or spec.locations_path is None:
-        raise ValueError(f"{spec.id} is not a real instance that can be fetched.")
-    if spec.matrix_path.exists():
-        check_instance(spec)
-        return (
-            f"{spec.id}: {spec.relative(spec.matrix_path)} already exists (not fetched)"
-        )
-    if not spec.locations_path.exists():
-        raise FileNotFoundError(
-            f"Write the {NUM_LOCATIONS} locations of {spec.id} to "
-            f"{spec.relative(spec.locations_path)} first (header name,lat,lon; first row "
-            "= the fixed start)."
-        )
-    locations = read_locations(spec.locations_path)
-    if len(locations) != NUM_LOCATIONS:
-        raise ValueError(
-            f"{spec.relative(spec.locations_path)} must list exactly {NUM_LOCATIONS} "
-            f"locations, got {len(locations)}."
-        )
-    spec.matrix_path.parent.mkdir(parents=True, exist_ok=True)
-    fetch_matrix(spec.locations_path, spec.matrix_path, spec.meta_path)
-    meta = json.loads(spec.meta_path.read_text("utf-8"))
-    meta.update({"instance": spec.id, "kind": REAL, "license": OSM_LICENSE})
-    _write_json(spec.meta_path, meta)
-    check_instance(spec)
-    return f"{spec.id}: fetched {spec.relative(spec.matrix_path)}"
-
-
 # ------------------------------------------------------------------- checking
 
 
@@ -285,12 +243,12 @@ def check_instance(spec: InstanceSpec) -> np.ndarray:
     """Load and validate one instance; raise with a clear message if it is not usable."""
     if not spec.matrix_path.exists():
         hint = (
-            "python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances "
-            + ("generate" if spec.kind == SYNTHETIC else f"fetch {spec.id}")
+            "it is the project's existing OSRM matrix (python -m atsp.data_fetch created it)"
+            if spec.kind == REAL
+            else "generate_instance(spec) regenerates it from its seed"
         )
         raise FileNotFoundError(
-            f"Instance {spec.id} is missing: {spec.relative(spec.matrix_path)}. "
-            f"Create it with: {hint}"
+            f"Instance {spec.id} is missing: {spec.relative(spec.matrix_path)}; {hint}."
         )
     matrix = load_matrix(spec.matrix_path)
     validate_distance_matrix(matrix, num_locations=NUM_LOCATIONS)

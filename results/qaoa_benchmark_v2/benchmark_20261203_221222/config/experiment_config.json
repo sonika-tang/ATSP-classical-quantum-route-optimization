@@ -1,0 +1,3447 @@
+{
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/2",
+  "kind": "benchmark",
+  "instances": {
+    "I1": {
+      "id": "I1",
+      "kind": "real",
+      "description": "Phnom Penh, 5 locations, OSRM directed road distances (data/phnom_penh_matrix.csv)",
+      "matrix_path": "data/phnom_penh_matrix.csv",
+      "meta_path": "data/phnom_penh_matrix.meta.json",
+      "sha256": "c77786ed3c4f4fb423bfd115557b8d39d1fdac5a842fb452a93508565de13feb",
+      "locations": [
+        "CADT - Innovation Center",
+        "AEON Mall Sen Sok City",
+        "Chip Mong 271 Mega Mall",
+        "National Olympic Stadium",
+        "Toul Tompong Market"
+      ],
+      "start_location_index": 0,
+      "units": "km",
+      "source": "OSRM demo server, OpenStreetMap data",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "Open Database License (ODbL)",
+      "fetched_at": "2026-11-25T16:27:47+07:00",
+      "generator": null,
+      "generator_seed": null,
+      "generator_attempt": null,
+      "optimal_route": "0-2-4-3-1-0",
+      "optimal_distance": 44.085,
+      "num_optimal_tours": 1,
+      "second_best_gap_percent": 1.2838834070545433,
+      "mean_valid_distance": 51.41725,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "penalty": {
+        "rule": "atsp.qaoa.penalty.analyze_penalty(matrix).suggested_penalty_weight",
+        "penalty_weight": 36.764375,
+        "penalty_weight_bound": 29.4115,
+        "margin": 1.25
+      },
+      "depths": {
+        "p1": {
+          "circuit_scale": 88.2045,
+          "num_parameters": 2,
+          "parameter_names": [
+            "β[0]",
+            "γ[0]"
+          ],
+          "parameter_shift_gates": 116,
+          "pauli_terms": 101,
+          "uniform_superposition_energy": 712.2374999999997,
+          "resources": {
+            "reps": 1,
+            "scale": 88.2045,
+            "transpilation": {
+              "basis_gates": [
+                "cx",
+                "rz",
+                "sx",
+                "x"
+              ],
+              "optimization_level": 1,
+              "seed_transpiler": 0
+            },
+            "logical": {
+              "source": "logical",
+              "qubits": 16,
+              "clbits": 0,
+              "depth": 32,
+              "gates": 132,
+              "two_qubit_gates": 84,
+              "measurements": 0,
+              "parameters": 2,
+              "gate_counts": {
+                "rzz": 84,
+                "h": 16,
+                "rz": 16,
+                "rx": 16
+              }
+            },
+            "transpiled": {
+              "source": "transpiled",
+              "qubits": 16,
+              "clbits": 0,
+              "depth": 96,
+              "gates": 396,
+              "two_qubit_gates": 168,
+              "measurements": 0,
+              "parameters": 2,
+              "gate_counts": {
+                "rz": 180,
+                "cx": 168,
+                "sx": 48
+              }
+            },
+            "measured": {
+              "source": "measured",
+              "qubits": 16,
+              "clbits": 16,
+              "depth": 97,
+              "gates": 412,
+              "two_qubit_gates": 168,
+              "measurements": 16,
+              "parameters": 2,
+              "gate_counts": {
+                "rz": 180,
+                "cx": 168,
+                "sx": 48,
+                "measure": 16
+              }
+            }
+          }
+        },
+        "p2": {
+          "circuit_scale": 88.2045,
+          "num_parameters": 4,
+          "parameter_names": [
+            "β[0]",
+            "β[1]",
+            "γ[0]",
+            "γ[1]"
+          ],
+          "parameter_shift_gates": 232,
+          "pauli_terms": 101,
+          "uniform_superposition_energy": 712.2374999999997,
+          "resources": {
+            "reps": 2,
+            "scale": 88.2045,
+            "transpilation": {
+              "basis_gates": [
+                "cx",
+                "rz",
+                "sx",
+                "x"
+              ],
+              "optimization_level": 1,
+              "seed_transpiler": 0
+            },
+            "logical": {
+              "source": "logical",
+              "qubits": 16,
+              "clbits": 0,
+              "depth": 48,
+              "gates": 248,
+              "two_qubit_gates": 168,
+              "measurements": 0,
+              "parameters": 4,
+              "gate_counts": {
+                "rzz": 168,
+                "rz": 32,
+                "rx": 32,
+                "h": 16
+              }
+            },
+            "transpiled": {
+              "source": "transpiled",
+              "qubits": 16,
+              "clbits": 0,
+              "depth": 144,
+              "gates": 744,
+              "two_qubit_gates": 336,
+              "measurements": 0,
+              "parameters": 4,
+              "gate_counts": {
+                "cx": 336,
+                "rz": 328,
+                "sx": 80
+              }
+            },
+            "measured": {
+              "source": "measured",
+              "qubits": 16,
+              "clbits": 16,
+              "depth": 145,
+              "gates": 760,
+              "two_qubit_gates": 336,
+              "measurements": 16,
+              "parameters": 4,
+              "gate_counts": {
+                "cx": 336,
+                "rz": 328,
+                "sx": 80,
+                "measure": 16
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "instance_order": [
+    "I1"
+  ],
+  "design": {
+    "optimizers": [
+      "COBYLA",
+      "SPSA",
+      "ADAM"
+    ],
+    "simulators": [
+      "aer",
+      "reference"
+    ],
+    "depths": [
+      1,
+      2
+    ],
+    "primary_instance": "I1",
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "restarts": 1,
+    "initialization": "random",
+    "stages": {
+      "A": "simulator equivalence (no optimization), I1, p = 1 and 2",
+      "B": "main comparison: I1, 3 optimizers x 2 simulators x p = 1, 2 x seeds 0-9 = 120 runs",
+      "D": "Adam gradient equivalence: parameter shift vs finite differences, 20 steps, I1, Aer",
+      "P": "pilot: I1, Aer, seed 1000 (separate directory, already run, never used for selection)"
+    },
+    "runs_per_stage": {
+      "B": 120,
+      "D": 8,
+      "P": 0
+    },
+    "scope": "one instance (I1, Phnom Penh OSRM matrix); results do not establish generalization to other road networks",
+    "execution": "sequential, one process, one run at a time; seeded shuffled order within each stage; one warm-up call per simulator before the first run"
+  },
+  "budget": {
+    "circuit_executions_per_run": 1000,
+    "checkpoints": [
+      100,
+      250,
+      500,
+      1000
+    ],
+    "unit": "one exact expectation value of one circuit at one parameter point: objective evaluations (incl. SPSA and finite-difference points) plus parameter-shift circuits; enforced by atsp.qaoa.optimizers.ObjectiveEvaluator",
+    "not_charged": [
+      "final-energy verification when the optimizer never evaluated its own answer (energy_source = 'verified'; at most 1 per run)",
+      "final sampling (1 sampler call, shots = SHOTS)",
+      "exact statevector analysis (simulation only)"
+    ],
+    "cost_per_step": {
+      "COBYLA": "1 per objective evaluation",
+      "SPSA": "1 baseline + 10 calibration (learning_rate None) + 3 per step (2 probes + 1 evaluation of the new iterate); a step starts only if its 3 executions fit: 329 steps, 998 executions at a budget of 1,000",
+      "ADAM_finite_difference": "1 initial + (2P + 1) per step: 5 (p = 1), 9 (p = 2)",
+      "ADAM_parameter_shift": "1 initial + (2G + 1) per step, G = instances[I1].depths[pX].parameter_shift_gates"
+    },
+    "stage_d_budgets": {
+      "p1": {
+        "parameter_shift": 4661,
+        "finite_difference": 101
+      },
+      "p2": {
+        "parameter_shift": 9301,
+        "finite_difference": 181
+      }
+    },
+    "candidate_rule": {
+      "COBYLA": "every evaluated point (all are candidates)",
+      "ADAM": "the start and every iterate (role 'candidate'); the 2P finite-difference probes are excluded",
+      "SPSA": "the start and every iterate theta_k, each measured at its actual parameter vector (SpsaConfig.evaluate_iterates, charged); the probe pairs theta_k +- c_k delta and the calibration pairs are excluded",
+      "selection": "every candidate is an actually evaluated point; the one with the lowest measured energy (first on ties) is the best candidate; its parameters, its measured energy, its exact distribution and the final sampling all refer to that same point"
+    },
+    "checkpoint_rule": "checkpoint b = the best candidate among the points evaluated within the first b circuit executions of the run; candidates, gradient probes and calibration points all occupy executions (one each: COBYLA, SPSA and finite-difference Adam have no other charged circuits). Reading checkpoints from one 1,000-execution run assumes the first b evaluations do not depend on the budget: verified empirically for COBYLA by the pilot (first 100 evaluations, p = 1 and 2); for SPSA and Adam it follows from the code (fixed maxiter, budget-independent random stream, the budget only stops the run) and is checked on I1 by the `checkpoint-check` command (budgets 100 vs 250), which must pass before the checkpoints are interpreted"
+  },
+  "points_used": {
+    "primary_comparison": "best_candidate",
+    "exact_probabilities": "best_candidate (primary) and returned (secondary), each at its own parameter vector",
+    "final_sampling": "best_candidate (primary, record['sampled']); a second sampling at the returned point is kept as secondary (record['sampled_returned'])",
+    "route_decoding": "the counts of the best-candidate sampling"
+  },
+  "shots": 8192,
+  "shot_budgets_for_exact_metrics": [
+    1024,
+    4096,
+    8192
+  ],
+  "restarts": 1,
+  "optimizers": {
+    "COBYLA": {
+      "name": "COBYLA",
+      "rhobeg": null,
+      "tol": null
+    },
+    "SPSA": {
+      "name": "SPSA",
+      "maxiter": 100000,
+      "learning_rate": null,
+      "perturbation": 0.2,
+      "alpha": 0.602,
+      "gamma": 0.101,
+      "stability_constant": 0.0,
+      "blocking": false,
+      "seed": "per run: spsa_seed(seed)",
+      "evaluate_iterates": true
+    },
+    "ADAM": {
+      "name": "ADAM",
+      "maxiter": 100000,
+      "learning_rate": 0.05,
+      "beta1": 0.9,
+      "beta2": 0.999,
+      "epsilon": 1e-08,
+      "tol": 1e-06,
+      "gradient": "finite_difference",
+      "finite_difference_step": 0.0001
+    },
+    "ADAM_stage_d": {
+      "steps": 20,
+      "gradients": [
+        "parameter_shift",
+        "finite_difference"
+      ],
+      "seeds": [
+        0,
+        1
+      ]
+    },
+    "note": "default settings, not tuned (pre-registered)"
+  },
+  "simulators": {
+    "aer": "qiskit_aer.primitives EstimatorV2 / SamplerV2, statevector method, precision 0 (exact expectation values)",
+    "reference": "qiskit.primitives StatevectorEstimator / StatevectorSampler (exact expectation values)"
+  },
+  "seeds": {
+    "initial_parameters": "random_initial_point(circuit, default_rng(seed)); beta ~ U[0.0, 3.141592653589793], normalized gamma ~ U[0, 2 pi]; shared by every optimizer, simulator and instance with the same (seed, p)",
+    "spsa": "int(SeedSequence([seed, 1]).generate_state(1)[0])",
+    "sampler": "int(SeedSequence([seed, 2]).generate_state(1)[0])",
+    "run_order": "SeedSequence([20261203, stage index]).permutation",
+    "gamma_range": [
+      0.0,
+      6.283185307179586
+    ]
+  },
+  "starts": {
+    "seed0_p1": {
+      "seed": 0,
+      "p": 1,
+      "betas": [
+        2.0010741575072397
+      ],
+      "gammas": [
+        1.6951199159934145
+      ]
+    },
+    "seed1_p1": {
+      "seed": 1,
+      "p": 1,
+      "betas": [
+        1.6079350561067187
+      ],
+      "gammas": [
+        5.971939531762716
+      ]
+    },
+    "seed2_p1": {
+      "seed": 2,
+      "p": 1,
+      "betas": [
+        0.8218787590475991
+      ],
+      "gammas": [
+        1.8754751666228542
+      ]
+    },
+    "seed3_p1": {
+      "seed": 3,
+      "p": 1,
+      "betas": [
+        0.2690747942844946
+      ],
+      "gammas": [
+        1.4879242956303682
+      ]
+    },
+    "seed4_p1": {
+      "seed": 4,
+      "p": 1,
+      "betas": [
+        2.9626981331891504
+      ],
+      "gammas": [
+        3.212765766999291
+      ]
+    },
+    "seed5_p1": {
+      "seed": 5,
+      "p": 1,
+      "betas": [
+        2.528991271356791
+      ],
+      "gammas": [
+        5.076441699143409
+      ]
+    },
+    "seed6_p1": {
+      "seed": 6,
+      "p": 1,
+      "betas": [
+        1.690693173008172
+      ],
+      "gammas": [
+        2.1568344855939245
+      ]
+    },
+    "seed7_p1": {
+      "seed": 7,
+      "p": 1,
+      "betas": [
+        1.9637953256775056
+      ],
+      "gammas": [
+        5.637360571650786
+      ]
+    },
+    "seed8_p1": {
+      "seed": 8,
+      "p": 1,
+      "betas": [
+        1.0272137021115593
+      ],
+      "gammas": [
+        6.203243356179496
+      ]
+    },
+    "seed9_p1": {
+      "seed": 9,
+      "p": 1,
+      "betas": [
+        2.7339685059847834
+      ],
+      "gammas": [
+        1.8021256739851832
+      ]
+    },
+    "seed1000_p1": {
+      "seed": 1000,
+      "p": 1,
+      "betas": [
+        1.6379816041089499
+      ],
+      "gammas": [
+        3.7940502209703535
+      ]
+    },
+    "seed10000_p1": {
+      "seed": 10000,
+      "p": 1,
+      "betas": [
+        1.6232307721417354
+      ],
+      "gammas": [
+        2.66218028975568
+      ]
+    },
+    "seed10001_p1": {
+      "seed": 10001,
+      "p": 1,
+      "betas": [
+        2.245630607742855
+      ],
+      "gammas": [
+        3.95507812005653
+      ]
+    },
+    "seed10002_p1": {
+      "seed": 10002,
+      "p": 1,
+      "betas": [
+        1.9954953553110686
+      ],
+      "gammas": [
+        1.5708903763769502
+      ]
+    },
+    "seed10003_p1": {
+      "seed": 10003,
+      "p": 1,
+      "betas": [
+        2.161924261604377
+      ],
+      "gammas": [
+        4.637771596496935
+      ]
+    },
+    "seed10004_p1": {
+      "seed": 10004,
+      "p": 1,
+      "betas": [
+        2.6370611946031417
+      ],
+      "gammas": [
+        1.8976259715830712
+      ]
+    },
+    "seed10005_p1": {
+      "seed": 10005,
+      "p": 1,
+      "betas": [
+        0.6637516750467632
+      ],
+      "gammas": [
+        2.063010168627988
+      ]
+    },
+    "seed10006_p1": {
+      "seed": 10006,
+      "p": 1,
+      "betas": [
+        0.4385045355433889
+      ],
+      "gammas": [
+        4.5005963698447875
+      ]
+    },
+    "seed10007_p1": {
+      "seed": 10007,
+      "p": 1,
+      "betas": [
+        2.5864819048686574
+      ],
+      "gammas": [
+        0.3267104146442047
+      ]
+    },
+    "seed10008_p1": {
+      "seed": 10008,
+      "p": 1,
+      "betas": [
+        1.8107922607445364
+      ],
+      "gammas": [
+        2.839041277386869
+      ]
+    },
+    "seed10009_p1": {
+      "seed": 10009,
+      "p": 1,
+      "betas": [
+        1.640978651895638
+      ],
+      "gammas": [
+        3.526025404544378
+      ]
+    },
+    "seed0_p2": {
+      "seed": 0,
+      "p": 2,
+      "betas": [
+        2.0010741575072397,
+        0.8475599579967072
+      ],
+      "gammas": [
+        0.25744424357926954,
+        0.10384619671527331
+      ]
+    },
+    "seed1_p2": {
+      "seed": 1,
+      "p": 2,
+      "betas": [
+        1.6079350561067187,
+        2.985969765881358
+      ],
+      "gammas": [
+        0.9057815605287021,
+        5.960540267916768
+      ]
+    },
+    "seed2_p2": {
+      "seed": 2,
+      "p": 2,
+      "betas": [
+        0.8218787590475991,
+        0.9377375833114271
+      ],
+      "gammas": [
+        5.115931210029399,
+        0.5775248971188099
+      ]
+    },
+    "seed3_p2": {
+      "seed": 3,
+      "p": 2,
+      "betas": [
+        0.2690747942844946,
+        0.7439621478151841
+      ],
+      "gammas": [
+        5.034555946803014,
+        3.6578319513973883
+      ]
+    },
+    "seed4_p2": {
+      "seed": 4,
+      "p": 2,
+      "betas": [
+        2.9626981331891504,
+        1.6063828834996454
+      ],
+      "gammas": [
+        6.133920107929199,
+        0.5079077176316655
+      ]
+    },
+    "seed5_p2": {
+      "seed": 5,
+      "p": 2,
+      "betas": [
+        2.528991271356791,
+        2.5382208495717045
+      ],
+      "gammas": [
+        3.237885993554064,
+        1.7957430321414596
+      ]
+    },
+    "seed6_p2": {
+      "seed": 6,
+      "p": 2,
+      "betas": [
+        1.690693173008172,
+        1.0784172427969623
+      ],
+      "gammas": [
+        2.318917858443646,
+        2.35303257512806
+      ]
+    },
+    "seed7_p2": {
+      "seed": 7,
+      "p": 2,
+      "betas": [
+        1.9637953256775056,
+        2.818680285825393
+      ],
+      "gammas": [
+        4.873776931938056,
+        1.4150185072200883
+      ]
+    },
+    "seed8_p2": {
+      "seed": 8,
+      "p": 2,
+      "betas": [
+        1.0272137021115593,
+        3.101621678089748
+      ],
+      "gammas": [
+        2.002519257611085,
+        4.954599087536504
+      ]
+    },
+    "seed9_p2": {
+      "seed": 9,
+      "p": 2,
+      "betas": [
+        2.7339685059847834,
+        0.9010628369925916
+      ],
+      "gammas": [
+        3.7896915944565217,
+        4.885390725635421
+      ]
+    },
+    "seed1000_p2": {
+      "seed": 1000,
+      "p": 2,
+      "betas": [
+        1.6379816041089499,
+        1.8970251104851767
+      ],
+      "gammas": [
+        2.9590145814719326,
+        1.2770444863112067
+      ]
+    },
+    "seed10000_p2": {
+      "seed": 10000,
+      "p": 2,
+      "betas": [
+        1.6232307721417354,
+        1.33109014487784
+      ],
+      "gammas": [
+        3.6082804974509184,
+        1.3566738625600443
+      ]
+    },
+    "seed10001_p2": {
+      "seed": 10001,
+      "p": 2,
+      "betas": [
+        2.245630607742855,
+        1.977539060028265
+      ],
+      "gammas": [
+        2.126763045084895,
+        2.284789119577985
+      ]
+    },
+    "seed10002_p2": {
+      "seed": 10002,
+      "p": 2,
+      "betas": [
+        1.9954953553110686,
+        0.7854451881884751
+      ],
+      "gammas": [
+        3.452109189483675,
+        0.051013964987918575
+      ]
+    },
+    "seed10003_p2": {
+      "seed": 10003,
+      "p": 2,
+      "betas": [
+        2.161924261604377,
+        2.3188857982484676
+      ],
+      "gammas": [
+        6.271012340090906,
+        1.5456177766661885
+      ]
+    },
+    "seed10004_p2": {
+      "seed": 10004,
+      "p": 2,
+      "betas": [
+        2.6370611946031417,
+        0.9488129857915356
+      ],
+      "gammas": [
+        2.88759318043113,
+        2.2819733099154504
+      ]
+    },
+    "seed10005_p2": {
+      "seed": 10005,
+      "p": 2,
+      "betas": [
+        0.6637516750467632,
+        1.031505084313994
+      ],
+      "gammas": [
+        6.131868967129879,
+        4.616213094451474
+      ]
+    },
+    "seed10006_p2": {
+      "seed": 10006,
+      "p": 2,
+      "betas": [
+        0.4385045355433889,
+        2.2502981849223938
+      ],
+      "gammas": [
+        2.5937670807935302,
+        4.648959805724902
+      ]
+    },
+    "seed10007_p2": {
+      "seed": 10007,
+      "p": 2,
+      "betas": [
+        2.5864819048686574,
+        0.16335520732210235
+      ],
+      "gammas": [
+        2.427417402308137,
+        4.994432343598072
+      ]
+    },
+    "seed10008_p2": {
+      "seed": 10008,
+      "p": 2,
+      "betas": [
+        1.8107922607445364,
+        1.4195206386934345
+      ],
+      "gammas": [
+        3.993640747017898,
+        5.403935667979472
+      ]
+    },
+    "seed10009_p2": {
+      "seed": 10009,
+      "p": 2,
+      "betas": [
+        1.640978651895638,
+        1.763012702272189
+      ],
+      "gammas": [
+        3.7933841854254347,
+        2.7480350620287934
+      ]
+    }
+  },
+  "stage_a": {
+    "points": {
+      "1": [
+        "seed0_p1",
+        "seed1_p1",
+        "seed2_p1",
+        "seed3_p1",
+        "seed4_p1",
+        "seed5_p1",
+        "seed6_p1",
+        "seed7_p1",
+        "seed8_p1",
+        "seed9_p1",
+        "seed10000_p1",
+        "seed10001_p1",
+        "seed10002_p1",
+        "seed10003_p1",
+        "seed10004_p1",
+        "seed10005_p1",
+        "seed10006_p1",
+        "seed10007_p1",
+        "seed10008_p1",
+        "seed10009_p1"
+      ],
+      "2": [
+        "seed0_p2",
+        "seed1_p2",
+        "seed2_p2",
+        "seed3_p2",
+        "seed4_p2",
+        "seed5_p2",
+        "seed6_p2",
+        "seed7_p2",
+        "seed8_p2",
+        "seed9_p2",
+        "seed10000_p2",
+        "seed10001_p2",
+        "seed10002_p2",
+        "seed10003_p2",
+        "seed10004_p2",
+        "seed10005_p2",
+        "seed10006_p2",
+        "seed10007_p2",
+        "seed10008_p2",
+        "seed10009_p2"
+      ]
+    },
+    "sampler_points_per_case": 2,
+    "timing_repeats": 5,
+    "batch_size": 100,
+    "estimator_rtol": 1e-08,
+    "sampler_test": "three tests against the exact distribution, none relying on asymptotics with sparse expected counts: (1) total variation distance between the empirical and exact distributions over all 2^16 outcomes and (2) Pearson chi-square statistic on the 17 Hamming-weight classes (no bin merging), both Monte Carlo calibrated: p = (1 + #{T_sim >= T_obs}) / (M + 1) from M multinomial samples of the same size drawn from the exact distribution (seeded); (3) exact two-sided binomial test on the number of valid shots. A sampled outcome of exact probability 0 fails outright. Pass if every p >= alpha",
+    "sampler_monte_carlo_replicates": 9999,
+    "sampler_alpha": 0.001,
+    "memory": "peak resident memory of a fresh Python process per simulator (I1, p = 2: one batched estimator call and one sampler call)"
+  },
+  "selection_protocol": {
+    "instance": "I1 (Phnom Penh OSRM matrix) only; no generalization claim",
+    "primary_set": "Stage B, Aer, p = 2, seeds 0-9: 10 paired blocks (seeds) per optimizer",
+    "primary_depth": 2,
+    "primary_simulator": "aer",
+    "evaluation_point": "best_candidate (native returned point reported as secondary)",
+    "primary_metric": "log10 enrichment of exact P(optimal) over the uniform-random baseline",
+    "eligibility": "no failed run and no non-finite energy; P_1024(any valid tour) >= 0.99 in at least 90 % of the runs",
+    "eligibility_shots": 1024,
+    "eligibility_p_any_valid": 0.99,
+    "eligibility_fraction": 0.9,
+    "tests": "Friedman across the eligible optimizers; pairwise two-sided Wilcoxon signed-rank tests (every pair), Holm-corrected; median paired differences with seeded bootstrap 95 % confidence intervals",
+    "alpha": 0.05,
+    "multiple_comparisons": "Holm",
+    "equivalence_ratio": 1.1,
+    "bootstrap_resamples": 10000,
+    "bootstrap_seed": 20261203,
+    "log_floor": 1e-300,
+    "decision": "An optimizer is SELECTED only if it beats every other eligible optimizer with Holm-adjusted p < alpha AND a median paired advantage larger than the equivalence margin, first on the primary metric, otherwise (among the optimizers not significantly worse than the best one) on exact P(valid) enrichment, then on E[d | valid] / optimum (margin 0.01). Otherwise NO winner is declared: the report states that the evidence does not distinguish them and lists the descriptive secondary metrics.",
+    "secondary_statistical": [
+      "exact P(valid) enrichment",
+      "E[d | valid] / optimum"
+    ],
+    "distance_ratio_margin": 0.01,
+    "secondary_descriptive": [
+      "consistency across seeds (wins per seed)",
+      "worst seed and interquartile range of P(optimal)",
+      "circuit executions used",
+      "best-so-far P(optimal) at the checkpoints",
+      "run time"
+    ],
+    "supporting": [
+      "p = 1",
+      "Reference simulator (p = 2)",
+      "sampled route quality"
+    ],
+    "simulator_estimator_rtol": 1e-08,
+    "simulator_sampler_alpha": 0.001,
+    "simulator_decision": "Stage A equivalence must pass; then the faster simulator by the median paired Reference/Aer run-time ratio over Stage B if its bootstrap 95 % interval excludes 1; otherwise lower peak memory (by > 10 %); otherwise Reference (fewer dependencies)"
+  },
+  "dependency_versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "runs": [
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p2_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p1_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p2_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p2_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p1_s06",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 6,
+      "budget": 1000,
+      "sampler_seed": 3511039330,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s04",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 4,
+      "budget": 1000,
+      "sampler_seed": 2882990446,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s00",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 0,
+      "budget": 1000,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s01",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1,
+      "budget": 1000,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p1_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s03",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 3,
+      "budget": 1000,
+      "sampler_seed": 960329833,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s05",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 5,
+      "budget": 1000,
+      "sampler_seed": 3226123765,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_aer_p1_s09",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 9,
+      "budget": 1000,
+      "sampler_seed": 302313366,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_reference_p2_s08",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 8,
+      "budget": 1000,
+      "sampler_seed": 1186596428,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_reference_p2_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "reference",
+      "p": 2,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_SPSA_reference_p1_s02",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "SPSA",
+      "variant": "SPSA",
+      "simulator": "reference",
+      "p": 1,
+      "seed": 2,
+      "budget": 1000,
+      "sampler_seed": 1340026844,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_ADAM_aer_p1_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": null
+    },
+    {
+      "run_id": "B_I1_COBYLA_aer_p2_s07",
+      "stage": "B",
+      "instance": "I1",
+      "optimizer": "COBYLA",
+      "variant": "COBYLA",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 7,
+      "budget": 1000,
+      "sampler_seed": 1009178997,
+      "checkpoints": [
+        100,
+        250,
+        500,
+        1000
+      ],
+      "gradient": null,
+      "adam_steps": null
+    },
+    {
+      "run_id": "D_I1_ADAM-PS_aer_p2_s00",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-PS",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0,
+      "budget": 9301,
+      "sampler_seed": 3141116543,
+      "checkpoints": [],
+      "gradient": "parameter_shift",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-FD_aer_p1_s01",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-FD",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1,
+      "budget": 101,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-PS_aer_p1_s01",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-PS",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 1,
+      "budget": 4661,
+      "sampler_seed": 1596810411,
+      "checkpoints": [],
+      "gradient": "parameter_shift",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-FD_aer_p2_s01",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-FD",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1,
+      "budget": 181,
+      "sampler_seed": 1596810411,
+      "checkpoints": [
+        100
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-FD_aer_p1_s00",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-FD",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0,
+      "budget": 101,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-FD_aer_p2_s00",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-FD",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 0,
+      "budget": 181,
+      "sampler_seed": 3141116543,
+      "checkpoints": [
+        100
+      ],
+      "gradient": "finite_difference",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-PS_aer_p2_s01",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-PS",
+      "simulator": "aer",
+      "p": 2,
+      "seed": 1,
+      "budget": 9301,
+      "sampler_seed": 1596810411,
+      "checkpoints": [],
+      "gradient": "parameter_shift",
+      "adam_steps": 20
+    },
+    {
+      "run_id": "D_I1_ADAM-PS_aer_p1_s00",
+      "stage": "D",
+      "instance": "I1",
+      "optimizer": "ADAM",
+      "variant": "ADAM-PS",
+      "simulator": "aer",
+      "p": 1,
+      "seed": 0,
+      "budget": 4661,
+      "sampler_seed": 3141116543,
+      "checkpoints": [],
+      "gradient": "parameter_shift",
+      "adam_steps": 20
+    }
+  ],
+  "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+  "created_at": "2026-12-03T22:12:22+07:00"
+}

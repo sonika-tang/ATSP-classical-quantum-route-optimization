@@ -1,183 +1,220 @@
-# QAOA benchmark v2: protocol and manual execution
+# QAOA benchmark v2: protocol and manual execution (final single-instance design)
 
 Benchmark v2 compares the three classical optimizers (COBYLA, SPSA, Adam) and the two
-simulators (Aer, Reference) for QAOA on the 5-location ATSP (16 qubits). It replaces the v1
-benchmark, which is archived unchanged in `results/archive/old_benchmark_v1/`. Nothing runs
-automatically: every stage below is started by hand, can be stopped with Ctrl+C at any time,
-and resumes where it stopped.
+simulators (Aer, Reference) for QAOA on **one** problem instance. That instance is I1, the
+5-location Phnom Penh ATSP (16 qubits), read from `data/phnom_penh_matrix.csv`.
 
-All commands are run from the repository root, in the project's virtual environment.
+**Scope.** The conclusions apply to this single five-location instance. They do not establish
+generalization to other road networks, sizes or cost structures.
+
+The v1 benchmark is archived unchanged in `results/archive/old_benchmark_v1/` (configuration
+fingerprint `996fbd55…7064`). Nothing runs automatically. You start every stage by hand; you
+can stop it with Ctrl+C at any time, and it resumes where it stopped.
+
+All commands are PowerShell, run from the repository root with the project's virtual
+environment activated (`.\.venv\Scripts\Activate.ps1`).
 
 ## 1. What is measured
 
 | Item | Value |
 |---|---|
-| Optimizers | COBYLA (scipy defaults), SPSA (calibrated, seeded), Adam with **finite-difference** gradients (step 1e-4) |
+| Instance | I1 only: `data/phnom_penh_matrix.csv` (OSRM directed road distances, © OpenStreetMap contributors, ODbL) |
+| Optimizers | COBYLA (scipy defaults), SPSA (calibrated, seeded, every iterate measured once), Adam with **finite-difference** gradients (central, h = 1e-4). Default update rules and settings; no tuning |
 | Simulators | Aer (`qiskit_aer` EstimatorV2 / SamplerV2, statevector, exact) and Reference (`StatevectorEstimator` / `StatevectorSampler`) |
-| Instances | I1 Phnom Penh (primary), I2 and I3 real OSRM matrices, I4 synthetic road-like, I5 synthetic near-tie (`atsp.experiments.benchmark_instances`) |
-| Depth | p = 2 (decides) and p = 1 (supporting) |
-| Budget | 1,000 circuit executions per run (objective evaluations plus gradient circuits), enforced by `ObjectiveEvaluator` |
-| Checkpoints | 100, 250, 500 and 1,000 executions: the best point found within the first b evaluations of the same run |
-| Shots | 8,192 (one final sampling per run) |
-| Seeds | I1: 10 seeds (0–9); I2–I5: 5 seeds (0–4). One shared start per (seed, p), used by every optimizer, simulator and instance |
-| Primary evidence | the **exact** measurement distribution of the final state (statevector): P(optimal), P(valid), E[distance \| valid], enrichment over random guessing, and the exact S-shot numbers for S = 1,024 / 4,096 / 8,192 |
+| Depth | p = 2 (primary) and p = 1 (supporting) |
+| Budget | 1,000 circuit executions per run (objective evaluations, including gradient probes, plus gradient circuits), enforced by `ObjectiveEvaluator` |
+| Checkpoints | 100, 250, 500 and 1,000 executions, read from the same run (see §1.3) |
+| Shots | 8,192 per final sampling, not charged to the budget: one sampling at the best candidate (primary) and one at the returned point (secondary) |
+| Seeds | 0–9. One shared start per (seed, p), used by every optimizer and simulator. SPSA directions and the sampler use separate seeded streams, `SeedSequence([seed, 1])` and `SeedSequence([seed, 2])` |
+| Restarts | 1 |
+| Primary evidence | the **exact** measurement distribution (statevector) at the compared point: P(optimal), P(valid), E[distance \| valid] / optimum, enrichment over random guessing, and the exact S-shot numbers for S = 1,024 / 4,096 / 8,192 |
 
-The four stages:
+### 1.1 Stages
 
 | Stage | Runs | What |
 |---|---|---|
-| A | (no optimization) | Simulator equivalence: estimator values of Aer, Reference and an independent statevector agree within 1e-8 relative at 20 points × 5 instances × 2 depths; sampled counts are consistent with the exact distribution (chi-square on Hamming weight and binomial test on valid shots, α = 1e-3); per-call timings; peak memory of a fresh process |
-| B | 120 | I1, 3 optimizers × 2 simulators × p = 1, 2 × 10 seeds |
-| C | 120 | I2–I5, 3 optimizers × Aer × p = 1, 2 × 5 seeds |
-| D | 8 | Adam gradient check: parameter-shift vs finite-difference Adam, 20 steps, I1, Aer, seeds 0–1, p = 1, 2 |
-| P (pilot) | 8 | I1, Aer, seed 1000: timing and the COBYLA path-independence check. Separate directory, **never used for selection** |
+| A | (no optimization) | **Simulator equivalence on I1** at p = 1 and 2, at 20 parameter points per depth (the starts of seeds 0–9 plus 10 extra seeded points). Checks: <ul><li>Aer, Reference and an independent statevector agree within a relative tolerance of 1e-8;</li><li>sampled counts are consistent with the exact distribution (§1.4; α = 1e-3);</li><li>per-call timings (single estimator call, batched estimator call, sampler call);</li><li>peak memory, measured in a fresh process per simulator.</li></ul> |
+| B | **120** | The main comparison. I1 × {COBYLA, SPSA, Adam} × {Aer, Reference} × p ∈ {1, 2} × seeds 0–9: 60 Aer runs and 60 Reference runs |
+| D | 8 | **Adam gradient check.** Exact parameter-shift Adam vs finite-difference Adam, 20 steps each, on I1 with Aer, p = 1, 2, seeds 0 and 1. A check, not part of the 120 |
 
-### Selection rule (frozen in the configuration before any run)
+**Stages C and C′ no longer exist.** Instances I2–I5 are not part of the benchmark.
+- I2 and I3 were never created, and nothing is fetched from the network.
+- I4 and I5 (`data/benchmark_instances/`) are retired. They are kept only for provenance and are not read by `create`, `run` or `analyze`.
 
-Optimizer, at p = 2 on the pooled set: Aer runs of I1 with seeds 0–4 plus I2–I5 with seeds 0–4.
-That gives 25 paired blocks (instance, seed) per optimizer.
+**Pilot (done).** `results/qaoa_benchmark_v2/pilot_20261203_210501/` holds the 8 pilot runs: Aer, seed 1000, and the COBYLA path-independence check.
+- It is kept for reference only.
+- It is not re-run, not counted, and never used for selection.
+- The CLI can no longer start a pilot. `pilot-summary` prints its stored `pilot_check.json`.
 
-0. **Eligibility.** No failed run, and P_1024(at least one valid tour) ≥ 0.99 in at least 90 % of runs.
-1. **log10 enrichment of exact P(optimal).**
-   - Friedman test across the three optimizers.
-   - The leader (highest median) against each other optimizer: two-sided Wilcoxon signed-rank test, Holm-corrected.
-   - An optimizer stays in if it is not significantly worse (adjusted p ≥ 0.05) or is within a ratio of 1.10 of the leader.
-2. **log10 enrichment of exact P(valid).** Same rule.
-3. **E[distance | valid] / optimum.** Lower is better; margin 0.01.
-4. **Worst run's P(optimal).** Within a ratio of 1.10.
-5. **Median circuit executions used.** Within 10 %.
-6. **Median Aer run time.** Within 10 %.
-7. **Tie-break order:** COBYLA, SPSA, ADAM.
+### 1.2 Which point is compared, and what is charged
 
-The procedure stops as soon as one optimizer is left. p = 1, I1 alone and each instance
-separately are reported as supporting evidence. Disagreements are flagged but do not change
-the decision.
+Each run records three points. All three have exact metrics in `runs/<id>.json` under `exact`.
 
-If any planned run of the pooled set is missing, **no optimizer is selected**.
+| Point | Role | Definition |
+|---|---|---|
+| `best_candidate` | **primary: the agreed best-candidate comparison** | The actually evaluated candidate point with the lowest measured energy within the budget (the first on ties). **COBYLA:** every evaluated point. **Adam:** its start and every iterate, never its finite-difference probes. **SPSA:** its start and every iterate θ_k, each measured once at its own parameter vector (see below), never its probe pairs θ_k ± c_k·Δ or its calibration pairs. Its parameters (`final_params.best_candidate`), its measured energy (`energies.best_candidate_judged`), its exact distribution (`exact.best_candidate`), the final sampling (`sampled`) and the decoded route (`sampled.best_route`) all refer to this one point |
+| `returned` | secondary: the native result | What the optimizer returns: COBYLA's x, or the last SPSA or Adam iterate. Exact distribution (`exact.returned`) and a second 8,192-shot sampling with the same sampler seed (`sampled_returned`) |
+| `best_evaluated` | transparency only | The lowest energy among all evaluated points, probes included |
 
-Simulator:
+Which point is used for what (also stored in each record as `points_used`):
 
+| Use | Point |
+|---|---|
+| Primary optimizer comparison | `best_candidate` |
+| Exact probabilities | `best_candidate` (primary), `returned` (secondary), each at its own parameters |
+| Final sampling | `best_candidate` (`sampled`, raw counts `counts`); `returned` (`sampled_returned`, raw counts `counts_returned`) |
+| Route decoding | the best-candidate counts |
+
+**SPSA candidate evaluation.** SPSA's update uses only the two probe energies E(θ_k ± c_k·Δ); it never measures θ_k itself. The mean of the two probe energies is not E(θ_k), so the benchmark does not use it.
+- Instead, SPSA runs with `SpsaConfig(evaluate_iterates=True)`: after each update, the new iterate θ_{k+1} is measured once at its actual parameter vector (role `candidate`), and that measurement is charged to the budget.
+- The measured value never enters the update and consumes no random numbers, so the update rule and the sequence of iterates are unchanged. A unit test checks that the probe points are identical with and without the measurement.
+- A step starts only if its 3 executions (2 probes + the iterate) still fit in the budget, so no step is half-paid and the budget is never exceeded.
+- The start point is measured first (the baseline) and is a candidate.
+
+**Cost per run (charged to the 1,000-execution budget).**
+
+| Optimizer | Executions | Steps within 1,000 |
+|---|---|---|
+| COBYLA | 1 per evaluation | up to 1,000 evaluations |
+| SPSA | 1 start + 10 calibration + 3 per step (2 probes + 1 iterate) | 329 steps, 998 executions |
+| Adam, finite differences | 1 start + (2P probes + 1 iterate) per step: 5 at p = 1, 9 at p = 2 | 199 measured iterates at p = 1, 111 at p = 2 |
+
+Every evaluated point is tagged with a role, recorded in `evaluation_roles`:
+- `candidate`: the start, COBYLA points, Adam and SPSA iterates;
+- `probe`: a finite-difference or SPSA probe;
+- `calibration`: SPSA's 10 calibration evaluations at the start.
+
+The record's `counters` give these separately (`candidate_evaluations`, `gradient_probe_evaluations`, `calibration_evaluations`). All three are charged to the 1,000-execution budget.
+
+Not charged, and recorded separately:
+- the final-energy verification of an unevaluated returned point (Adam's last iterate when the budget stops it after the probes);
+- the two final samplings (`counters.uncharged_final_sampling`);
+- the exact statevector analysis.
+
+### 1.3 Checkpoints
+
+Checkpoint b is the best candidate, by the same rule, among the points evaluated within the first b circuit executions. Candidates, gradient probes and calibration points each occupy one execution (in Stage B there are no other charged circuits). Checkpoints are read from the single 1,000-execution run.
+
+That is valid only if an optimizer's first b evaluations do not depend on the total budget. What the code shows:
+- **SPSA:**
+  - its random stream is seeded from the run seed only (`SeedSequence([seed, 1])`);
+  - the calibration draws and one Rademacher draw per step happen in a fixed order;
+  - the gains a_k and c_k depend only on k;
+  - the iteration cap is fixed (100,000), so the budget only raises the stop.
+- **Adam:** deterministic; its step depends only on k and the gradients, and its convergence test (step norm < 1e-6) does not involve the budget.
+- **COBYLA:** scipy receives the budget as `maxiter`, so independence is not guaranteed by construction.
+
+What is verified:
+- **COBYLA:** verified empirically by the pilot (`pilot_check.json`, `cobyla_path_independence`), over the first 100 evaluations at p = 1 and 2.
+- **SPSA and Adam:** unit tests on the 4-location toy problem (budgets 40 vs 120). These are **not** evidence for I1.
+- **I1: still requires an experiment.** Run `checkpoint-check` (§4) once after `create`. For each optimizer at p = 1 and 2 (Aer, seed 0, Stage B settings), it runs budgets 100 and 250 and requires:
+  - identical roles;
+  - angles and energies equal within 1e-9 over the shorter run;
+  - the same best candidate at b = 100.
+
+  The result goes to `checkpoint_check.json`. The report states whether the check passed, and calls Figure 2 and the checkpoint medians **provisional** until it has passed.
+  - The check covers one seed. It supports, but does not prove, path independence for the other seeds.
+  - Aer runs multithreaded. If its floating-point reductions are not bitwise reproducible, tiny differences could grow along a trajectory; the check would expose that on I1.
+
+### 1.4 Stage A sampling statistics
+
+With 2^16 = 65,536 outcomes and 8,192 shots, almost every expected count is far below 1. An asymptotic chi-square or G-test over the outcomes therefore has no valid p-value.
+
+The earlier version applied a chi-square test to Hamming-weight classes merged to expected ≥ 5. That was approximately valid but coarse. It has been replaced, for each case (point, depth, simulator), by:
+1. **Total variation distance** between the empirical and exact distributions over all 65,536 outcomes, **Monte Carlo calibrated**:
+   - M = 9,999 multinomial samples of 8,192 shots are drawn from the exact distribution (seeded);
+   - p = (1 + #{T_sim ≥ T_obs}) / (M + 1). This is valid for any M; the smallest attainable p is 1e-4, below α = 1e-3.
+2. **Pearson chi-square on the 17 Hamming-weight classes**, without bin merging, calibrated by the same Monte Carlo samples.
+3. **Exact two-sided binomial test** on the number of valid shots.
+
+A sampled outcome with exact probability 0 fails the case outright. A case passes if all three p ≥ α. With 8 cases × 3 tests there is no multiplicity correction, so roughly 0.024 false alarms are expected by chance.
+
+Limitations:
+- The total variation test has low power against small differences spread over many outcomes. It detects gross disagreement, such as wrong bit order, a wrong circuit or a biased sampler; it does not detect subtle bias.
+- Simulator equivalence rests mainly on the estimator comparison (1e-8). The sampler tests check consistency with the exact distribution, not equality between simulators, whose random generators differ.
+
+### 1.5 Selection procedure (frozen in the configuration before any run)
+
+**Optimizer.**
+
+*Primary set:* I1, p = 2, Aer, seeds 0–9. That gives **10 paired observations** (blocks = seeds) per optimizer.
+
+0. **Eligibility.**
+   - No failed run and no non-finite energy.
+   - P_1024(at least one valid tour) ≥ 0.99 at the best candidate in ≥ 90 % of the 10 runs.
+1. **Primary metric: log10 enrichment of exact P(optimal) at the best candidate over the uniform baseline** (1/2^16).
+   - Zeros are kept: P = 0 is floored at 1e-300 for the logarithm, and the zero counts are reported.
+   - Friedman test across the eligible optimizers.
+   - Every pair is compared with a two-sided exact Wilcoxon signed-rank test, Holm-corrected over the pairs. The output gives the median paired difference and its 95 % bootstrap interval (10,000 seeded resamples).
+   - **An optimizer is selected** if it beats every other one with Holm-adjusted p < 0.05 **and** a median advantage beyond the equivalence margin (a ratio of 1.10, i.e. log10 1.10).
+   - Otherwise the **top group** is kept: the best-median optimizer, plus every optimizer it does not beat in that sense.
+2. **Secondary, P(valid):** log10 enrichment of exact P(valid). The same test, applied within the top group.
+3. **Secondary, distance ratio:** E[distance | valid] / optimum (lower is better; margin 0.01). The same test, applied within the top group.
+4. **Otherwise: "no statistically supported winner".** The indistinguishable optimizers are listed. There is **no tie-break order**, and no winner is forced.
+
+Reported but not used to decide:
+- descriptive measures: wins per seed, IQR, worst seed, executions used, checkpoints, run time;
+- supporting selections, with the same procedure run on:
+  - p = 1;
+  - the Reference simulator at p = 2;
+  - the returned (native) point at p = 2.
+
+If they disagree with the primary result, the report says so.
+
+**Power.** With n = 10 the smallest possible two-sided exact Wilcoxon p-value is 2/1024 ≈ 0.002, or ≈ 0.006 after Holm correction over three pairs. A winner therefore needs to be better on (almost) every seed.
+
+If any planned run of the primary set is missing or failed, **no optimizer is selected**.
+
+**Simulator.**
 1. Stage A must pass.
 2. Then the faster simulator wins, judged by the median Reference/Aer run-time ratio over the 60 paired Stage B runs, provided its bootstrap 95 % interval excludes 1.
-3. Otherwise the one with lower peak memory (by more than 10 %) wins.
-4. Otherwise Reference wins (fewer dependencies).
+3. Otherwise, the one with lower peak memory (by more than 10 %) wins.
+4. Otherwise, Reference wins (fewer dependencies).
 
 All times are wall-clock **simulation** times on the benchmark computer, not quantum hardware
 times. Exact probabilities exist only in simulation.
 
-## 2. Before the first run: archive v1 (once)
+## 2. Check the instance
 
-The v1 history must not mix with v2. The code already points at the archive location
-(`qaoa_profile.BENCHMARK`, `optimizer_simulator_benchmark.CURRENT_BENCHMARK`, the API test
-and the frontend fixture). Move the folder once, keeping its git history:
-
-```bash
-mkdir -p results/archive
-git mv results/QAOA_Benchmark results/archive/old_benchmark_v1
-```
-
-**Result.** `results/archive/old_benchmark_v1/` contains `REPORT.md`, `charts/` and `supporting_data/`, byte for byte. Nothing is deleted.
-
-Check:
-
-```bash
-pytest tests/test_api.py tests/test_optimizer_simulator_benchmark.py
-```
-
-The published-benchmark tests in `test_optimizer_simulator_benchmark.py` run only when the folder exists. Before the move they are skipped, not failed.
-
-## 3. Instances
-
-```bash
+```powershell
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances status
 ```
 
-Prints one line per instance: `I1: ready - …` or `I2: missing/invalid - <what to do>`.
-Before any setup, only I1 is ready.
+Expected output:
 
-### Synthetic instances (I4, I5)
-
-```bash
-python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances generate
+```
+I1: ready - Phnom Penh, 5 locations, OSRM directed road distances (data/phnom_penh_matrix.csv)
+Data: © OpenStreetMap contributors, <licence>
 ```
 
-**Result.**
-- Writes `data/benchmark_instances/I4_synthetic_road_like.csv` and `I5_synthetic_near_tie.csv`, each with a `.meta.json`. Both come from fixed seeds (4001 and 5001).
-- Prints `I4: wrote …` and `I5: wrote …`.
-- Running the command again prints `already exists and matches`. It never overwrites.
+The check only reads the files. It verifies that:
+- the matrix is 5 × 5 and asymmetric;
+- the diagonal is zero and the off-diagonal entries are positive;
+- the metadata keeps the OpenStreetMap attribution.
 
-### Real instances (I2, I3)
+It never fetches or rewrites anything.
 
-1. **Choose the locations yourself, before seeing any QAOA result.** Write each set to a file:
-   - `data/benchmark_instances/I2_locations.csv`
-   - `data/benchmark_instances/I3_locations.csv`
-   - Each file has exactly 5 rows plus the header `name,lat,lon`. The first row is the fixed start. The format is the same as `data/locations.csv`.
-   - Use places next to drivable roads, and use a set different from I1.
+## 3. Create the benchmark
 
-2. Fetch each matrix. Each command sends **one** request to the OSRM demo server:
-
-   ```bash
-   python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances fetch I2
-   python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances fetch I3
-   ```
-
-   **Result.**
-   - Writes `I2_real.csv` and `I2_real.meta.json` (and the same for I3), with the attribution "© OpenStreetMap contributors" and the ODbL licence in the metadata.
-   - Prints the distance matrix and how many pairs are asymmetric.
-   - If the matrix already exists, it is validated but not fetched again.
-
-3. Run `instances status` again. All five lines must say `ready`.
-
-The real distances are OpenStreetMap data, © OpenStreetMap contributors, available under the
-Open Database License. Keep that attribution wherever the matrices or results are shown, and
-respect the OSRM demo server's usage policy: one request per instance.
-
-## 4. Pilot (optional but recommended)
-
-```bash
-python -m atsp.experiments.optimizer_simulator_benchmark_v2 pilot
-```
-
-**What it does.**
-1. Creates `results/qaoa_benchmark_v2/pilot_YYYYMMDD_HHMMSS/` using I1 only.
-2. Checks Adam's finite-difference gradient against an independent statevector gradient. If the check fails, nothing is created.
-3. Runs the 8 pilot runs on Aer: COBYLA, SPSA and Adam at p = 1 and 2 with a budget of 1,000, plus COBYLA at a budget of 100.
-
-**Expected output.**
-- One line per run: `[  3/  8] P_I1_SPSA_aer_p2_s1000  P(opt)=…% max_evaluations exec=1000 (… s)`.
-- A JSON tally.
-- The contents of `pilot_check.json`:
-  - `cobyla_path_independence`: `path_independent` must be `true` for p = 1 and p = 2. This means COBYLA's first 100 evaluations are identical whether the budget is 100 or 1,000, which justifies reading the checkpoints from one run.
-  - `timing_aer`: seconds per circuit execution, used to estimate the full run time.
-
-To resume an interrupted pilot:
-
-```bash
-python -m atsp.experiments.optimizer_simulator_benchmark_v2 pilot --resume latest
-```
-
-Pilot results are never part of the benchmark.
-
-## 5. Create the benchmark
-
-```bash
+```powershell
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 create
 ```
 
-**What it does.**
-1. Validates the five instances.
-2. Freezes the full configuration: instances and their hashes, penalty weights, shared starts, budgets, Stage D budgets, the selection rule, library versions and the 248-run plan.
-3. Runs the gradient check.
+`create` does the following, and runs no QAOA:
+1. Validates I1.
+2. Freezes the full configuration: the instance and its hash, the penalty weight, the shared starts, the budgets, the Stage D budgets, the candidate and checkpoint rules, the selection protocol, library versions and the 128-run plan.
+3. Runs Adam's finite-difference gradient check against an independent statevector gradient. If the check fails, nothing is created.
 4. Creates `results/qaoa_benchmark_v2/benchmark_YYYYMMDD_HHMMSS/`.
 
-No QAOA run is executed.
+Expected output:
 
-**Expected output.**
 ```
-Created results/qaoa_benchmark_v2/benchmark_…
+Created results\qaoa_benchmark_v2\benchmark_…
 Fingerprint <64 hex characters>
-{"B": 120, "C": 120, "D": 8, "P": 0}
+{"B": 120, "D": 8, "P": 0}
 ```
+
+A `benchmark_*` directory created with earlier code has a different configuration fingerprint. The Phase 6.2.1 changes alter the SPSA settings, the candidate rule, the sampling point and the Stage A test, so any command on such a directory refuses to run. Create a new one; never mix runs from two configurations. The pilot's SPSA runs used the old SPSA, without iterate evaluation; this is one more reason the pilot stays reference-only.
 
 Directory layout:
 
@@ -186,143 +223,151 @@ benchmark_YYYYMMDD_HHMMSS/
   config/experiment_config.json   frozen configuration (+ config_fingerprint, created_at)
   config/environment.json         computer, Python, library versions, git commit
   config/gradient_check.json      finite-difference gradient validation
-  config/instances/I1..I5.csv     snapshots of the five matrices (+ .meta.json)
-  run_manifest.csv                one row per planned run: status, P(optimal), executions, time
+  config/instances/I1.csv         snapshot of the matrix (+ I1.meta.json)
+  run_manifest.csv                one row per planned run: status, P(optimal) at the best candidate and at the returned point, executions, time
   runs/<run_id>.json              one sealed record per run (written when the run finishes)
-  raw_counts/<run_id>.json        the 8,192-shot measurement counts of each run
+  raw_counts/<run_id>.json        the 8,192-shot counts: `counts` at the best candidate, `counts_returned` at the returned point
   stage_a/simulator_equivalence.json
+  checkpoint_check.json           I1 checkpoint path-independence check (written by `checkpoint-check`)
   analysis/                       written by `analyze`
 ```
 
-Run ids look like `B_I1_SPSA_reference_p2_s07`, made of the stage, instance, optimizer, simulator, depth and seed.
+Run ids look like `B_I1_SPSA_reference_p2_s07`: stage, instance, optimizer, simulator, depth and seed.
 
-## 6. Run the stages
+## 4. Run the stages
 
-Use `latest` for the newest `benchmark_*` directory, or give its path. Each command:
-
+`latest` means the newest `benchmark_*` directory; you can also give its path. Each command:
 - verifies that the current code and data still reproduce the frozen configuration, and refuses to run if they do not;
 - takes a lock, so only one runner works at a time;
 - skips completed runs;
 - writes each run atomically when it finishes.
 
-```bash
+```powershell
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage A
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 checkpoint-check latest
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage B
-python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage C
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage D
 ```
 
-`--stage all` runs A, B, C and D in order.
+`--stage all` runs A, B and D in order; it does not run `checkpoint-check`.
+
+**Checkpoint check** (§1.3). It runs 6 optimizer runs per budget (3 optimizers × p = 1, 2), at budgets 100 and 250 on Aer with seed 0: 2,100 executions in total, a few minutes. It does not touch the 128 planned runs and is never used for selection.
+- It prints one line per optimizer and depth, then `{"passed": true}` or `{"passed": false}`.
+- If it fails, the checkpoint medians and Figure 2 must not be interpreted: report the failure. The final-budget results (1,000 executions) are unaffected.
 
 **Stage A**
-- Prints progress lines such as `Stage A timing aer p=2 done`, then `{"estimator": true, "sampler": true, "sampler_tests": <n>, "sampler_tests_failed": 0}`.
+- Prints progress lines, then `{"estimator": true, "sampler": true, "sampler_tests": <n>, "sampler_tests_failed": 0}`.
 - If `estimator` is false, stop and investigate: the simulators disagree.
-- A few sampler tests below α are possible by chance; the report lists them.
+- A few sampler tests falling below α are possible by chance; the report lists them.
 
-**Stages B, C and D**
-- Print one line per run, then a JSON tally such as `{"planned": 120, "completed_before": 0, "completed_now": 120, "failed_now": 0}`, then the status per stage.
+**Stages B and D**
+- Print one line per run: `[ 37/120] B_I1_SPSA_aer_p2_s04  P(opt) best candidate=…% returned=…% max_evaluations exec=1000 (… s)`.
+- Then print a JSON tally, e.g. `{"planned": 120, "completed_before": 0, "completed_now": 120, "failed_now": 0}`, and the status per stage.
 
 **Interrupting and resuming**
-- Ctrl+C stops the stage; run the same command again to continue.
-- A failed run is stored as a failed record. The next run of the stage retries it and keeps the old record under `runs/failed/`.
-- A damaged or unsealed record is moved to `runs/corrupt/` and re-run.
+- Ctrl+C stops the stage. Run the same command again to continue.
+- A failed run is retried on the next run of the stage; the old record is kept under `runs/failed/`.
+- A damaged or unsealed record is moved to `runs/corrupt/` and the run is repeated.
 
 Progress at any time:
 
-```bash
+```powershell
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 status latest
 ```
 
-**Expected output.**
+Expected output:
 
 ```json
-{"directory": "…", "kind": "benchmark", "stage_A": "completed",
- "runs": {"B": {"completed": 37, "failed": 0, "pending": 83}, "C": {…}, "D": {…}}}
+{"directory": "…", "kind": "benchmark", "stage_A": "completed", "checkpoint_check": "passed",
+ "runs": {"B": {"completed": 37, "failed": 0, "pending": 83}, "D": {"completed": 0, "failed": 0, "pending": 8}}}
+```
+
+The pilot's stored check (read-only):
+
+```powershell
+python -m atsp.experiments.optimizer_simulator_benchmark_v2 pilot-summary
 ```
 
 ### How long it takes (estimate)
 
-These estimates come from the v1 timings on the development computer: about 0.06–0.15 s per execution on Aer, and on Reference about 0.6 s at p = 1 and about 1.05 s at p = 2. Use the pilot's `timing_aer` for your own computer.
+The estimates use the v1 timings on the development computer: about 0.06–0.15 s per execution on Aer; on Reference, about 0.6 s at p = 1 and about 1.05 s at p = 2. The pilot's `timing_aer` gives the Aer figure for your own computer.
 
 | Stage | Estimate |
 |---|---|
-| A | about 10–30 minutes |
+| A | about 10–20 minutes, plus about 1–3 minutes for the Monte Carlo sampler tests (8 cases × 9,999 replicates) |
+| Checkpoint check | a few minutes (2,100 Aer executions) |
 | B, Aer half (60 runs × 1,000 executions) | about 1–3 h |
 | B, Reference half | about 5 h at p = 1 + 9 h at p = 2, **about 14 h** |
-| C (120 Aer runs) | about 2–5 h |
 | D | ≈ 4,661 and 9,301 executions per parameter-shift run at p = 1 and 2, **about 1 h** on Aer |
 
 Stage B can be split across several sessions; resuming loses only the run in progress.
 
-## 7. Analysis
+## 5. Analysis
 
-```bash
+```powershell
 python -m atsp.experiments.optimizer_simulator_benchmark_v2 analyze latest
 ```
 
-This reads only the sealed records and the Stage A file. It never runs QAOA, and it can be run
-again at any time; it rewrites only `analysis/`.
+The analysis reads only the sealed records and the Stage A file. It never runs QAOA, and it rewrites only `analysis/`, so you can run it again at any time.
 
-**Expected output.**
+Expected output:
 
 ```
-Analysis written to results/qaoa_benchmark_v2/benchmark_…/analysis
-{"optimizer": "<winner or null>", "optimizer_status": "decided" | "incomplete" | …,
- "simulator": "aer" | "reference" | null, "simulator_status": "…"}
+Analysis written to results\qaoa_benchmark_v2\benchmark_…\analysis
+{"optimizer": "<winner or null>",
+ "optimizer_status": "selected" | "no statistically supported winner" | "no eligible optimizer" | "incomplete",
+ "optimizer_decided_at": "…", "simulator": "aer" | "reference" | null, "simulator_status": "…", "scope": "…"}
 ```
 
-While runs are missing, the analysis still writes the tables and graphs of the completed runs,
-but the decision fields are `null` with the status `incomplete`. A winner is never chosen from
-partial data.
+While runs are missing, the tables and graphs of the completed runs are still written, but no optimizer is selected (status `incomplete`). A winner is never chosen from partial data.
 
 Files in `analysis/`:
 
 | File | Content |
 |---|---|
-| `REPORT.md` | The written report: decision, both tables, the three figures, p = 1 vs p = 2, consistency across instances and seeds, Stage D, limitations and unexpected results |
-| `optimizer_summary.md` / `.csv` | **Table 1**, per optimizer and depth (pooled set): median, quartiles and worst exact P(optimal) %, runs with P(optimal) = 0, enrichment, exact P(valid) %, E[d\|valid]/optimum, executions, converged fraction, Aer time |
-| `simulator_summary.md` / `.csv` | **Table 2**, per simulator and depth: median time per Stage B run, estimator and sampler time, Stage A per-call times, peak memory, Reference/Aer ratio |
-| `selection.json` | Every step of the selection procedure with its test statistics, p-values, Holm-adjusted p-values and bootstrap intervals |
+| `REPORT.md` | The decision and its scope; the comparison point; the Friedman test and pairwise tests; supporting selections; both tables; the three figures; Stage A; p = 1 vs p = 2; consistency across seeds; Stage D; limitations and unexpected results; the OpenStreetMap attribution |
+| `optimizer_summary.md` / `.csv` | **Optimizer table**, per optimizer × depth × simulator. Columns: median, quartiles and worst exact P(optimal) % at the best candidate; P(optimal) at the returned point; runs at 0; enrichment; exact P(valid) %; E[d\|valid]/optimum; sampled valid rate; executions; time |
+| `simulator_summary.md` / `.csv` | **Simulator table**, per simulator × depth. Columns: median time per Stage B run; estimator and sampler time; Stage A per-call times; peak memory; Reference/Aer ratio |
+| `selection.json` | Every step of the primary selection (Friedman test, pairwise Wilcoxon, Holm-adjusted p, bootstrap intervals), the supporting selections and the simulator decision |
 | `summary.json` | Everything above in one file |
-| `runs.csv`, `checkpoints.csv` | One row per run, and per (run, checkpoint): the raw numbers behind the tables and graphs |
+| `runs.csv`, `checkpoints.csv` | One row per run, and one per (run, checkpoint): the raw numbers behind the tables and graphs |
 | `figures/*.png` + `figures/*.csv` | The three graphs and, next to each, the exact numbers plotted |
 
-### The three graphs (`analysis/figures/`)
+### The three graphs (`analysis/figures/`, Matplotlib, one per figure)
 
-**`1_optimizer_performance.png`: COBYLA vs SPSA vs Adam.**
-- Every pooled-set run's exact P(optimal) (%) on a log axis.
-- Hollow circles are p = 1 and filled diamonds are p = 2.
-- Each group has a black median tick.
-- A dashed line marks random guessing.
-- Runs with P(optimal) exactly 0 sit on a separate shaded row labelled "0", with "n at 0" printed above it, so zero-probability results stay visible.
+**`1_optimizer_performance.png`.** Optimizer performance as exact P(optimal) at the best candidate.
+- Aer, seeds 0–9; p = 1 and p = 2 drawn separately.
+- Every run is shown, on a log axis, with a median tick per group and a dashed line for the uniform baseline.
+- Runs with P(optimal) exactly 0 sit on a separate row labelled "0", with "n at 0" printed above it.
+- The CSV also lists P(optimal) at the returned point.
 
-**`2_optimization_convergence.png`: convergence at p = 2.**
-- Median exact P(optimal) of the best point found within 100, 250, 500 and 1,000 executions.
-- One line per optimizer, with the final value labelled.
-- These are best-so-far points. Graph 1 uses the angles each optimizer returned, so at 1,000 executions the two graphs can differ, for example when an optimizer returns a point worse than one it had already evaluated.
+**`2_optimization_convergence.png`.** Convergence at p = 2.
+- Median exact P(optimal) of the best candidate within 100, 250, 500 and 1,000 executions, on Aer.
+- One line per optimizer.
 
-**`3_simulator_runtime.png`: Aer vs Reference.**
-- Median wall-clock time per Stage B run (I1, 1,000-execution budget) as grouped bars for p = 1 and p = 2, with value labels.
+**`3_simulator_runtime.png`.** Simulator runtime.
+- Median wall-clock time per Stage B run, in seconds, for Aer and Reference.
+- p = 1 and p = 2 are shown as separate groups; 30 runs per bar.
 
-The graphs illustrate the result. **The decision comes from the selection procedure above,
-never from how a graph looks.**
+The graphs illustrate the result. **The decision comes from the selection procedure, never
+from how a graph looks.**
 
-## 8. Tests and checks
+## 6. Tests and checks (run manually)
 
-```bash
-pytest tests/test_exact_distribution.py tests/test_benchmark_instances.py tests/test_benchmark_v2.py
-pytest                       # the whole suite
-ruff format src/atsp/experiments/optimizer_simulator_benchmark_v2.py src/atsp/experiments/benchmark_v2_analysis.py src/atsp/experiments/benchmark_v2_charts.py src/atsp/experiments/benchmark_instances.py src/atsp/qaoa/exact_distribution.py tests/test_exact_distribution.py tests/test_benchmark_instances.py tests/test_benchmark_v2.py
+```powershell
+pytest tests\test_exact_distribution.py tests\test_benchmark_instances.py tests\test_benchmark_v2.py
+pytest
+ruff format src\atsp\qaoa\optimizers.py src\atsp\qaoa\optimizer.py src\atsp\experiments\benchmark_instances.py src\atsp\experiments\optimizer_simulator_benchmark_v2.py src\atsp\experiments\benchmark_v2_analysis.py src\atsp\experiments\benchmark_v2_charts.py tests\test_benchmark_instances.py tests\test_benchmark_v2.py
 ruff check .
 ```
 
-`tests/test_benchmark_v2.py` builds a real pilot directory in a temporary folder and runs one
-real 40-execution QAOA run, so it takes a little longer than the other tests. Its analysis
-tests use synthetic records written only to the temporary folder. They are not benchmark
-results.
+`tests/test_benchmark_v2.py` takes longer than the other tests:
+- It creates a pilot-kind directory in a temporary folder, to exercise execute and resume with faked runs.
+- It runs one real 40-execution QAOA run per optimizer.
+- It runs the SPSA and Adam path-independence checks on the toy problem.
 
-## 9. After the benchmark
+Its analysis tests use synthetic records written only to the temporary folder. They are not benchmark results.
 
-The web app keeps the v1 configuration (COBYLA + Aer) until a completed v2 analysis has been
-reviewed. Adopting a different result is a separate, manual change to
-`src/atsp/api/qaoa_profile.py` and its tests.
+## 7. After the benchmark
+
+The web app keeps the v1 configuration (COBYLA + Aer) until a completed v2 analysis has been reviewed. Adopting a different result is a separate, manual change to `src/atsp/api/qaoa_profile.py` and its tests.

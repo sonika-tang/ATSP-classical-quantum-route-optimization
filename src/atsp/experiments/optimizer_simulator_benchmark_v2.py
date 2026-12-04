@@ -3,44 +3,64 @@
 Nothing in this module runs on import; you start every step yourself (docs/qaoa_benchmark_v2.md):
 
     python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances status
-    python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances generate
-    python -m atsp.experiments.optimizer_simulator_benchmark_v2 instances fetch I2
-    python -m atsp.experiments.optimizer_simulator_benchmark_v2 pilot [--resume DIR]
     python -m atsp.experiments.optimizer_simulator_benchmark_v2 create
-    python -m atsp.experiments.optimizer_simulator_benchmark_v2 run DIR --stage A|B|C|D|all
+    python -m atsp.experiments.optimizer_simulator_benchmark_v2 run DIR --stage A|B|D|all
+    python -m atsp.experiments.optimizer_simulator_benchmark_v2 checkpoint-check DIR
     python -m atsp.experiments.optimizer_simulator_benchmark_v2 status DIR
     python -m atsp.experiments.optimizer_simulator_benchmark_v2 analyze DIR
 
-DIR may be `latest` (the most recently created benchmark_* directory).
+DIR may be `latest` (the most recently created benchmark_* directory). The pilot has already
+been run and cannot be re-run from this CLI; its directory pilot_* is kept for reference
+(`pilot-summary` prints its stored check, read-only) and is never part of a benchmark
+directory, its plan or its analysis.
 
-Design (approved in Phase 6.1; frozen in experiment_config.json before the first run):
+Design (final Phase 6.2 revision; frozen in experiment_config.json before the first run). One
+instance only: I1, the Phnom Penh OSRM matrix (data/phnom_penh_matrix.csv). The conclusions
+apply to this five-location instance; they do not establish generalization to other road
+networks.
 
     Stage A  simulator equivalence, no optimization: Aer vs Reference estimator values at 20
-             parameter points per (instance, p); sampled counts vs the exact distribution;
-             timing of single / batched estimator calls and of the sampler; peak memory in a
-             fresh process per simulator.
-    Stage B  primary comparison: I1 x {COBYLA, SPSA, ADAM} x {Aer, Reference} x p in {1, 2}
-             x seeds 0-9 = 120 runs.
-    Stage C  generalization: I2-I5 x {COBYLA, SPSA, ADAM} x Aer x p in {1, 2} x seeds 0-4
-             = 120 runs.
+             parameter points per p; sampled counts vs the exact distribution (Monte Carlo
+             calibrated tests, see sampler_consistency); timing of single
+             / batched estimator calls and of the sampler; peak memory in a fresh process per
+             simulator.
+    Stage B  the main comparison: I1 x {COBYLA, SPSA, ADAM} x {Aer, Reference} x p in {1, 2}
+             x seeds 0-9 = 120 runs (60 Aer, 60 Reference).
     Stage D  Adam gradient equivalence: I1 x Aer x p in {1, 2} x seeds 0-1 x {exact
-             parameter shift, finite differences}, 20 Adam steps each = 8 runs.
+             parameter shift, finite differences}, 20 Adam steps each = 8 runs (a check, not
+             part of the 120).
 
-Every run of stages B and C: budget 1,000 circuit executions (ObjectiveEvaluator; objective
-evaluations plus gradient circuits), 8,192 shots, 1 restart, default optimizer settings, Adam
-with the central finite-difference gradient (h = 1e-4; validated at creation). Not charged to the
-budget: the final-energy verification (energy_source = "verified"), the final sampling and the
-exact statevector analysis; each is recorded separately.
+Every Stage B run: budget 1,000 circuit executions (ObjectiveEvaluator; objective evaluations,
+including gradient probes, plus parameter-shift circuits), 8,192 shots, 1 restart, default
+optimizer settings, Adam with the central finite-difference gradient (h = 1e-4; validated at
+creation), SPSA with evaluate_iterates (each new iterate measured once, charged: 1 + 10
+calibration + 3 per step). Not charged to the budget, and recorded separately: the
+final-energy verification (energy_source = "verified"), the two final samplings and the
+exact statevector analysis.
 
-Matched comparisons: for a given (p, seed) every optimizer, simulator and instance starts from
-the same angles, random_initial_point(circuit, default_rng(seed)) (the draw depends only on the
+Which point is compared (record["exact"], record["sampled"]):
+    best_candidate  PRIMARY. The actually evaluated candidate point with the lowest measured
+                    energy within the budget (see candidate_points): COBYLA every evaluated
+                    point; Adam its start and every iterate (never the finite-difference
+                    probes); SPSA its start and every iterate theta_k (never the probe or
+                    calibration pairs). Its parameters, measured energy, exact distribution,
+                    final 8,192-shot sampling and decoded route all refer to this one point.
+    returned        secondary: the optimizer's native answer (COBYLA's x, the last SPSA / Adam
+                    iterate): exact distribution and a second sampling (sampled_returned).
+    best_evaluated  for transparency only: the lowest energy among ALL evaluated points,
+                    gradient probes included.
+The same best-candidate rule gives the checkpoints (100, 250, 500, 1,000 executions); the
+checkpoint-check command verifies on I1 that the first evaluations do not depend on the budget.
+
+Matched comparisons: for a given (p, seed) every optimizer and simulator starts from the same
+angles, random_initial_point(circuit, default_rng(seed)) (the draw depends only on the
 parameter layout, so seeds 0-2 reproduce the v1 starts). SPSA's stream is SeedSequence([seed, 1])
 and the sampler seed is SeedSequence([seed, 2]); both are recorded per run.
 
-Results: results/qaoa_benchmark_v2/benchmark_YYYYMMDD_HHMMSS/ (pilot_YYYYMMDD_HHMMSS/ for the
-pilot). Records are written atomically and sealed with a SHA-256; resuming verifies that the
-current code, data and library versions still reproduce the frozen configuration. Nothing from
-the archived v1 benchmark is read or reused.
+Results: results/qaoa_benchmark_v2/benchmark_YYYYMMDD_HHMMSS/. Records are written atomically and
+sealed with a SHA-256; resuming verifies that the current code, data and library versions still
+reproduce the frozen configuration. Nothing from the archived v1 benchmark or from the pilot is
+read or reused.
 
 Time is wall-clock time on the computer that runs the benchmark (a simulator), never quantum
 hardware time.
@@ -51,6 +71,7 @@ import contextlib
 import csv
 import io
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -93,11 +114,15 @@ from atsp.qaoa.optimizer import (
     BETA_RANGE,
     GAMMA_RANGE,
     RANDOM_INIT,
+    optimize,
     random_initial_point,
 )
 from atsp.qaoa.optimizers import (
+    CALIBRATION,
+    CANDIDATE,
     CONVERGED,
     MAX_EVALUATIONS,
+    PROBE,
     AdamConfig,
     CobylaConfig,
     ObjectiveEvaluator,
@@ -105,7 +130,7 @@ from atsp.qaoa.optimizers import (
 )
 from atsp.qaoa.primitives import AER, REFERENCE, make_estimator, make_sampler
 from atsp.qaoa.qiskit_operator import build_cost_hamiltonian_model, identity_offset
-from atsp.qaoa.solver import run_qaoa
+from atsp.qaoa.solver import compute_metrics, decode_counts, run_qaoa, sample_counts
 
 MODULE = "atsp.experiments.optimizer_simulator_benchmark_v2"
 SCHEMA = "atsp.qaoa.optimizer_simulator_benchmark/2"
@@ -120,12 +145,11 @@ CONFIG_FILE = "experiment_config.json"
 OPTIMIZERS = ("COBYLA", "SPSA", "ADAM")
 SIMULATORS = (AER, REFERENCE)
 DEPTHS = (1, 2)  # p = 2 primary, p = 1 comparison; no p = 3
-BUDGET = 1_000  # circuit executions per run (stages B, C and the pilot)
+BUDGET = 1_000  # circuit executions per run (Stage B and the pilot)
 SHOTS = 8_192
 RESTARTS = 1
 CHECKPOINTS = (100, 250, 500, 1_000)  # budget checkpoints read from each run's history
 PRIMARY_SEEDS = tuple(range(10))
-SECONDARY_SEEDS = tuple(range(5))
 SHOT_BUDGETS = (
     1_024,
     4_096,
@@ -140,44 +164,69 @@ PILOT_SEED = 1_000  # never used by the benchmark itself
 PILOT_SHORT_BUDGET = 100  # COBYLA path-independence check (pilot)
 ORDER_SEED = 20_261_203  # seeded shuffle of the run order within each stage
 
-STAGE_A_EXTRA_POINTS = (
-    10  # plus the 10 primary seeds' starts = 20 points per (instance, p)
-)
+STAGE_A_EXTRA_POINTS = 10  # plus the 10 seeds' starts = 20 points per p
 STAGE_A_EXTRA_SEED_BASE = 10_000
 STAGE_A_SAMPLER_POINTS = 2
 STAGE_A_TIMING_REPEATS = 5
 STAGE_A_BATCH = 100
 ESTIMATOR_RTOL = 1e-8  # |dE| <= RTOL * max(1, |E|)
 SAMPLER_TEST_ALPHA = 1e-3
+# Monte Carlo replicates per sampler test: the smallest attainable p is 1 / (M + 1) = 1e-4,
+# an order of magnitude below alpha, so a pass / fail at alpha is resolvable.
+SAMPLER_MC_REPLICATES = 9_999
+SAMPLER_MC_SEED = 20_261_204
 
-# The selection rule, frozen in the configuration BEFORE any run (Phase 6.1, section 11).
+# The selection rule, frozen in the configuration BEFORE any run (final Phase 6.2 revision).
 SELECTION_PROTOCOL = {
+    "instance": "I1 (Phnom Penh OSRM matrix) only; no generalization claim",
+    "primary_set": "Stage B, Aer, p = 2, seeds 0-9: 10 paired blocks (seeds) per optimizer",
     "primary_depth": 2,
-    "primary_metric": "log10 enrichment of exact P(optimal) at the returned angles",
-    "pooled_set": "Aer runs: I1 seeds 0-4 and I2-I5 seeds 0-4 (25 blocks per optimizer)",
-    "alpha": 0.05,
-    "multiple_comparisons": "Holm",
-    "equivalence_ratio": 1.10,
+    "primary_simulator": AER,
+    "evaluation_point": "best_candidate (native returned point reported as secondary)",
+    "primary_metric": "log10 enrichment of exact P(optimal) over the uniform-random baseline",
+    "eligibility": "no failed run and no non-finite energy; P_1024(any valid tour) >= 0.99 "
+    "in at least 90 % of the runs",
     "eligibility_shots": 1_024,
     "eligibility_p_any_valid": 0.99,
     "eligibility_fraction": 0.90,
-    "distance_ratio_margin": 0.01,
-    "cost_margin": 0.10,
+    "tests": "Friedman across the eligible optimizers; pairwise two-sided Wilcoxon "
+    "signed-rank tests (every pair), Holm-corrected; median paired differences with "
+    "seeded bootstrap 95 % confidence intervals",
+    "alpha": 0.05,
+    "multiple_comparisons": "Holm",
+    "equivalence_ratio": 1.10,
     "bootstrap_resamples": 10_000,
     "bootstrap_seed": ORDER_SEED,
     "log_floor": 1e-300,
-    "tie_break_order": ["COBYLA", "SPSA", "ADAM"],
+    "decision": "An optimizer is SELECTED only if it beats every other eligible optimizer "
+    "with Holm-adjusted p < alpha AND a median paired advantage larger than the equivalence "
+    "margin, first on the primary metric, otherwise (among the optimizers not significantly "
+    "worse than the best one) on exact P(valid) enrichment, then on E[d | valid] / optimum "
+    "(margin 0.01). Otherwise NO winner is declared: the report states that the evidence "
+    "does not distinguish them and lists the descriptive secondary metrics.",
+    "secondary_statistical": ["exact P(valid) enrichment", "E[d | valid] / optimum"],
+    "distance_ratio_margin": 0.01,
+    "secondary_descriptive": [
+        "consistency across seeds (wins per seed)",
+        "worst seed and interquartile range of P(optimal)",
+        "circuit executions used",
+        "best-so-far P(optimal) at the checkpoints",
+        "run time",
+    ],
+    "supporting": ["p = 1", "Reference simulator (p = 2)", "sampled route quality"],
     "simulator_estimator_rtol": ESTIMATOR_RTOL,
     "simulator_sampler_alpha": SAMPLER_TEST_ALPHA,
-    "simulator_tie_break": "lower peak memory (by > 10 %), then fewer dependencies (Reference)",
+    "simulator_decision": "Stage A equivalence must pass; then the faster simulator by the "
+    "median paired Reference/Aer run-time ratio over Stage B if its bootstrap 95 % interval "
+    "excludes 1; otherwise lower peak memory (by > 10 %); otherwise Reference (fewer "
+    "dependencies)",
 }
 
 STAGE_DESCRIPTIONS = {
-    "A": "simulator equivalence (no optimization)",
-    "B": "primary comparison: I1, all six optimizer x simulator pairs, seeds 0-9",
-    "C": "generalization: I2-I5, three optimizers on Aer, seeds 0-4",
-    "D": "Adam gradient equivalence: parameter shift vs finite differences, 20 steps",
-    "P": "pilot: I1, Aer, seed 1000 (never used for selection)",
+    "A": "simulator equivalence (no optimization), I1, p = 1 and 2",
+    "B": "main comparison: I1, 3 optimizers x 2 simulators x p = 1, 2 x seeds 0-9 = 120 runs",
+    "D": "Adam gradient equivalence: parameter shift vs finite differences, 20 steps, I1, Aer",
+    "P": "pilot: I1, Aer, seed 1000 (separate directory, already run, never used for selection)",
 }
 
 
@@ -207,7 +256,7 @@ def optimizer_config(spec: dict):
     if name == "COBYLA":
         return CobylaConfig()
     if name == "SPSA":
-        return SpsaConfig(maxiter=LARGE, seed=spsa_seed(seed))
+        return SpsaConfig(maxiter=LARGE, seed=spsa_seed(seed), evaluate_iterates=True)
     if name == "ADAM":
         return AdamConfig(
             maxiter=spec.get("adam_steps") or LARGE,
@@ -269,6 +318,10 @@ class Layout:
     @property
     def lock(self) -> Path:
         return self.root / "benchmark.lock"
+
+    @property
+    def checkpoint_check_file(self) -> Path:
+        return self.root / "checkpoint_check.json"
 
     def run_file(self, run_id: str) -> Path:
         return self.runs / f"{run_id}.json"
@@ -382,12 +435,9 @@ def _shuffled(stage_index: int, specs: list[dict]) -> list[dict]:
     return [specs[k] for k in rng.permutation(len(specs))]
 
 
-def benchmark_plan(instance_ids: list[str], stage_d_budgets: dict) -> list[dict]:
-    """Stages B, C and D, each in its own seeded shuffled order."""
-    primary, others = (
-        registry.PRIMARY_INSTANCE,
-        [i for i in instance_ids if i != registry.PRIMARY_INSTANCE],
-    )
+def benchmark_plan(stage_d_budgets: dict) -> list[dict]:
+    """Stage B (120 runs) and Stage D (8 runs), each in its own seeded shuffled order."""
+    primary = registry.PRIMARY_INSTANCE
     adam_fd = {"gradient": FINITE_DIFFERENCE}
     stage_b = [
         _spec("B", primary, o, s, p, seed, BUDGET, **(adam_fd if o == "ADAM" else {}))
@@ -395,13 +445,6 @@ def benchmark_plan(instance_ids: list[str], stage_d_budgets: dict) -> list[dict]
         for seed in PRIMARY_SEEDS
         for o in OPTIMIZERS
         for s in SIMULATORS
-    ]
-    stage_c = [
-        _spec("C", inst, o, AER, p, seed, BUDGET, **(adam_fd if o == "ADAM" else {}))
-        for inst in others
-        for p in DEPTHS
-        for seed in SECONDARY_SEEDS
-        for o in OPTIMIZERS
     ]
     stage_d = [
         _spec(
@@ -420,10 +463,7 @@ def benchmark_plan(instance_ids: list[str], stage_d_budgets: dict) -> list[dict]
         for seed in ADAM_EQUIVALENCE_SEEDS
         for gradient in (PARAMETER_SHIFT, FINITE_DIFFERENCE)
     ]
-    plan = []
-    for index, stage in enumerate((stage_b, stage_c, stage_d), start=1):
-        plan += _shuffled(index, stage)
-    return plan
+    return _shuffled(1, stage_b) + _shuffled(2, stage_d)
 
 
 def pilot_plan() -> list[dict]:
@@ -478,17 +518,18 @@ def stage_a_points(p_values=DEPTHS) -> dict[str, list[str]]:
 
 def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]:
     """Everything that defines the experiment. Deterministic: same code + data -> same dict.
-    instances defaults to registry.INSTANCES, read at call time (tests replace it)."""
+    instances defaults to registry.INSTANCES (I1 only), read at call time."""
     if kind not in (BENCHMARK, PILOT):
         raise ValueError(f"kind must be {BENCHMARK!r} or {PILOT!r}.")
     instances = registry.INSTANCES if instances is None else instances
-    specs = (
-        [registry.instance_by_id(registry.PRIMARY_INSTANCE, instances)]
-        if kind == PILOT
-        else list(instances)
-    )
+    if [spec.id for spec in instances] != [registry.PRIMARY_INSTANCE]:
+        raise ValueError(
+            f"The benchmark uses {registry.PRIMARY_INSTANCE} only; got "
+            f"{[spec.id for spec in instances]}."
+        )
+    specs = list(instances)
     described: dict[str, Any] = {}
-    reference_names: dict[int, list[str]] = {}  # every instance must share one layout
+    reference_names: dict[int, list[str]] = {}
     for spec in specs:
         matrix = registry.check_instance(spec)
         info = registry.describe_instance(spec, matrix)
@@ -517,7 +558,6 @@ def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]
     weight = described[primary]["penalty"]["penalty_weight"]
     seeds = sorted(
         set(PRIMARY_SEEDS)
-        | set(SECONDARY_SEEDS)
         | {PILOT_SEED}
         | {STAGE_A_EXTRA_SEED_BASE + k for k in range(STAGE_A_EXTRA_POINTS)}
     )
@@ -540,11 +580,7 @@ def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]
             FINITE_DIFFERENCE: 1 + ADAM_EQUIVALENCE_STEPS * (2 * params + 1),
         }
 
-    plan = (
-        pilot_plan()
-        if kind == PILOT
-        else benchmark_plan(list(described), stage_d_budgets)
-    )
+    plan = pilot_plan() if kind == PILOT else benchmark_plan(stage_d_budgets)
     return {
         "schema": SCHEMA,
         "kind": kind,
@@ -555,14 +591,15 @@ def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]
             "simulators": list(SIMULATORS),
             "depths": list(DEPTHS),
             "primary_instance": primary,
-            "primary_seeds": list(PRIMARY_SEEDS),
-            "secondary_seeds": list(SECONDARY_SEEDS),
+            "seeds": list(PRIMARY_SEEDS),
             "restarts": RESTARTS,
             "initialization": RANDOM_INIT,
             "stages": STAGE_DESCRIPTIONS,
             "runs_per_stage": {
-                stage: sum(r["stage"] == stage for r in plan) for stage in "BCDP"
+                stage: sum(r["stage"] == stage for r in plan) for stage in "BDP"
             },
+            "scope": "one instance (I1, Phnom Penh OSRM matrix); results do not establish "
+            "generalization to other road networks",
             "execution": "sequential, one process, one run at a time; seeded shuffled "
             "order within each stage; one warm-up call per simulator before the first run",
         },
@@ -580,23 +617,51 @@ def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]
             ],
             "cost_per_step": {
                 "COBYLA": "1 per objective evaluation",
-                "SPSA": "1 baseline + 10 calibration (learning_rate None) + 2 per step",
+                "SPSA": "1 baseline + 10 calibration (learning_rate None) + 3 per step "
+                "(2 probes + 1 evaluation of the new iterate); a step starts only if its "
+                "3 executions fit: 329 steps, 998 executions at a budget of 1,000",
                 "ADAM_finite_difference": "1 initial + (2P + 1) per step: 5 (p = 1), 9 (p = 2)",
                 "ADAM_parameter_shift": "1 initial + (2G + 1) per step, G = "
                 "instances[I1].depths[pX].parameter_shift_gates",
             },
             "stage_d_budgets": stage_d_budgets,
-            "checkpoint_rule": "checkpoint b = the best (lowest-energy) point among the first "
-            "b evaluated points of the run; valid because COBYLA, SPSA and finite-difference "
-            "Adam charge exactly one execution per evaluated point and their paths do not "
-            "depend on the budget (verified for COBYLA by the pilot)",
+            "candidate_rule": {
+                "COBYLA": "every evaluated point (all are candidates)",
+                "ADAM": "the start and every iterate (role 'candidate'); the 2P "
+                "finite-difference probes are excluded",
+                "SPSA": "the start and every iterate theta_k, each measured at its actual "
+                "parameter vector (SpsaConfig.evaluate_iterates, charged); the probe pairs "
+                "theta_k +- c_k delta and the calibration pairs are excluded",
+                "selection": "every candidate is an actually evaluated point; the one with "
+                "the lowest measured energy (first on ties) is the best candidate; its "
+                "parameters, its measured energy, its exact distribution and the final "
+                "sampling all refer to that same point",
+            },
+            "checkpoint_rule": "checkpoint b = the best candidate among the points "
+            "evaluated within the first b circuit executions of the run; candidates, "
+            "gradient probes and calibration points all occupy executions (one each: "
+            "COBYLA, SPSA and finite-difference Adam have no other charged circuits). "
+            "Reading checkpoints from one 1,000-execution run assumes the first b "
+            "evaluations do not depend on the budget: verified empirically for COBYLA by "
+            "the pilot (first 100 evaluations, p = 1 and 2); for SPSA and Adam it follows "
+            "from the code (fixed maxiter, budget-independent random stream, the budget "
+            "only stops the run) and is checked on I1 by the `checkpoint-check` command "
+            "(budgets 100 vs 250), which must pass before the checkpoints are interpreted",
+        },
+        "points_used": {
+            "primary_comparison": "best_candidate",
+            "exact_probabilities": "best_candidate (primary) and returned (secondary), "
+            "each at its own parameter vector",
+            "final_sampling": "best_candidate (primary, record['sampled']); a second "
+            "sampling at the returned point is kept as secondary (record['sampled_returned'])",
+            "route_decoding": "the counts of the best-candidate sampling",
         },
         "shots": SHOTS,
         "shot_budgets_for_exact_metrics": list(SHOT_BUDGETS),
         "restarts": RESTARTS,
         "optimizers": {
             "COBYLA": CobylaConfig().to_dict(),
-            "SPSA": SpsaConfig(maxiter=LARGE).to_dict()
+            "SPSA": SpsaConfig(maxiter=LARGE, evaluate_iterates=True).to_dict()
             | {"seed": "per run: spsa_seed(seed)"},
             "ADAM": AdamConfig(
                 maxiter=LARGE,
@@ -632,9 +697,16 @@ def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]
             "timing_repeats": STAGE_A_TIMING_REPEATS,
             "batch_size": STAGE_A_BATCH,
             "estimator_rtol": ESTIMATOR_RTOL,
-            "sampler_test": "chi-square on the Hamming-weight distribution (bins merged "
-            "until expected >= 5) and a two-sided binomial test on the number of valid "
-            "shots, both against the exact distribution; pass if p >= alpha",
+            "sampler_test": "three tests against the exact distribution, none relying on "
+            "asymptotics with sparse expected counts: (1) total variation distance "
+            "between the empirical and exact distributions over all 2^16 outcomes and "
+            "(2) Pearson chi-square statistic on the 17 Hamming-weight classes (no bin "
+            "merging), both Monte Carlo calibrated: p = (1 + #{T_sim >= T_obs}) / (M + 1) "
+            "from M multinomial samples of the same size drawn from the exact "
+            "distribution (seeded); (3) exact two-sided binomial test on the number of "
+            "valid shots. A sampled outcome of exact probability 0 fails outright. Pass "
+            "if every p >= alpha",
+            "sampler_monte_carlo_replicates": SAMPLER_MC_REPLICATES,
             "sampler_alpha": SAMPLER_TEST_ALPHA,
             "memory": "peak resident memory of a fresh Python process per simulator "
             "(I1, p = 2: one batched estimator call and one sampler call)",
@@ -791,11 +863,73 @@ def load_matrices(directory: Path, config: dict) -> dict[str, np.ndarray]:
 
 
 def _best_index(history: np.ndarray, upto: int) -> int | None:
+    """Lowest finite energy among the first `upto` evaluated points (probes included)."""
     window = history[:upto]
     finite = np.flatnonzero(np.isfinite(window))
     if finite.size == 0:
         return None
     return int(finite[np.argmin(window[finite])])
+
+
+MEASURED = "measured"
+
+
+def candidate_points(
+    points: np.ndarray, values: np.ndarray, roles
+) -> list[dict[str, Any]]:
+    """The solution candidates of one run, in the order they were evaluated.
+
+    A candidate is an evaluated point with role CANDIDATE: a parameter vector at which the
+    optimizer's objective was actually measured (and charged). COBYLA: every point. Adam: the
+    start and every iterate (never its finite-difference probes). SPSA: the start and every
+    iterate theta_k (SpsaConfig.evaluate_iterates; never its probe or calibration pairs).
+
+    Each entry: point, judged_energy (the measured energy at that same point), kind,
+    sources (its index among the evaluated points) and paid_by (= index + 1: the number of
+    evaluated points, hence circuit executions in Stage B, needed to know it).
+    """
+    points = np.asarray(points, dtype=float)
+    values = np.asarray(values, dtype=float)
+    roles = list(roles)
+    if not (len(points) == len(values) == len(roles)):
+        raise ValueError("points, values and roles must have the same length.")
+    return [
+        {
+            "point": points[k],
+            "judged_energy": float(values[k]),
+            "kind": MEASURED,
+            "sources": [k],
+            "paid_by": k + 1,
+        }
+        for k, role in enumerate(roles)
+        if role == CANDIDATE
+    ]
+
+
+def best_candidate(candidates: list[dict], upto: int | None = None) -> int | None:
+    """Index (in `candidates`) of the lowest finite judged energy among the candidates paid
+    for within the first `upto` evaluated points (all if None); the first one on ties."""
+    best = None
+    for index, candidate in enumerate(candidates):
+        if upto is not None and candidate["paid_by"] > upto:
+            continue
+        energy = candidate["judged_energy"]
+        if not np.isfinite(energy):
+            continue
+        if best is None or energy < candidates[best]["judged_energy"]:
+            best = index
+    return best
+
+
+def _exact_energy(circuit, point, operator) -> float:
+    """<H_C> of the exact statevector (simulation only, uncharged)."""
+    state = Statevector(circuit.assign_parameters(point))
+    return float(state.expectation_value(operator).real)
+
+
+def _split(circuit, point) -> dict[str, list[float]]:
+    betas, gammas = split_params(circuit, np.asarray(point, dtype=float))
+    return {"betas": [float(b) for b in betas], "gammas": [float(g) for g in gammas]}
 
 
 def _exact_short(dist) -> dict[str, Any]:
@@ -841,35 +975,88 @@ def run_one(
     best = run.optimization.best_run
     history = np.asarray(run.optimization.best_history, dtype=float)
     points = np.asarray(best.evaluated_points, dtype=float)
+    roles = list(best.evaluation_roles or ())
+    operator = run.cost_op
     returned = exact_distribution(run.circuit, best.params, matrix)
+
+    # Transparency only: the lowest energy among ALL evaluated points, probes included.
     best_k = _best_index(history, len(history))
     best_point = points[best_k] if best_k is not None else best.params
     best_evaluated = exact_distribution(run.circuit, best_point, matrix)
 
+    # PRIMARY: the best solution candidate, an actually evaluated point with the lowest
+    # measured energy within the budget.
+    candidates = candidate_points(points, history, roles)
+    chosen = best_candidate(candidates)
+    if chosen is None:  # no finite candidate energy: fall back to the native answer
+        candidate_point, candidate_info = best.params, None
+    else:
+        candidate_point, candidate_info = (
+            candidates[chosen]["point"],
+            candidates[chosen],
+        )
+    best_cand = exact_distribution(run.circuit, candidate_point, matrix)
+
+    # Final sampling and route decoding at the SAME point as the primary exact metrics.
+    # Same sampler seed as run_qaoa's own sampling (which stays, at the returned point, as
+    # the secondary result). Not charged to the budget.
+    sample_started = time.perf_counter()
+    candidate_counts = sample_counts(
+        run.circuit,
+        candidate_point,
+        config["shots"],
+        seed=spec["sampler_seed"],
+        simulator=spec["simulator"],
+    )
+    candidate_sample_s = time.perf_counter() - sample_started
+    candidate_scores = compute_metrics(decode_counts(candidate_counts, matrix), matrix)
+
     cache: dict[int, Any] = {}
     checkpoints = []
     for budget in spec["checkpoints"]:
-        k = _best_index(history, budget)
-        if k is None:
-            checkpoints.append({"budget": budget, "evaluations_available": 0})
+        c = best_candidate(candidates, budget)
+        if c is None:
+            checkpoints.append(
+                {"budget": budget, "candidates_available": 0, "reached": False}
+            )
             continue
-        if k not in cache:
-            cache[k] = exact_distribution(run.circuit, points[k], matrix)
+        if c not in cache:
+            cache[c] = exact_distribution(run.circuit, candidates[c]["point"], matrix)
         checkpoints.append(
             {
                 "budget": budget,
-                "evaluations_available": int(min(budget, len(history))),
-                "reached": bool(len(history) >= budget),
-                "best_index": k,
-                "best_energy": float(history[k]),
-                **_exact_short(cache[k]),
+                "candidates_available": sum(x["paid_by"] <= budget for x in candidates),
+                # the run went on to this budget (SPSA stops at 998 of 1,000: a 3-execution
+                # step no longer fits, which still counts as reaching the budget)
+                "reached": bool(
+                    len(history) >= budget or best.termination == MAX_EVALUATIONS
+                ),
+                "candidate_index": c,
+                "candidate_kind": candidates[c]["kind"],
+                "best_energy": candidates[c]["judged_energy"],
+                **_exact_short(cache[c]),
             }
         )
+    role_counts = {r: roles.count(r) for r in (CANDIDATE, PROBE, CALIBRATION)}
+    candidate_exact_energy = _exact_energy(run.circuit, candidate_point, operator)
     analysis_s = time.perf_counter() - analysis_started
 
     offset = identity_offset(run.cost_op)
     split = run.report()
-    best_cost = run.metrics["best_cost"]
+
+    def sampled(scores: dict, counts: dict, at: str) -> dict[str, Any]:
+        cost = scores["best_cost"]
+        return {
+            "at": at,
+            "valid_rate_percent": scores["valid_rate_percent"],
+            "optimal_hit_rate": scores["optimal_frequency"],
+            "best_route": format_route(scores["best_tour"]),
+            "best_distance": cost,
+            "optimality_gap_percent": scores["optimality_gap_percent"],
+            "found_optimum": cost is not None and bool(np.isclose(cost, optimum)),
+            "distinct_bitstrings": len(counts),
+        }
+
     record = {
         **spec,
         "schema": SCHEMA,
@@ -886,17 +1073,39 @@ def run_one(
         "optimizer_config": best.config,
         "simulator_config": run.simulator,
         "final_params": {
+            "best_candidate": _split(run.circuit, candidate_point),
             "returned": {"betas": split["betas"], "gammas": split["gammas"]},
             "best_evaluated": [float(v) for v in best_point],
-            "parameter_order": "betas (layer 1..p), then normalized gammas (layer 1..p)",
+            "parameter_order": "betas (layer 1..p), then normalized gammas (layer 1..p); "
+            "best_evaluated is a flat vector in circuit.parameters order",
+        },
+        "candidate_selection": {
+            "rule": config["budget"]["candidate_rule"][spec["optimizer"]],
+            "candidates": len(candidates),
+            "chosen_index": chosen,
+            "kind": None if candidate_info is None else candidate_info["kind"],
+            "sources": None if candidate_info is None else candidate_info["sources"],
+            "paid_by_evaluations": None
+            if candidate_info is None
+            else candidate_info["paid_by"],
+            "fallback_to_returned": candidate_info is None,
         },
         "energies": {
             "initial": best.initial_energy,
+            "best_candidate_judged": None
+            if candidate_info is None
+            else candidate_info["judged_energy"],
+            "best_candidate_exact": candidate_exact_energy,
             "returned": best.energy,
             "best_evaluated": None if best_k is None else float(history[best_k]),
             "energy_source": best.energy_source,
             "uniform_superposition": offset,
             "energy_progress": (offset - best.energy) / (offset - optimum),
+            "energy_progress_best_candidate": (offset - candidate_exact_energy)
+            / (offset - optimum),
+            "note": "judged = the estimator energy measured (and charged) at the best "
+            "candidate's own parameter vector; exact = statevector value at the same "
+            "point, simulation only (equal up to floating point for exact simulators)",
         },
         "termination": {
             "label": best.termination,
@@ -911,27 +1120,44 @@ def run_one(
             "budget": spec["budget"],
             "circuit_executions": best.circuit_executions,
             "objective_evaluations": best.nfev,
+            "candidate_evaluations": role_counts[CANDIDATE],
+            "gradient_probe_evaluations": role_counts[PROBE],
+            "calibration_evaluations": role_counts[CALIBRATION],
             "gradient_evaluations": best.gradient_evaluations,
             "gradient_circuit_executions": best.gradient_circuit_executions,
             "estimator_primitive_calls": best.primitive_calls,
+            "charged": "circuit_executions = objective_evaluations (candidates + probes + "
+            "calibration) + gradient_circuit_executions",
             "uncharged_verification_executions": int(best.energy_source == "verified"),
-            "sampler_calls": 1,
-            "shots": int(run.metrics["shots"]),
+            "uncharged_final_sampling": {
+                "sampler_calls": 2,
+                "shots_per_call": int(config["shots"]),
+                "at": ["best_candidate (primary)", "returned (secondary)"],
+            },
+            "sampler_calls": 2,
+            "shots": int(config["shots"]),
         },
-        "sampled": {
-            "valid_rate_percent": run.metrics["valid_rate_percent"],
-            "optimal_hit_rate": run.metrics["optimal_frequency"],
-            "best_route": format_route(run.metrics["best_tour"]),
-            "best_distance": best_cost,
-            "optimality_gap_percent": run.metrics["optimality_gap_percent"],
-            "found_optimum": best_cost is not None
-            and bool(np.isclose(best_cost, optimum)),
-            "distinct_bitstrings": len(run.counts),
+        "points_used": {
+            "primary_comparison": "best_candidate",
+            "exact_probabilities": "exact.best_candidate at final_params.best_candidate; "
+            "exact.returned at final_params.returned",
+            "final_sampling": "sampled at final_params.best_candidate; sampled_returned "
+            "at final_params.returned",
+            "route_decoding": "sampled.best_route comes from the best-candidate counts "
+            "(raw_counts: counts); sampled_returned.best_route from counts_returned",
         },
+        "sampled": sampled(candidate_scores, candidate_counts, "best_candidate"),
+        "sampled_returned": sampled(run.metrics, run.counts, "returned"),
         "exact": {
+            "primary": "best_candidate",
+            "best_candidate": best_cand.summary(
+                config["shot_budgets_for_exact_metrics"]
+            ),
             "returned": returned.summary(config["shot_budgets_for_exact_metrics"]),
             "best_evaluated": _exact_short(best_evaluated),
-            "note": "exact statevector probabilities: simulation only, no sampling noise",
+            "note": "exact statevector probabilities: simulation only, no sampling noise. "
+            "best_candidate is the primary comparison point; returned is the optimizer's "
+            "native answer; best_evaluated includes gradient probes (transparency only)",
         },
         "checkpoints": checkpoints,
         "resources": {
@@ -947,6 +1173,7 @@ def run_one(
             "optimizer_loop_s": best.execution_time_s,
             "estimator_s": best.estimator_time_s,
             "exact_analysis_s": analysis_s,
+            "best_candidate_sample_s": candidate_sample_s,
             "run_wall_s": qaoa_wall,
             "run_cpu_s": qaoa_cpu,
             "note": "wall-clock time on this computer's simulator, not quantum hardware time; "
@@ -956,10 +1183,14 @@ def run_one(
         "memory": {"before": memory_before, "after": process_memory()},
         "energy_history": history.tolist(),
         "evaluated_points": points.tolist(),
+        "evaluation_roles": roles,
         "software_versions": dependency_versions(),
         "error": None,
     }
-    return record, dict(sorted(run.counts.items()))
+    return record, {
+        "best_candidate": dict(sorted(candidate_counts.items())),
+        "returned": dict(sorted(run.counts.items())),
+    }
 
 
 # ------------------------------------------------------------------ state
@@ -1022,7 +1253,8 @@ MANIFEST_FIELDS = (
     "budget",
     "status",
     "termination",
-    "exact_p_optimal",
+    "exact_p_optimal_best_candidate",
+    "exact_p_optimal_returned",
     "circuit_executions",
     "qaoa_total_s",
     "finished_at",
@@ -1042,7 +1274,12 @@ def write_manifest(directory: Path) -> list[dict]:
             row.update(
                 {
                     "termination": record["termination"]["label"],
-                    "exact_p_optimal": record["exact"]["returned"]["p_optimal"],
+                    "exact_p_optimal_best_candidate": (
+                        record["exact"].get("best_candidate") or {}
+                    ).get("p_optimal"),
+                    "exact_p_optimal_returned": record["exact"]["returned"][
+                        "p_optimal"
+                    ],
                     "circuit_executions": record["counters"]["circuit_executions"],
                     "qaoa_total_s": record["timing"]["qaoa_total_s"],
                 }
@@ -1075,7 +1312,7 @@ def warm_up(simulators, config: dict, matrices: dict) -> None:
         ).result()
 
 
-def execute(directory: Path, stages: str = "BCD") -> dict[str, int]:
+def execute(directory: Path, stages: str = "BD") -> dict[str, int]:
     """Run every missing / failed / corrupt run of the given stages, one at a time."""
     directory = Path(directory)
     config, config_fp = verify_configuration(directory)
@@ -1121,14 +1358,19 @@ def execute(directory: Path, stages: str = "BCD") -> dict[str, int]:
                         "run_id": run_id,
                         "shots": config["shots"],
                         "bit_order": "Qiskit (qubit 0 rightmost)",
-                        "counts": counts,
+                        "counts_at": "best_candidate (primary)",
+                        "counts": counts["best_candidate"],
+                        "counts_returned": counts["returned"],
                     },
                 )
                 record["raw_counts_file"] = f"raw_counts/{run_id}.json"
                 record["raw_counts_sha256"] = sha256_file(counts_file)
                 tally["completed_now"] += 1
+                exact = record["exact"]
                 summary = (
-                    f"P(opt)={100 * record['exact']['returned']['p_optimal']:.4f}% "
+                    f"P(opt) best candidate="
+                    f"{100 * exact.get('best_candidate', exact['returned'])['p_optimal']:.4f}% "
+                    f"returned={100 * exact['returned']['p_optimal']:.4f}% "
                     f"{record['termination']['label']:<15} "
                     f"exec={record['counters']['circuit_executions']:<5} "
                     f"({record['timing']['qaoa_total_s']:.1f} s)"
@@ -1163,25 +1405,24 @@ def execute(directory: Path, stages: str = "BCD") -> dict[str, int]:
 # ----------------------------------------------------------------- stage A
 
 
-def _merge_bins(observed: np.ndarray, expected: np.ndarray, minimum: float = 5.0):
-    """Merge neighbouring bins until every expected count is >= minimum."""
-    obs, exp = [], []
-    o_acc = e_acc = 0.0
-    for o, e in zip(observed, expected, strict=True):
-        o_acc += o
-        e_acc += e
-        if e_acc >= minimum:
-            obs.append(o_acc)
-            exp.append(e_acc)
-            o_acc = e_acc = 0.0
-    if e_acc > 0 or o_acc > 0:
-        if exp:
-            obs[-1] += o_acc
-            exp[-1] += e_acc
-        else:
-            obs.append(o_acc)
-            exp.append(e_acc)
-    return np.array(obs), np.array(exp)
+def _total_variation(counts_vector: np.ndarray, probabilities: np.ndarray) -> float:
+    shots = counts_vector.sum()
+    return float(0.5 * np.abs(counts_vector / shots - probabilities).sum())
+
+
+def _pearson(observed: np.ndarray, expected: np.ndarray) -> float:
+    """Pearson statistic over the classes with expected > 0 (callers handle the rest)."""
+    keep = expected > 0
+    return float((((observed[keep] - expected[keep]) ** 2) / expected[keep]).sum())
+
+
+def monte_carlo_p(observed: float, simulated: np.ndarray) -> float:
+    """(1 + #{T_sim >= T_obs}) / (M + 1): a valid p-value for any M (Davison & Hinkley
+    1997, ch. 4), never below 1 / (M + 1). A small relative tolerance treats floating-point
+    ties as ties."""
+    simulated = np.asarray(simulated, dtype=float)
+    tol = 1e-12 * max(1.0, abs(observed))
+    return float((1 + np.sum(simulated >= observed - tol)) / (len(simulated) + 1))
 
 
 def sampler_consistency(
@@ -1189,37 +1430,72 @@ def sampler_consistency(
     probabilities: np.ndarray,
     valid_p: float,
     valid_indices: set[int],
+    rng: np.random.Generator,
+    replicates: int = SAMPLER_MC_REPLICATES,
 ) -> dict[str, Any]:
-    """Compare sampled counts with the exact distribution (two coarse, valid tests)."""
-    from scipy.stats import binomtest, chisquare
+    """Compare sampled counts with the exact distribution.
 
+    With 2^16 outcomes and 8,192 shots almost every expected count is far below 1, so an
+    asymptotic chi-square / G-test over the outcomes has no valid p-value. Instead:
+      total variation (all outcomes) and Pearson chi-square on Hamming-weight classes:
+          Monte Carlo calibrated with `replicates` multinomial samples of the same size
+          drawn from the exact distribution;
+      number of valid shots: exact two-sided binomial test.
+    Any sampled outcome with exact probability 0 (or a Hamming class of expected 0) fails
+    outright. Bit order: Qiskit counts put qubit 0 rightmost, so int(bitstring, 2) is the
+    Statevector.probabilities() index.
+    """
+    from scipy.stats import binomtest
+
+    probs = np.clip(np.asarray(probabilities, dtype=float), 0.0, None)
+    probs = probs / probs.sum()
+    size = len(probs)
+    num_qubits = int(round(np.log2(size)))
     shots = int(sum(counts.values()))
-    num_qubits = int(np.log2(len(probabilities)))
-    weights = np.array([bin(i).count("1") for i in range(len(probabilities))])
-    expected = (
-        np.bincount(weights, weights=probabilities, minlength=num_qubits + 1) * shots
-    )
-    observed = np.zeros(num_qubits + 1)
-    valid_shots = 0
+    observed = np.zeros(size)
     for bitstring, count in counts.items():
-        observed[bitstring.count("1")] += count
-        if int(bitstring, 2) in valid_indices:
-            valid_shots += count
-    obs, exp = _merge_bins(observed, expected)
-    chi_p = (
-        1.0
-        if len(obs) < 2
-        else float(chisquare(obs, exp * obs.sum() / exp.sum()).pvalue)
-    )
+        observed[int(bitstring, 2)] += count
+    valid_mask = np.zeros(size, dtype=bool)
+    valid_mask[list(valid_indices)] = True
+    valid_shots = int(observed[valid_mask].sum())
+
+    weights = np.array([bin(i).count("1") for i in range(size)])
+    expected_hw = np.bincount(weights, weights=probs, minlength=num_qubits + 1) * shots
+    observed_hw = np.bincount(weights, weights=observed, minlength=num_qubits + 1)
+    impossible = int(observed[probs == 0].sum())
+
+    tv_obs = _total_variation(observed, probs)
+    chi_obs = _pearson(observed_hw, expected_hw)
+    cdf = np.cumsum(probs)
+    cdf[-1] = 1.0
+    tv_sim = np.empty(replicates)
+    chi_sim = np.empty(replicates)
+    for m in range(replicates):
+        draws = np.minimum(
+            np.searchsorted(cdf, rng.random(shots), side="right"), size - 1
+        )
+        sim = np.bincount(draws, minlength=size).astype(float)
+        tv_sim[m] = _total_variation(sim, probs)
+        chi_sim[m] = _pearson(
+            np.bincount(weights, weights=sim, minlength=num_qubits + 1), expected_hw
+        )
+    tv_p = 0.0 if impossible else monte_carlo_p(tv_obs, tv_sim)
+    chi_p = 0.0 if impossible else monte_carlo_p(chi_obs, chi_sim)
     binom_p = float(binomtest(valid_shots, shots, min(max(valid_p, 0.0), 1.0)).pvalue)
     return {
         "shots": shots,
-        "hamming_weight_chi2_p": chi_p,
-        "hamming_weight_bins": len(obs),
+        "monte_carlo_replicates": replicates,
+        "shots_with_zero_exact_probability": impossible,
+        "total_variation": tv_obs,
+        "total_variation_null_median": float(np.median(tv_sim)),
+        "total_variation_mc_p": tv_p,
+        "hamming_weight_chi2": chi_obs,
+        "hamming_weight_chi2_mc_p": chi_p,
         "valid_shots": valid_shots,
         "expected_valid_shots": valid_p * shots,
         "valid_binomial_p": binom_p,
-        "passed": chi_p >= SAMPLER_TEST_ALPHA and binom_p >= SAMPLER_TEST_ALPHA,
+        "minimum_attainable_mc_p": 1 / (replicates + 1),
+        "passed": min(tv_p, chi_p, binom_p) >= SAMPLER_TEST_ALPHA,
     }
 
 
@@ -1311,8 +1587,11 @@ def run_stage_a(directory: Path) -> dict[str, Any]:
                 for k in range(STAGE_A_SAMPLER_POINTS):
                     probabilities = states[k].probabilities()
                     dist = from_probabilities(probabilities, matrix)
-                    for simulator in SIMULATORS:
+                    for s_index, simulator in enumerate(SIMULATORS):
                         seed = sampler_seed(k)
+                        mc_rng = np.random.default_rng(
+                            np.random.SeedSequence([SAMPLER_MC_SEED, p, k, s_index])
+                        )
                         result = (
                             make_sampler(simulator, seed)
                             .run([(measured_circuit(circuit), points[k])], shots=SHOTS)
@@ -1327,7 +1606,15 @@ def run_stage_a(directory: Path) -> dict[str, Any]:
                                 "simulator": simulator,
                                 "sampler_seed": seed,
                                 **sampler_consistency(
-                                    counts, probabilities, dist.p_valid, valid_indices
+                                    counts,
+                                    probabilities,
+                                    dist.p_valid,
+                                    valid_indices,
+                                    mc_rng,
+                                    config["stage_a"].get(
+                                        "sampler_monte_carlo_replicates",
+                                        SAMPLER_MC_REPLICATES,
+                                    ),
                                 ),
                             }
                         )
@@ -1387,6 +1674,10 @@ def run_stage_a(directory: Path) -> dict[str, Any]:
             "sampler": all(r["passed"] for r in sampler_rows),
             "sampler_tests": len(sampler_rows),
             "sampler_tests_failed": sum(not r["passed"] for r in sampler_rows),
+            "sampler_method": "Monte Carlo calibrated total variation and Hamming-weight "
+            "chi-square, exact binomial on valid shots; each case passes if all three "
+            "p >= alpha (no multiplicity correction: with 3 tests x the cases, about "
+            "3 x cases x alpha false alarms are expected by chance)",
         },
         "note": "time is wall-clock simulation time on this computer, not quantum hardware "
         "time; counts are never compared between simulators (different random generators)",
@@ -1450,6 +1741,124 @@ def memory_probe(directory: Path, simulator: str, p: int = 2) -> dict[str, Any]:
         "after": process_memory(),
         "note": "peak resident memory of a fresh Python process (imports included)",
     }
+
+
+# ---------------------------------------------------------- checkpoint check
+
+CHECKPOINT_CHECK_BUDGETS = (100, 250)
+CHECKPOINT_CHECK_TOL = 1e-9  # absolute, on angles and energies
+
+
+def compare_prefix(short, long) -> dict[str, Any]:
+    """Do the first len(short) evaluated points and roles of `long` equal those of `short`?
+    (OptimizerRun objects; energies are compared by the caller from the histories.)"""
+    n = len(short.evaluated_points)
+    a_pts = np.asarray(short.evaluated_points, dtype=float)
+    b_pts = np.asarray(long.evaluated_points, dtype=float)[:n]
+    a_roles = list(short.evaluation_roles or ())
+    b_roles = list(long.evaluation_roles or ())[:n]
+    same_length = len(b_pts) == n
+    point_diff = float(np.max(np.abs(a_pts - b_pts))) if same_length and n else math.inf
+    return {
+        "evaluations_compared": n,
+        "roles_equal": a_roles == b_roles,
+        "max_abs_point_difference": point_diff,
+        "points_bitwise_equal": bool(same_length and np.array_equal(a_pts, b_pts)),
+    }
+
+
+def checkpoint_check(directory: Path) -> dict[str, Any]:
+    """Empirical check, ON I1, of the assumption behind the checkpoints: an optimizer's first
+    b evaluations do not depend on its budget. For each optimizer and depth (Aer, seed 0,
+    the Stage B settings) it runs budgets 100 and 250 and compares the first evaluations
+    (points, energies, roles) and the best candidate at b = 100. Separate from the 128
+    planned runs; never used for selection. Writes checkpoint_check.json (sealed)."""
+    directory = Path(directory)
+    config, config_fp = verify_configuration(directory)
+    layout = Layout(directory)
+    matrices = load_matrices(directory, config)
+    primary = registry.PRIMARY_INSTANCE
+    matrix = matrices[primary]
+    weight = config["instances"][primary]["penalty"]["penalty_weight"]
+    short_b, long_b = CHECKPOINT_CHECK_BUDGETS
+    rows = []
+    with benchmark_lock(directory):
+        warm_up([AER], config, matrices)
+        for p in DEPTHS:
+            hamiltonian, circuit, _ = _problem(matrix, weight, p)
+            for name in OPTIMIZERS:
+                spec = next(
+                    r
+                    for r in config["runs"]
+                    if r["stage"] == "B"
+                    and r["optimizer"] == name
+                    and r["simulator"] == AER
+                    and r["p"] == p
+                    and r["seed"] == 0
+                )
+                start = config["starts"][f"seed0_p{p}"]
+                runs = {}
+                for budget in (short_b, long_b):
+                    result = optimize(
+                        circuit,
+                        hamiltonian,
+                        restarts=1,
+                        maxiter=budget,
+                        seed=spec["sampler_seed"],
+                        estimator=make_estimator(AER),
+                        initial_betas=start["betas"],
+                        initial_gammas=start["gammas"],
+                        optimizer=optimizer_config(spec),
+                    )
+                    runs[budget] = (result.best_run, np.asarray(result.best_history))
+                (short, h_short), (long, h_long) = runs[short_b], runs[long_b]
+                row = {"optimizer": name, "p": p, "budgets": [short_b, long_b]}
+                row.update(compare_prefix(short, long))
+                n = len(h_short)
+                energy_diff = (
+                    float(np.max(np.abs(h_short - h_long[:n])))
+                    if len(h_long) >= n and n
+                    else math.inf
+                )
+                row["max_abs_energy_difference"] = energy_diff
+                picks = []
+                for run, hist in ((short, h_short), (long, h_long)):
+                    cands = candidate_points(
+                        run.evaluated_points, hist, run.evaluation_roles or ()
+                    )
+                    picks.append(best_candidate(cands, short_b))
+                row["checkpoint_candidate_index"] = picks
+                row["executions"] = [short.circuit_executions, long.circuit_executions]
+                row["passed"] = bool(
+                    row["roles_equal"]
+                    and row["max_abs_point_difference"] <= CHECKPOINT_CHECK_TOL
+                    and energy_diff <= CHECKPOINT_CHECK_TOL
+                    and picks[0] == picks[1]
+                )
+                rows.append(row)
+                print(
+                    f"checkpoint check {name} p={p}: passed={row['passed']} "
+                    f"(compared {row['evaluations_compared']} evaluations, max |d angle| "
+                    f"{row['max_abs_point_difference']:.1e}, max |dE| {energy_diff:.1e})",
+                    flush=True,
+                )
+    result = {
+        "schema": SCHEMA,
+        "config_fingerprint": config_fp,
+        "instance": primary,
+        "simulator": AER,
+        "seed": 0,
+        "tolerance_abs": CHECKPOINT_CHECK_TOL,
+        "rows": rows,
+        "passed": all(r["passed"] for r in rows),
+        "note": "budget 100 vs 250 with the Stage B settings; the first evaluations of the "
+        "longer run must equal the shorter run's (to the tolerance) and the best candidate "
+        "at b = 100 must be the same. Supports, for these seeds and depths, reading the "
+        "checkpoints from one 1,000-execution run; it is not a proof for every seed",
+        "finished_at": _now(),
+    }
+    atomic_write_json(layout.checkpoint_check_file, seal(result))
+    return result
 
 
 # ------------------------------------------------------------------ pilot
@@ -1550,8 +1959,23 @@ def status(directory: Path) -> dict[str, Any]:
         "directory": str(directory),
         "kind": config["kind"],
         "stage_A": stage_a,
+        "checkpoint_check": checkpoint_check_status(directory, config),
         "runs": by_stage,
     }
+
+
+def checkpoint_check_status(directory: Path, config: dict) -> str:
+    """'not run', 'passed', 'FAILED' or 'corrupt' (stale or unsealed file)."""
+    path = Layout(Path(directory)).checkpoint_check_file
+    if not path.exists():
+        return "not run"
+    stored = read_json(path)
+    if (
+        not is_sealed(stored)
+        or stored.get("config_fingerprint") != config["config_fingerprint"]
+    ):
+        return "corrupt"
+    return "passed" if stored.get("passed") else "FAILED"
 
 
 def latest(root: Path = OUTPUT_ROOT, prefix: str = BENCHMARK_PREFIX) -> Path:
@@ -1574,27 +1998,34 @@ def main(argv: list[str] | None = None) -> None:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    inst = sub.add_parser("instances", help="check, generate or fetch the 5 instances")
-    inst.add_argument("action", choices=["status", "generate", "fetch"])
-    inst.add_argument("instance", nargs="?", help="I2 or I3 (fetch only)")
+    inst = sub.add_parser("instances", help="validate the benchmark instance (I1)")
+    inst.add_argument("action", choices=["status"])
 
-    pilot = sub.add_parser("pilot", help="create (or resume) and run the pilot")
+    pilot = sub.add_parser(
+        "pilot-summary",
+        help="print the stored pilot_check.json of the (already run) pilot; read-only",
+    )
     pilot.add_argument(
-        "--resume", metavar="DIR", help="an existing pilot_* directory or 'latest'"
+        "directory", nargs="?", default="latest", help="pilot_* or 'latest'"
     )
 
     sub.add_parser(
         "create", help="freeze the configuration in a new benchmark directory"
     )
 
-    run = sub.add_parser(
-        "run", help="execute stage A, B, C, D or all of them (resumable)"
-    )
+    run = sub.add_parser("run", help="execute stage A, B, D or all of them (resumable)")
     run.add_argument("directory", help="benchmark directory or 'latest'")
-    run.add_argument("--stage", choices=["A", "B", "C", "D", "all"], required=True)
+    run.add_argument("--stage", choices=["A", "B", "D", "all"], required=True)
 
     st = sub.add_parser("status", help="how many runs are completed, failed or pending")
     st.add_argument("directory")
+
+    cc = sub.add_parser(
+        "checkpoint-check",
+        help="verify on I1 (Aer, seed 0) that the first evaluations do not depend on the "
+        "budget (100 vs 250); not part of the 128 runs",
+    )
+    cc.add_argument("directory")
 
     an = sub.add_parser("analyze", help="tables, the 3 figures and REPORT.md")
     an.add_argument("directory")
@@ -1606,27 +2037,18 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.command == "instances":
-        if args.action == "status":
-            for row in registry.instance_status():
-                print(f"{row['id']}: {row['status']} - {row['detail']}")
-        elif args.action == "generate":
-            for spec in registry.INSTANCES:
-                if spec.kind == registry.SYNTHETIC:
-                    print(registry.generate_instance(spec))
-        else:
-            if args.instance not in ("I2", "I3"):
-                parser.error("instances fetch needs I2 or I3")
-            print(registry.fetch_instance(registry.instance_by_id(args.instance)))
-            print(f"Data: {registry.OSM_ATTRIBUTION}, {registry.OSM_LICENSE}")
+        for row in registry.instance_status():
+            print(f"{row['id']}: {row['status']} - {row['detail']}")
+        print(f"Data: {registry.OSM_ATTRIBUTION}, {registry.OSM_LICENSE}")
         return
 
-    if args.command == "pilot":
-        directory = (
-            _resolve(args.resume, PILOT_PREFIX) if args.resume else create(PILOT)
+    if args.command == "pilot-summary":
+        # The pilot has been run once; this never re-runs or rewrites it.
+        directory = _resolve(args.directory, PILOT_PREFIX)
+        print(
+            f"Pilot directory: {directory} (reference only; never used for selection)"
         )
-        print(f"Pilot directory: {directory}", flush=True)
-        print(json.dumps(execute(directory, stages="P")), flush=True)
-        print(json.dumps(pilot_check(directory), indent=2), flush=True)
+        print((Path(directory) / "pilot_check.json").read_text(encoding="utf-8"))
         return
 
     if args.command == "create":
@@ -1644,8 +2066,11 @@ def main(argv: list[str] | None = None) -> None:
     directory = _resolve(args.directory)
     if args.command == "status":
         print(json.dumps(status(directory), indent=2))
+    elif args.command == "checkpoint-check":
+        result = checkpoint_check(directory)
+        print(json.dumps({"passed": result["passed"]}), flush=True)
     elif args.command == "run":
-        stages = "ABCD" if args.stage == "all" else args.stage
+        stages = "ABD" if args.stage == "all" else args.stage
         if "A" in stages:
             result = run_stage_a(directory)
             print(json.dumps(result["passed"]), flush=True)

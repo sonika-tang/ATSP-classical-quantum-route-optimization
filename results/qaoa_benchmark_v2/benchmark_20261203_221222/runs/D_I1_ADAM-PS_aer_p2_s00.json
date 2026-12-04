@@ -1,0 +1,541 @@
+{
+  "run_id": "D_I1_ADAM-PS_aer_p2_s00",
+  "stage": "D",
+  "instance": "I1",
+  "optimizer": "ADAM",
+  "variant": "ADAM-PS",
+  "simulator": "aer",
+  "p": 2,
+  "seed": 0,
+  "budget": 9301,
+  "sampler_seed": 3141116543,
+  "checkpoints": [],
+  "gradient": "parameter_shift",
+  "adam_steps": 20,
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/2",
+  "status": "completed",
+  "instance_sha256": "c77786ed3c4f4fb423bfd115557b8d39d1fdac5a842fb452a93508565de13feb",
+  "penalty_weight": 36.764375,
+  "shots": 8192,
+  "seeds": {
+    "initial_parameters": 0,
+    "spsa": null,
+    "sampler": 3141116543
+  },
+  "initial_params": {
+    "betas": [
+      2.0010741575072397,
+      0.8475599579967072
+    ],
+    "gammas": [
+      0.25744424357926954,
+      0.10384619671527331
+    ]
+  },
+  "optimizer_config": {
+    "name": "ADAM",
+    "maxiter": 20,
+    "learning_rate": 0.05,
+    "beta1": 0.9,
+    "beta2": 0.999,
+    "epsilon": 1e-08,
+    "tol": 1e-06,
+    "gradient": "parameter_shift",
+    "finite_difference_step": 0.0001
+  },
+  "simulator_config": {
+    "simulator": "aer",
+    "estimator": "qiskit_aer.primitives.EstimatorV2",
+    "sampler": "qiskit_aer.primitives.SamplerV2",
+    "aer_method": "statevector",
+    "sampler_seed": 3141116543,
+    "versions": {
+      "python": "3.11.15",
+      "qiskit": "2.6.2",
+      "qiskit_aer": "0.18.4",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1"
+    },
+    "mode": "ideal_statevector",
+    "method": "statevector",
+    "estimator_precision": 0.0,
+    "shots": 8192,
+    "injected": {
+      "estimator": false,
+      "sampler": false
+    }
+  },
+  "final_params": {
+    "best_candidate": {
+      "betas": [
+        1.9997593000597833,
+        0.6577812740800644
+      ],
+      "gammas": [
+        0.4881255324125074,
+        -0.16390022132311483
+      ]
+    },
+    "returned": {
+      "betas": [
+        1.9997593000597833,
+        0.6577812740800644
+      ],
+      "gammas": [
+        0.4881255324125074,
+        -0.16390022132311483
+      ]
+    },
+    "best_evaluated": [
+      1.9997593000597833,
+      0.6577812740800644,
+      0.4881255324125074,
+      -0.16390022132311483
+    ],
+    "parameter_order": "betas (layer 1..p), then normalized gammas (layer 1..p); best_evaluated is a flat vector in circuit.parameters order"
+  },
+  "candidate_selection": {
+    "rule": "the start and every iterate (role 'candidate'); the 2P finite-difference probes are excluded",
+    "candidates": 21,
+    "chosen_index": 20,
+    "kind": "measured",
+    "sources": [
+      20
+    ],
+    "paid_by_evaluations": 21,
+    "fallback_to_returned": false
+  },
+  "energies": {
+    "initial": 442.8456136458948,
+    "best_candidate_judged": 172.05403695416177,
+    "best_candidate_exact": 172.05403695416035,
+    "returned": 172.05403695416177,
+    "best_evaluated": 172.05403695416177,
+    "energy_source": "recorded",
+    "uniform_superposition": 712.2374999999997,
+    "energy_progress": 0.8084733096798083,
+    "energy_progress_best_candidate": 0.8084733096798106,
+    "note": "judged = the estimator energy measured (and charged) at the best candidate's own parameter vector; exact = statevector value at the same point, simulation only (equal up to floating point for exact simulators)"
+  },
+  "termination": {
+    "label": "max_iterations",
+    "converged": false,
+    "budget_reached": false,
+    "success": false,
+    "status": 1,
+    "message": "Reached maxiter = 20 Adam steps.",
+    "iterations": 20
+  },
+  "counters": {
+    "budget": 9301,
+    "circuit_executions": 9301,
+    "objective_evaluations": 21,
+    "candidate_evaluations": 21,
+    "gradient_probe_evaluations": 0,
+    "calibration_evaluations": 0,
+    "gradient_evaluations": 20,
+    "gradient_circuit_executions": 9280,
+    "estimator_primitive_calls": 41,
+    "charged": "circuit_executions = objective_evaluations (candidates + probes + calibration) + gradient_circuit_executions",
+    "uncharged_verification_executions": 0,
+    "uncharged_final_sampling": {
+      "sampler_calls": 2,
+      "shots_per_call": 8192,
+      "at": [
+        "best_candidate (primary)",
+        "returned (secondary)"
+      ]
+    },
+    "sampler_calls": 2,
+    "shots": 8192
+  },
+  "points_used": {
+    "primary_comparison": "best_candidate",
+    "exact_probabilities": "exact.best_candidate at final_params.best_candidate; exact.returned at final_params.returned",
+    "final_sampling": "sampled at final_params.best_candidate; sampled_returned at final_params.returned",
+    "route_decoding": "sampled.best_route comes from the best-candidate counts (raw_counts: counts); sampled_returned.best_route from counts_returned"
+  },
+  "sampled": {
+    "at": "best_candidate",
+    "valid_rate_percent": 2.1484375,
+    "optimal_hit_rate": 0.001220703125,
+    "best_route": "0-2-4-3-1-0",
+    "best_distance": 44.085,
+    "optimality_gap_percent": 0.0,
+    "found_optimum": true,
+    "distinct_bitstrings": 1626
+  },
+  "sampled_returned": {
+    "at": "returned",
+    "valid_rate_percent": 2.1484375,
+    "optimal_hit_rate": 0.001220703125,
+    "best_route": "0-2-4-3-1-0",
+    "best_distance": 44.085,
+    "optimality_gap_percent": 0.0,
+    "found_optimum": true,
+    "distinct_bitstrings": 1626
+  },
+  "exact": {
+    "primary": "best_candidate",
+    "best_candidate": {
+      "p_valid": 0.01963695949902231,
+      "p_optimal": 0.0009082295427863567,
+      "conditional_mean_distance_km": 51.07114779181086,
+      "conditional_distance_ratio": 1.1584699510448193,
+      "valid_enrichment": 53.621990738663584,
+      "optimal_enrichment": 59.521731316046676,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "num_optimal_tours": 1,
+      "per_shot_budget": {
+        "1024": {
+          "p_any_valid": 0.9999999984856844,
+          "p_optimum_found": 0.6056236595342237,
+          "expected_best_gap_percent": 0.6207870971816761
+        },
+        "4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9758095798779818,
+          "expected_best_gap_percent": 0.031244146084689346
+        },
+        "8192": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9994148235743202,
+          "expected_best_gap_percent": 0.0007514031497178415
+        }
+      },
+      "tour_probabilities": [
+        0.0008212709790974638,
+        0.0008800787332430769,
+        0.0008619443456040578,
+        0.0009075542328846249,
+        0.0008733293567681331,
+        0.0008702941070762012,
+        0.0007545241760805833,
+        0.0007693490140884527,
+        0.0007559266118729552,
+        0.0008617726302330861,
+        0.0008077589338414303,
+        0.0009082295427863567,
+        0.0007759430149624964,
+        0.0008170080959830167,
+        0.0007363848319550728,
+        0.0008841032657445413,
+        0.0007798013786359041,
+        0.0008790390288765053,
+        0.0007300772258667307,
+        0.0007593496628314462,
+        0.000763588217751101,
+        0.0008575075417029361,
+        0.0007619178762625776,
+        0.0008202066948735568
+      ]
+    },
+    "returned": {
+      "p_valid": 0.01963695949902231,
+      "p_optimal": 0.0009082295427863567,
+      "conditional_mean_distance_km": 51.07114779181086,
+      "conditional_distance_ratio": 1.1584699510448193,
+      "valid_enrichment": 53.621990738663584,
+      "optimal_enrichment": 59.521731316046676,
+      "uniform_p_valid": 0.0003662109375,
+      "uniform_p_optimal": 1.52587890625e-05,
+      "num_optimal_tours": 1,
+      "per_shot_budget": {
+        "1024": {
+          "p_any_valid": 0.9999999984856844,
+          "p_optimum_found": 0.6056236595342237,
+          "expected_best_gap_percent": 0.6207870971816761
+        },
+        "4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9758095798779818,
+          "expected_best_gap_percent": 0.031244146084689346
+        },
+        "8192": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9994148235743202,
+          "expected_best_gap_percent": 0.0007514031497178415
+        }
+      },
+      "tour_probabilities": [
+        0.0008212709790974638,
+        0.0008800787332430769,
+        0.0008619443456040578,
+        0.0009075542328846249,
+        0.0008733293567681331,
+        0.0008702941070762012,
+        0.0007545241760805833,
+        0.0007693490140884527,
+        0.0007559266118729552,
+        0.0008617726302330861,
+        0.0008077589338414303,
+        0.0009082295427863567,
+        0.0007759430149624964,
+        0.0008170080959830167,
+        0.0007363848319550728,
+        0.0008841032657445413,
+        0.0007798013786359041,
+        0.0008790390288765053,
+        0.0007300772258667307,
+        0.0007593496628314462,
+        0.000763588217751101,
+        0.0008575075417029361,
+        0.0007619178762625776,
+        0.0008202066948735568
+      ]
+    },
+    "best_evaluated": {
+      "p_optimal": 0.0009082295427863567,
+      "p_valid": 0.01963695949902231,
+      "optimal_enrichment": 59.521731316046676,
+      "valid_enrichment": 53.621990738663584,
+      "conditional_distance_ratio": 1.1584699510448193
+    },
+    "note": "exact statevector probabilities: simulation only, no sampling noise. best_candidate is the primary comparison point; returned is the optimizer's native answer; best_evaluated includes gradient probes (transparency only)"
+  },
+  "resources": {
+    "qubits": 16,
+    "transpiled_depth": 144,
+    "transpiled_gates": 744,
+    "transpiled_cx": 336,
+    "logical": {
+      "source": "logical",
+      "qubits": 16,
+      "clbits": 0,
+      "depth": 48,
+      "gates": 248,
+      "two_qubit_gates": 168,
+      "measurements": 0,
+      "parameters": 4,
+      "gate_counts": {
+        "rzz": 168,
+        "rz": 32,
+        "rx": 32,
+        "h": 16
+      }
+    }
+  },
+  "timing": {
+    "qaoa_total_s": 423.7772019999975,
+    "phases_s": {
+      "build_s": 0.012795700000424404,
+      "optimize_s": 423.600852100004,
+      "sample_s": 0.09317589999409392,
+      "score_s": 0.057608800001617055
+    },
+    "optimizer_loop_s": 423.6001125999974,
+    "estimator_s": 423.56328470000153,
+    "exact_analysis_s": 3.9897287000057986,
+    "best_candidate_sample_s": 0.06693199999426724,
+    "run_wall_s": 423.7772762999957,
+    "run_cpu_s": 2821.5625,
+    "note": "wall-clock time on this computer's simulator, not quantum hardware time; qaoa_total_s excludes the exact analysis; cpu time may exceed wall time (multithreaded simulation)"
+  },
+  "memory": {
+    "before": {
+      "rss_bytes": 153014272,
+      "peak_rss_bytes": 154054656,
+      "scope": "whole process since it started (not this run alone)",
+      "source": "psutil"
+    },
+    "after": {
+      "rss_bytes": 317816832,
+      "peak_rss_bytes": 481263616,
+      "scope": "whole process since it started (not this run alone)",
+      "source": "psutil"
+    }
+  },
+  "energy_history": [
+    442.8456136458948,
+    286.8195861756856,
+    205.71955796126355,
+    184.3204556744447,
+    191.26477808294533,
+    203.24359283535995,
+    211.60381459008966,
+    214.62409550245428,
+    212.60005080547757,
+    206.59411623948887,
+    198.544222392887,
+    191.3738447590451,
+    188.19495530386797,
+    190.22943462925838,
+    194.87893028949293,
+    197.24877787257114,
+    194.57108454520244,
+    187.96322444376923,
+    180.51562272738627,
+    174.8732345678293,
+    172.05403695416177
+  ],
+  "evaluated_points": [
+    [
+      2.0010741575072397,
+      0.8475599579967072,
+      0.25744424357926954,
+      0.10384619671527331
+    ],
+    [
+      1.95107415750798,
+      0.7975599579974005,
+      0.3074442435789153,
+      0.05384619671576363
+    ],
+    [
+      1.9034057103749553,
+      0.7499028324292102,
+      0.3556951995678726,
+      0.005345252994275039
+    ],
+    [
+      1.8634760652166185,
+      0.7101267526413446,
+      0.3997924978881262,
+      -0.040309432465354685
+    ],
+    [
+      1.8371158435564705,
+      0.6832051507265192,
+      0.4373689720702726,
+      -0.0816870669905017
+    ],
+    [
+      1.8251719408030256,
+      0.6689108894514455,
+      0.4674472829453391,
+      -0.11764241600919889
+    ],
+    [
+      1.825102741329899,
+      0.6644517248410836,
+      0.49038539223104305,
+      -0.14759644462671057
+    ],
+    [
+      1.8341340471948264,
+      0.6672519083876063,
+      0.5070811852913049,
+      -0.17150384112569017
+    ],
+    [
+      1.8501307966535632,
+      0.6754694067424689,
+      0.5184632034028374,
+      -0.18966813643311628
+    ],
+    [
+      1.871467599316064,
+      0.687742946808267,
+      0.5253396301506913,
+      -0.20258388719000578
+    ],
+    [
+      1.8967351905740693,
+      0.7028244920861109,
+      0.5284250049458494,
+      -0.210850298717257
+    ],
+    [
+      1.924451988189335,
+      0.7192223895871455,
+      0.5284202719011857,
+      -0.21512872236273767
+    ],
+    [
+      1.9527517785880781,
+      0.7348758983265125,
+      0.526074242971172,
+      -0.21610692051354105
+    ],
+    [
+      1.9790973275881971,
+      0.7470235537831975,
+      0.5221804353444643,
+      -0.2144492952389671
+    ],
+    [
+      2.000459757161302,
+      0.752772049998371,
+      0.5174913714133831,
+      -0.21073654574923437
+    ],
+    [
+      2.0144715998924703,
+      0.7504628105967472,
+      0.5125865278102426,
+      -0.20542117727083542
+    ],
+    [
+      2.020626268710734,
+      0.7403805076447136,
+      0.5077815576816259,
+      -0.1988267184012592
+    ],
+    [
+      2.0201258107244673,
+      0.7240756416524776,
+      0.5031292639434652,
+      -0.19118567390484292
+    ],
+    [
+      2.01500429877928,
+      0.7035278337819649,
+      0.4984824827992942,
+      -0.1826875185516856
+    ],
+    [
+      2.007507638669367,
+      0.6807780688541694,
+      0.4935782790749665,
+      -0.17351992106100567
+    ],
+    [
+      1.9997593000597833,
+      0.6577812740800644,
+      0.4881255324125074,
+      -0.16390022132311483
+    ]
+  ],
+  "evaluation_roles": [
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate",
+    "candidate"
+  ],
+  "software_versions": {
+    "python": "3.11.15",
+    "qiskit": "2.6.2",
+    "qiskit_aer": "0.18.4",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.1.1",
+    "fastapi": "0.115.12",
+    "pydantic": "2.14.4",
+    "psutil": "7.2.2"
+  },
+  "error": null,
+  "raw_counts_file": "raw_counts/D_I1_ADAM-PS_aer_p2_s00.json",
+  "raw_counts_sha256": "42207d27ff418cda2beff25c32d298c6f34ead22a980a5612054d3c377ff7c8d",
+  "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+  "started_at": "2026-12-04T10:07:13+07:00",
+  "finished_at": "2026-12-04T10:14:21+07:00",
+  "record_sha256": "65bae9df08bb2196cf96c29a944653fb633c2c573edcb5cfdac7ee3bb69fbc02"
+}

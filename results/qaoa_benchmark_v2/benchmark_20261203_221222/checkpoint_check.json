@@ -1,0 +1,146 @@
+{
+  "schema": "atsp.qaoa.optimizer_simulator_benchmark/2",
+  "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+  "instance": "I1",
+  "simulator": "aer",
+  "seed": 0,
+  "tolerance_abs": 1e-09,
+  "rows": [
+    {
+      "optimizer": "COBYLA",
+      "p": 1,
+      "budgets": [
+        100,
+        250
+      ],
+      "evaluations_compared": 48,
+      "roles_equal": true,
+      "max_abs_point_difference": 0.0,
+      "points_bitwise_equal": true,
+      "max_abs_energy_difference": 0.0,
+      "checkpoint_candidate_index": [
+        46,
+        46
+      ],
+      "executions": [
+        48,
+        48
+      ],
+      "passed": true
+    },
+    {
+      "optimizer": "SPSA",
+      "p": 1,
+      "budgets": [
+        100,
+        250
+      ],
+      "evaluations_compared": 98,
+      "roles_equal": true,
+      "max_abs_point_difference": 0.0,
+      "points_bitwise_equal": true,
+      "max_abs_energy_difference": 0.0,
+      "checkpoint_candidate_index": [
+        1,
+        1
+      ],
+      "executions": [
+        98,
+        248
+      ],
+      "passed": true
+    },
+    {
+      "optimizer": "ADAM",
+      "p": 1,
+      "budgets": [
+        100,
+        250
+      ],
+      "evaluations_compared": 100,
+      "roles_equal": true,
+      "max_abs_point_difference": 0.0,
+      "points_bitwise_equal": true,
+      "max_abs_energy_difference": 0.0,
+      "checkpoint_candidate_index": [
+        16,
+        16
+      ],
+      "executions": [
+        100,
+        250
+      ],
+      "passed": true
+    },
+    {
+      "optimizer": "COBYLA",
+      "p": 2,
+      "budgets": [
+        100,
+        250
+      ],
+      "evaluations_compared": 100,
+      "roles_equal": true,
+      "max_abs_point_difference": 0.0,
+      "points_bitwise_equal": true,
+      "max_abs_energy_difference": 0.0,
+      "checkpoint_candidate_index": [
+        99,
+        99
+      ],
+      "executions": [
+        100,
+        250
+      ],
+      "passed": true
+    },
+    {
+      "optimizer": "SPSA",
+      "p": 2,
+      "budgets": [
+        100,
+        250
+      ],
+      "evaluations_compared": 98,
+      "roles_equal": true,
+      "max_abs_point_difference": 0.0,
+      "points_bitwise_equal": true,
+      "max_abs_energy_difference": 0.0,
+      "checkpoint_candidate_index": [
+        0,
+        0
+      ],
+      "executions": [
+        98,
+        248
+      ],
+      "passed": true
+    },
+    {
+      "optimizer": "ADAM",
+      "p": 2,
+      "budgets": [
+        100,
+        250
+      ],
+      "evaluations_compared": 100,
+      "roles_equal": true,
+      "max_abs_point_difference": 0.0,
+      "points_bitwise_equal": true,
+      "max_abs_energy_difference": 0.0,
+      "checkpoint_candidate_index": [
+        3,
+        3
+      ],
+      "executions": [
+        100,
+        244
+      ],
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "note": "budget 100 vs 250 with the Stage B settings; the first evaluations of the longer run must equal the shorter run's (to the tolerance) and the best candidate at b = 100 must be the same. Supports, for these seeds and depths, reading the checkpoints from one 1,000-execution run; it is not a proof for every seed",
+  "finished_at": "2026-12-03T22:47:32+07:00",
+  "record_sha256": "0505dd8a130b1e18a3a376f2a7fc407cc57e1f50b5e902db206360e09db43950"
+}

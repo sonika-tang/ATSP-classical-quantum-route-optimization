@@ -1,12 +1,15 @@
 """The three figures of QAOA benchmark v2 (Matplotlib, PNG, one chart per figure).
 
-    1_optimizer_performance.png   COBYLA vs SPSA vs Adam: exact P(optimal) of every run
-    2_optimization_convergence.png  median best-so-far exact P(optimal) at 100/250/500/1,000
-    3_simulator_runtime.png       median time per run, Aer vs Reference, p = 1 and p = 2
+    1_optimizer_performance.png     COBYLA vs SPSA vs Adam: exact P(optimal) at the best
+                                    candidate of every Stage B Aer run, p = 1 and p = 2
+    2_optimization_convergence.png  median best-candidate exact P(optimal) at 100 / 250 / 500 /
+                                    1,000 executions, p = 2, Aer
+    3_simulator_runtime.png         median time per Stage B run, Aer vs Reference, p = 1 and 2
 
-Each PNG has a CSV next to it with exactly the numbers that were plotted. Only completed,
-sealed run records are used; a figure without data is skipped (and reported), never filled
-with placeholder values. Called by benchmark_v2_analysis.analyze().
+All three use I1 only (the Phnom Penh OSRM matrix). Each PNG has a CSV next to it with
+exactly the numbers that were plotted. Only completed, sealed benchmark run records are used
+(never the pilot); a figure without data is skipped (and reported), never filled with
+placeholder values. Called by benchmark_v2_analysis.analyze().
 """
 
 import math
@@ -17,11 +20,13 @@ import numpy as np
 
 from atsp.experiments import optimizer_simulator_benchmark_v2 as bench
 from atsp.experiments.benchmark_v2_analysis import (
+    NATIVE_POINT,
+    PRIMARY_POINT,
     SIMULATOR_LABELS,
     completed,
-    in_pooled_set,
-    p_optimal,
+    exact,
     runtime,
+    stage_b,
     write_csv,
 )
 
@@ -76,19 +81,21 @@ def _save(fig, path: Path) -> None:
 
 
 def figure_1_rows(config, records) -> list[dict]:
+    """One row per completed Stage B Aer run (p = 1 and 2); zeros are kept."""
     rows = []
-    for r in completed(records):
-        if in_pooled_set(r, config, r["p"]):
-            exact = r["exact"]["returned"]
+    for p in bench.DEPTHS:
+        for r in completed(stage_b(records, p, bench.AER)):
+            cand = exact(r, PRIMARY_POINT)
             rows.append(
                 {
                     "run_id": r["run_id"],
-                    "instance": r["instance"],
                     "seed": r["seed"],
                     "optimizer": r["variant"],
                     "p": r["p"],
-                    "exact_p_optimal_percent": 100 * exact["p_optimal"],
-                    "random_guess_percent": 100 * exact["uniform_p_optimal"],
+                    "exact_p_optimal_percent": 100 * cand["p_optimal"],
+                    "returned_point_p_optimal_percent": 100
+                    * exact(r, NATIVE_POINT)["p_optimal"],
+                    "random_guess_percent": 100 * cand["uniform_p_optimal"],
                 }
             )
     return rows
@@ -190,7 +197,8 @@ def figure_1(path: Path, rows: list[dict]) -> None:
     ax.grid(axis="x", visible=False)
     ax.set_ylabel("Exact probability of the optimal tour (%, log scale)")
     ax.set_title(
-        "Optimizer performance: exact P(optimal) of each run (Aer, 5 instances)"
+        "Optimizer performance: exact P(optimal) at the best candidate\n"
+        "(Phnom Penh I1, Aer, 10 seeds per optimizer and depth)"
     )
 
     from matplotlib.lines import Line2D
@@ -219,13 +227,10 @@ def figure_1(path: Path, rows: list[dict]) -> None:
 
 
 def figure_2_rows(config, records, p: int = 2) -> list[dict]:
+    """Median best-candidate P(optimal) per checkpoint (Stage B, Aer, depth p)."""
     rows = []
     for optimizer in bench.OPTIMIZERS:
-        runs = [
-            r
-            for r in completed(records)
-            if in_pooled_set(r, config, p) and r["variant"] == optimizer
-        ]
+        runs = completed(stage_b(records, p, bench.AER, optimizer))
         for budget in config["budget"]["checkpoints"]:
             values = [
                 100 * c["p_optimal"]
@@ -288,9 +293,10 @@ def figure_2(path: Path, rows: list[dict], checkpoints: list[int]) -> None:
     ax.set_xlim(checkpoints[0] * 0.85, checkpoints[-1] * 1.35)
     ax.set_ylim(bottom=0)
     ax.set_xlabel("Circuit executions used (budget checkpoint)")
-    ax.set_ylabel("Median exact P(optimal) of best point so far (%)")
+    ax.set_ylabel("Median exact P(optimal) of best candidate so far (%)")
     ax.set_title(
-        "Convergence at p = 2: best point found within each budget (Aer, 5 instances)"
+        "Convergence at p = 2: best candidate within each budget\n"
+        "(Phnom Penh I1, Aer, median of 10 seeds)"
     )
     ax.legend(loc="upper left")
     _save(fig, path)
@@ -351,8 +357,11 @@ def figure_3(path: Path, rows: list[dict]) -> None:
     ax.grid(axis="x", visible=False)
     ax.set_ylim(0, max(x["median_time_per_run_s"] for x in rows) * 1.15)
     ax.set_xlabel("QAOA depth")
-    ax.set_ylabel("Median wall-clock time per run (s)")
-    ax.set_title("Simulator runtime: median time per run (I1, 1,000-execution budget)")
+    ax.set_ylabel("Median wall-clock time per run (seconds)")
+    ax.set_title(
+        "Simulator runtime: median time per run\n"
+        "(Phnom Penh I1, 1,000 circuit executions + 8,192 shots, 30 runs per bar)"
+    )
     ax.legend(loc="upper left")
     _save(fig, path)
 
@@ -372,7 +381,7 @@ def write_figures(folder: Path, config: dict, records: list[dict]) -> dict[str, 
         figure_1(folder / f"{FIGURE_1}.png", rows)
         out[FIGURE_1] = str(folder / f"{FIGURE_1}.png")
     else:
-        out[FIGURE_1] = "skipped: no completed pooled-set runs"
+        out[FIGURE_1] = "skipped: no completed Stage B Aer runs"
 
     checkpoints = list(config["budget"]["checkpoints"])
     rows = figure_2_rows(config, records)
@@ -381,7 +390,7 @@ def write_figures(folder: Path, config: dict, records: list[dict]) -> dict[str, 
         figure_2(folder / f"{FIGURE_2}.png", rows, checkpoints)
         out[FIGURE_2] = str(folder / f"{FIGURE_2}.png")
     else:
-        out[FIGURE_2] = "skipped: no completed p = 2 pooled-set runs with checkpoints"
+        out[FIGURE_2] = "skipped: no completed p = 2 Stage B Aer runs with checkpoints"
 
     rows = figure_3_rows(records)
     write_csv(folder / f"{FIGURE_3}.csv", rows)

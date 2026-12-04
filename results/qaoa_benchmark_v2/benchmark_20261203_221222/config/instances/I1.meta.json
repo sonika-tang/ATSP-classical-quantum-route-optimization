@@ -1,0 +1,36 @@
+{
+  "source": "OSRM demo server, OpenStreetMap data",
+  "attribution": "© OpenStreetMap contributors",
+  "request_url": "https://router.project-osrm.org/table/v1/driving/{coordinates}?annotations=distance",
+  "fetched_at": "2026-11-25T16:27:47+07:00",
+  "profile": "driving",
+  "metric": "distance",
+  "units": "km",
+  "locations": [
+    {
+      "name": "CADT - Innovation Center",
+      "lat": 11.654430990228969,
+      "lon": 104.9113762552128
+    },
+    {
+      "name": "AEON Mall Sen Sok City",
+      "lat": 11.599821534279698,
+      "lon": 104.88620704461685
+    },
+    {
+      "name": "Chip Mong 271 Mega Mall",
+      "lat": 11.527298265145324,
+      "lon": 104.92925945312014
+    },
+    {
+      "name": "National Olympic Stadium",
+      "lat": 11.558501168881673,
+      "lon": 104.91242426049568
+    },
+    {
+      "name": "Toul Tompong Market",
+      "lat": 11.541431418767559,
+      "lon": 104.91547052006543
+    }
+  ]
+}

@@ -161,6 +161,9 @@ class OptimizerRun:
     # circuits are not objective evaluations and have no row.
     estimator_time_s: float | None = None
     evaluated_points: np.ndarray | None = field(default=None, repr=False)
+    # Why each row of evaluated_points was evaluated: optimizers.CANDIDATE, PROBE or
+    # CALIBRATION (measurement only; see ObjectiveEvaluator.roles).
+    evaluation_roles: tuple[str, ...] | None = field(default=None, repr=False)
 
     @property
     def objective_evaluations(self) -> int:
@@ -400,6 +403,7 @@ def _run_once(
             if evaluator.points
             else np.empty((0, circuit.num_parameters))
         ),
+        evaluation_roles=tuple(evaluator.roles),
     )
     return run, evaluator.history
 
