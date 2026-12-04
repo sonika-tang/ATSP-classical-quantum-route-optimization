@@ -1,0 +1,8 @@
+method,best_route,best_cost,gap_percent,mean_valid_cost,valid_rate_percent,p_optimum,p_cost_le_K,shots,seconds,qubits,depth,gates,cx
+Brute force,0-1-2-3-0,10,0,10,100,1,1,1,3.2292e-05,,,,
+Random valid tour,,,,14.3333,100,0.166667,0.333333,,,,,,
+Grover (cost <= K),0-1-2-3-0,10,0,11.5168,100,0.494385,1,4096,0.0617879,10,594,799,345
+Grover minimum search (6 steps),0-1-2-3-0,10,0,10.975,100,0.755,0.905,200,,,,,
+Grover minimum search (12 steps),0-1-2-3-0,10,0,10.085,100,0.975,0.995,200,,,,,
+QAOA (p = 1),0-1-2-3-0,10,0,14.247,12.3535,0.020752,0.0461426,4096,0.430083,9,53,161,60
+QAOA (p = 2),0-1-2-3-0,10,0,14.1408,23.2422,0.0488281,0.0834961,4096,1.42853,9,85,295,120

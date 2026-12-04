@@ -1,0 +1,5 @@
+method,oracle_calls,looks,success_probability,best_route,best_km,gap_percent,valid_rate_percent,seconds,qubits,depth,gates,cx
+Brute force,,24,1,0-2-4-3-1-0,44.085,0,100,9.5375e-05,,,,
+"Brute force, stops at K (average)",,12.5,,,,,,,,,,
+"Grover, all 256 bitstrings",12,25,1,0-2-4-3-1-0,44.085,0,100,72.2476,25,42657,68744,32482
+"Grover, 24 valid tours",3,7.13234,0.981445,0-2-4-3-1-0,44.085,0,100,3.65054,25,13226,22557,10294
