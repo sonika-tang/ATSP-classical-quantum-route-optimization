@@ -6,11 +6,13 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
+from math import factorial
 
 import numpy as np
 import pytest
 import requests
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from atsp.api import algorithms, qaoa_profile
 from atsp.api.app import build_services, create_app
@@ -18,9 +20,19 @@ from atsp.api.config import Settings
 from atsp.api.errors import ApiError
 from atsp.api.providers import Throttle, TTLCache
 from atsp.api.runs import InlineExecutor, RunManager
-from atsp.api.schemas import GroverConfig, MatrixRequest, RunRequest
+from atsp.api.schemas import (
+    GROVER_MAX_ITERATIONS,
+    GROVER_SHOTS,
+    GroverConfig,
+    MatrixRequest,
+    QaoaConfig,
+    RunRequest,
+)
 from atsp.bruteforce import solve_brute_force
 from atsp.core import PHNOM_PENH_MATRIX_PATH, PROJECT_ROOT, load_matrix, tour_cost
+from atsp.grover import oracle as grover_oracle
+from atsp.grover import solver as grover_solver
+from atsp.grover.encoding import encode_tour
 from atsp.qaoa.penalty import analyze_penalty
 
 # Five places (selection order). The fake OSRM derives every distance from the coordinates,
@@ -166,52 +178,132 @@ def test_health_and_capabilities(client):
     assert caps["num_locations"] == 5
     assert caps["algorithms"]["brute_force"]["available"]
     qaoa = caps["algorithms"]["qaoa"]
-    # optimizer / simulator / initialization are fixed by the benchmark, not offered as choices
+    # optimizer / gradient / simulator / initialization are fixed by the deployment selection
     fixed = qaoa["fixed_configuration"]
     assert fixed["user_configurable"] is False
     assert (fixed["optimizer"], fixed["simulator"], fixed["initialization"]) == (
-        "COBYLA",
+        "ADAM",
         "aer",
         "random",
     )
     assert fixed["optimizer_settings"] == {
-        "name": "COBYLA",
-        "rhobeg": None,
-        "tol": None,
+        "name": "ADAM",
+        "maxiter": 100_000,  # Adam's internal step limit, not the API budget
+        "learning_rate": 0.05,
+        "beta1": 0.9,
+        "beta2": 0.999,
+        "epsilon": 1e-8,
+        "tol": 1e-6,
+        "gradient": "finite_difference",
+        "finite_difference_step": 1e-4,
     }
-    assert fixed["benchmark"] == "results/archive/old_benchmark_v1"
-    assert fixed["benchmark_id"] == "benchmark_20261202_134734"
-    assert fixed["selection_report"] == "results/archive/old_benchmark_v1/REPORT.md"
+    assert fixed["gradient"] == "finite_difference"
+    assert fixed["finite_difference_step"] == 1e-4
+    assert fixed["simulator_method"] == "statevector"
+    assert fixed["estimator_precision"] == 0
+    assert fixed["measurement_point"] == "returned"
+    assert fixed["min_budget"] == {"1": 6, "2": 10, "3": 14, "4": 18}
+    assert fixed["defaults"] == {"p": 2, "shots": 4096, "maxiter": 1000, "restarts": 1}
+    assert fixed["benchmark"] == "results/qaoa_benchmark_v2/benchmark_20261203_221222"
+    assert fixed["benchmark_id"] == "benchmark_20261203_221222"
+    assert fixed["deployment_record"].endswith("analysis/deployment_selection.json")
     for removed in ("simulators", "optimizers", "optimizer_details", "initializations"):
         assert removed not in qaoa
-    for removed in ("optimizer", "simulator", "initialization"):
+    for removed in ("optimizer", "simulator", "initialization", "gradient"):
         assert removed not in qaoa["parameters"]
-    assert qaoa["parameters"]["p"] == {"default": 1, "minimum": 1, "maximum": 4}
+    assert qaoa["parameters"]["p"] == {"default": 2, "minimum": 1, "maximum": 4}
+    assert qaoa["parameters"]["shots"] == {"default": 4096, "minimum": 16, "maximum": 20000}
+    assert qaoa["parameters"]["maxiter"] == {"default": 1000, "minimum": 6, "maximum": 5000}
+    assert qaoa["parameters"]["restarts"]["default"] == 1
     grover = caps["algorithms"]["grover"]
-    assert grover["available"] is False and "feature/grover-oracle" in grover["reason"]
+    assert grover["available"] is True and grover["reason"] is None
+    assert grover["stage"] == "B" and grover["oracle"].startswith("threshold_oracle")
+    assert grover["simulator"] == {"name": "aer", "method": "matrix_product_state"}
+    assert grover["parameters"]["shots"]["default"] == 4096
+    assert grover["parameters"]["iterations"]["maximum"] == 10
     assert caps["storage"].startswith("memory")
     assert {"qiskit", "qiskit_aer"} <= set(caps["versions"])
 
 
-def test_fixed_profile_matches_the_benchmark_selection():
-    """The backend constants are the configuration the benchmark selected and documented."""
-    selection = json.loads(
-        (PROJECT_ROOT / qaoa_profile.SELECTION_FILE).read_text(encoding="utf-8")
+def _deployment_record() -> dict:
+    return json.loads(
+        (PROJECT_ROOT / qaoa_profile.DEPLOYMENT_FILE).read_text(encoding="utf-8")
     )
-    # selected_configuration.json is unchanged since the run, so it still names the folder
-    # the benchmark was run in; the benchmark itself is identified by its id.
-    assert selection["benchmark"].endswith(qaoa_profile.BENCHMARK_ID)
-    assert selection["optimizer"] == qaoa_profile.OPTIMIZER
-    assert selection["simulator"] == qaoa_profile.SIMULATOR
-    assert selection["initialization"] == qaoa_profile.INITIALIZATION
-    assert selection["optimizer_settings"] == qaoa_profile.optimizer_config().to_dict()
-    assert (PROJECT_ROOT / qaoa_profile.REPORT_FILE).exists()
-    config = json.loads(
-        (PROJECT_ROOT / qaoa_profile.CONFIG_FILE).read_text(encoding="utf-8")
+
+
+def test_application_profile_matches_the_deployment_selection():
+    """Contract: the backend profile is exactly the verified deployment selection
+    (analysis/deployment_selection.json), read only, never regenerated here."""
+    record = _deployment_record()
+    assert record["schema"] == "atsp.qaoa.deployment_selection/2"
+    assert record["benchmark"]["directory"] == qaoa_profile.BENCHMARK
+    assert record["decision"]["status"] == record["deployment"]["status"] == "selected"
+    assert record["cross_check"]["agrees"] is True
+    deployed = record["deployment"]["configuration"]
+    assert record["deployment"]["selected_optimizer"] == qaoa_profile.OPTIMIZER == "ADAM"
+    assert deployed["optimizer"] == qaoa_profile.OPTIMIZER
+    assert deployed["optimizer_settings"] == qaoa_profile.optimizer_config().to_dict()
+    assert deployed["gradient"] == qaoa_profile.GRADIENT == "finite_difference"
+    assert (
+        deployed["optimizer_settings"]["finite_difference_step"]
+        == qaoa_profile.FINITE_DIFFERENCE_STEP
+        == 1e-4
     )
-    assert config["config_fingerprint"] == selection["config_fingerprint"]
-    assert config["created_at"].startswith("2026-12-02T13:47:34")  # = BENCHMARK_ID
-    assert config["optimizers"]["COBYLA"] == selection["optimizer_settings"]
+    assert deployed["optimizer_settings"]["maxiter"] == qaoa_profile.ADAM_STEP_LIMIT
+    assert deployed["simulator"] == qaoa_profile.SIMULATOR == "aer"
+    assert qaoa_profile.SIMULATOR_METHOD in deployed["simulator_method"]
+    assert "precision 0" in deployed["simulator_method"]
+    assert qaoa_profile.ESTIMATOR_PRECISION == 0
+    assert deployed["p"] == qaoa_profile.DEFAULT_P == 2
+    assert deployed["measurement_shots"] == qaoa_profile.DEFAULT_SHOTS == 4096
+    assert deployed["circuit_execution_budget"] == qaoa_profile.DEFAULT_BUDGET == 1000
+    assert deployed["restarts"] == qaoa_profile.DEFAULT_RESTARTS == 1
+    assert deployed["initialization"] == qaoa_profile.INITIALIZATION
+    assert deployed["measurement_point"] == qaoa_profile.MEASUREMENT_POINT == "returned"
+    # the separate research selection is still "no eligible optimizer" and is not rewritten
+    assert record["original_selection"]["winner"] is None
+    for path in (
+        qaoa_profile.RESEARCH_SELECTION_FILE,
+        qaoa_profile.REPORT_FILE,
+        qaoa_profile.CONFIG_FILE,
+    ):
+        assert (PROJECT_ROOT / path).exists()
+
+
+def test_qaoa_config_defaults_are_the_deployment_profile():
+    config = QaoaConfig()
+    assert (config.p, config.shots, config.maxiter, config.restarts) == (2, 4096, 1000, 1)
+    assert config.seed is None and config.penalty.mode == "suggested"
+    settings = qaoa_profile.optimizer_config()
+    # the API budget and Adam's step limit are different numbers with different meanings
+    assert settings.maxiter == qaoa_profile.ADAM_STEP_LIMIT == 100_000
+    assert config.maxiter != settings.maxiter
+
+
+@pytest.mark.parametrize("p", [1, 2, 3, 4])
+def test_budget_must_fit_one_complete_adam_step(p):
+    """1 initial energy + (2 x 2p finite-difference probes + 1 energy) per step."""
+    needed = 1 + (2 * 2 * p + 1)
+    assert qaoa_profile.min_budget(p) == needed  # 6, 10, 14, 18
+    assert QaoaConfig(p=p, maxiter=needed).maxiter == needed
+    # p = 1: the field minimum (6) rejects 5 with pydantic's own message; p > 1: the
+    # depth-specific check rejects it. Either way the request is invalid.
+    with pytest.raises(ValidationError):
+        QaoaConfig(p=p, maxiter=needed - 1)
+
+
+def test_too_small_budget_is_a_422(client):
+    data = make_matrix(client)
+    r = client.post(
+        "/api/optimization-runs",
+        json={
+            "matrix_id": data["matrix_id"],
+            "algorithms": ["qaoa"],
+            "config": {"qaoa": {"p": 2, "maxiter": 9}},
+        },
+    )
+    assert r.status_code == 422, r.text
+    assert "at least 10 at p = 2" in r.json()["error"]["message"]
 
 
 def test_frontend_fixture_matches_the_capabilities_contract(client):
@@ -400,8 +492,10 @@ def test_compare_all_uses_one_matrix_snapshot(client):
     )
     assert qaoa["seed"] == 3 and qaoa["seed_source"] == "user"
     assert qaoa["simulator"]["simulator"] == "aer"
-    assert qaoa["optimizer"]["name"] == "COBYLA"
+    assert qaoa["optimizer"]["name"] == "ADAM"
+    assert qaoa["optimizer"]["gradient_kind"] == "finite_difference"
     assert qaoa["optimizer"]["initialization"] == "random"
+    assert qaoa["measurement_point"] == "returned"
     assert qaoa["configuration"] == qaoa_profile.describe()
 
 
@@ -439,6 +533,10 @@ def test_qaoa_fixed_simulator_metadata_and_custom_penalty(client):
         {"algorithms": ["qaoa"], "config": {"qaoa": {"simulator": "gpu"}}},
         {"algorithms": ["qaoa"], "config": {"qaoa": {"simulator": "reference"}}},
         {"algorithms": ["qaoa"], "config": {"qaoa": {"initialization": "layerwise"}}},
+        {"algorithms": ["grover"], "config": {"grover": {"iterations": 11}}},
+        {"algorithms": ["grover"], "config": {"grover": {"iterations": -1}}},
+        {"algorithms": ["grover"], "config": {"grover": {"threshold_km": 0}}},
+        {"algorithms": ["grover"], "config": {"grover": {"oracle": "lookup"}}},
     ],
     ids=[
         "none",
@@ -451,6 +549,10 @@ def test_qaoa_fixed_simulator_metadata_and_custom_penalty(client):
         "sim",
         "sim-reference-fixed",
         "layerwise-fixed",
+        "grover-iterations-above-10",
+        "grover-iterations-negative",
+        "grover-threshold-zero",
+        "grover-extra-key",
     ],
 )
 def test_run_request_validation(client, body):
@@ -466,22 +568,29 @@ def test_run_request_validation(client, body):
     "override",
     [
         {"optimizer": {"name": "SPSA"}},
-        {"optimizer": "ADAM"},
-        {"optimizer": {"name": "COBYLA", "rhobeg": 0.5}},  # settings are fixed too
+        {"optimizer": "COBYLA"},  # the former (v1) profile, legacy string form
+        {"optimizer": {"name": "COBYLA"}},  # legacy object form
+        {"optimizer": {"name": "COBYLA", "rhobeg": 0.5}},
+        {"optimizer": {"name": "ADAM", "learning_rate": 0.1}},  # settings are fixed too
+        {"optimizer": {"name": "ADAM", "gradient": "parameter_shift"}},
         {"simulator": "reference"},
         {"initialization": "layerwise"},
     ],
     ids=[
         "spsa",
-        "adam",
+        "legacy-cobyla",
+        "legacy-cobyla-object",
         "cobyla-option",
+        "adam-option",
+        "adam-parameter-shift",
         "reference",
         "layerwise",
     ],
 )
 def test_requests_cannot_override_the_fixed_configuration(client, override):
-    """Normal API requests run only the benchmark-selected configuration: an override is
-    rejected with a validation error, never silently replaced."""
+    """Normal API requests run only the deployment-selected configuration: an override,
+    including the former COBYLA profile, is rejected with a validation error, never silently
+    replaced (and never silently falls back to COBYLA)."""
     data = make_matrix(client, start="a")
     r = client.post(
         "/api/optimization-runs",
@@ -507,30 +616,86 @@ def test_selected_configuration_runs_through_the_api(client):
     opt = qaoa["optimizer"]
     assert opt["name"] == opt["config"]["name"] == qaoa_profile.OPTIMIZER
     assert opt["config"] == qaoa_profile.optimizer_config().to_dict()
+    assert opt["config"]["maxiter"] == 100_000  # Adam's step limit is not the budget
+    assert opt["uses_gradient"] and opt["gradient_kind"] == "finite_difference"
+    assert opt["gradient_circuit_executions"] == 0  # finite differences: no shift circuits
     assert opt["initialization"] == qaoa_profile.INITIALIZATION
     assert opt["circuit_executions"] <= opt["evaluation_budget"] == budget
     assert opt["termination"] and opt["message"]
     assert opt["energy_source"] in ("recorded", "verified")
     assert qaoa["simulator"]["simulator"] == qaoa_profile.SIMULATOR
+    assert qaoa["simulator"]["aer_method"] == "statevector"
+    assert qaoa["simulator"]["estimator_precision"] == 0  # exact optimization
     assert qaoa["configuration"]["benchmark"] == qaoa_profile.BENCHMARK
     assert "optimizer" not in result["config"]["qaoa"]  # not a user setting any more
 
 
 def test_optimizer_defaults_and_old_request_format(client):
     data = make_matrix(client, start="a")
-    for qaoa in (  # older clients may still name the selected values
+    for qaoa in (  # clients may still name the selected values; they are accepted as is
         {**TINY_QAOA},
-        {**TINY_QAOA, "optimizer": "COBYLA"},  # old string form
-        {**TINY_QAOA, "optimizer": {"name": "COBYLA"}},
+        {**TINY_QAOA, "optimizer": "ADAM"},  # string form
+        {**TINY_QAOA, "optimizer": {"name": "ADAM"}},
         {**TINY_QAOA, "simulator": "aer", "initialization": "random"},
     ):
         result = run(client, data["matrix_id"], ["qaoa"], {"qaoa": qaoa})
         opt = result["steps"]["qaoa"]["result"]["optimizer"]
-        assert opt["name"] == "COBYLA" and opt["config"] == {
-            "name": "COBYLA",
-            "rhobeg": None,
-            "tol": None,
-        }
+        assert opt["name"] == "ADAM"
+        assert opt["config"] == qaoa_profile.optimizer_config().to_dict()
+
+
+def test_adam_execution_accounting_at_the_minimum_budget():
+    """p = 1, budget 6: the start's energy + one step (2 x 2 probes + 1 energy) = 6
+    executions, exactly one complete Adam step, all charged to the budget."""
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    result = algorithms.run_qaoa_adapter(
+        matrix, QaoaConfig(p=1, maxiter=6, shots=64, seed=1)
+    )
+    opt = result["optimizer"]
+    assert opt["evaluation_budget"] == 6
+    assert opt["circuit_executions"] == opt["nfev_best_restart"] == 6
+    assert opt["iterations"] == 1  # Adam steps, not executions
+    assert opt["gradient_evaluations"] == 1
+    assert opt["gradient_circuit_executions"] == 0
+    assert opt["termination"] == "max_evaluations"
+    assert opt["energy_source"] == "recorded"  # the returned iterate was evaluated
+    assert result["shots"] == 64  # the final measurement is separate from the budget
+
+
+def test_final_sampling_uses_the_returned_point_and_the_requested_shots(monkeypatch):
+    """run_qaoa is called with the fixed Adam profile and samples, once, at the optimizer's
+    returned point (optimization.best_params) with the requested shots."""
+    from atsp.qaoa import solver
+
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    calls, runs = [], []
+    original_sample, original_run = solver.sample_counts, algorithms.run_qaoa
+
+    def sample_spy(circuit, params, shots, **kwargs):
+        calls.append((np.array(params, dtype=float), shots))
+        return original_sample(circuit, params, shots, **kwargs)
+
+    def run_spy(*args, **kwargs):
+        runs.append(kwargs)
+        result = original_run(*args, **kwargs)
+        runs[-1] = {**kwargs, "result": result}
+        return result
+
+    monkeypatch.setattr(solver, "sample_counts", sample_spy)
+    monkeypatch.setattr(algorithms, "run_qaoa", run_spy)
+    out = algorithms.run_qaoa_adapter(
+        matrix, QaoaConfig(p=1, maxiter=11, shots=96, seed=2)
+    )
+    (call,) = runs
+    assert call["optimizer"] == qaoa_profile.optimizer_config()
+    assert call["simulator"] == qaoa_profile.SIMULATOR
+    assert call["initialization"] == qaoa_profile.INITIALIZATION
+    assert call["maxiter"] == 11 and call["shots"] == 96 and call["restarts"] == 1
+    (sampled,) = calls
+    assert sampled[1] == 96
+    returned = call["result"].optimization.best_run.params
+    assert np.array_equal(sampled[0], returned)
+    assert out["measurement_point"] == "returned" and out["shots"] == 96
 
 
 @pytest.mark.parametrize(
@@ -577,7 +742,12 @@ def test_invalid_optimizer_settings_are_rejected(client, optimizer):
     assert r.json()["error"]["code"] == "validation_error"
 
 
-def test_grover_is_reported_unavailable(client):
+def test_grover_missing_implementation_is_a_409_safety_net(client, monkeypatch):
+    """If atsp.grover cannot be loaded, Grover is reported unavailable and a run that asks for
+    it is refused with 409 (no half-run job)."""
+    monkeypatch.setattr(algorithms, "_load_grover", lambda: None)
+    grover = client.get("/api/capabilities").json()["algorithms"]["grover"]
+    assert grover["available"] is False and "could not be loaded" in grover["reason"]
     data = make_matrix(client)
     r = client.post(
         "/api/optimization-runs",
@@ -640,42 +810,285 @@ def test_background_job_status_polling(http):
 # --------------------------------------------------------------------- Grover
 
 
-def test_grover_adapter_uses_the_teammate_api_when_present(monkeypatch):
-    """Wiring check with stand-ins for the functions of feature/grover-oracle."""
+PP_OPTIMUM = (
+    2,
+    4,
+    3,
+    1,
+)  # Phnom Penh optimum 0-2-4-3-1-0, 44.085 km, the only optimal tour
+SPY_RESOURCES = {
+    "qubits": 26,
+    "depth": 1234,
+    "gates": 5678,
+    "cx": 910,
+}  # spy values only
+
+
+class SpyCircuit:
+    """Stands in for the built Grover circuit in the spy tests (never simulated)."""
+
+    num_qubits = SPY_RESOURCES["qubits"]
+
+    def remove_final_measurements(self, inplace):
+        return self
+
+
+@pytest.fixture
+def grover_spy(monkeypatch):
+    """The adapter's real Grover functions, wrapped to record every call. Building and
+    simulating the large real circuit is replaced by stand-ins (fast); the iteration formula,
+    the theory, decoding and scoring stay the merged implementation. Returns
+    {"calls": name -> [(args, kwargs)], "loaded": the dict the adapter receives}."""
+    real = algorithms._load_grover()
+    assert real is not None, "atsp.grover must provide every name in GROVER_API"
+    calls: dict[str, list] = {}
+
+    def spy(name, target=None):
+        target = target or real[name]
+
+        def wrapper(*args, **kwargs):
+            calls.setdefault(name, []).append((args, kwargs))
+            return target(*args, **kwargs)
+
+        return wrapper
+
+    def run_circuit(circuit, shots, seed, method):
+        return {
+            encode_tour(PP_OPTIMUM, 5): shots - 96,
+            encode_tour((1, 2, 3, 4), 5): 96,
+        }
+
+    loaded = dict(real)
+    for name in (
+        "optimal_iterations",
+        "theory_success",
+        "fastest_method",
+        "found_tours",
+        "success_probability",
+    ):
+        loaded[name] = spy(name)
+    loaded["threshold_oracle"] = spy(
+        "threshold_oracle", lambda matrix, K: ("oracle", K)
+    )
+    loaded["tour_state"] = spy("tour_state", lambda n: ("start", n))
+    loaded["tour_diffuser"] = spy("tour_diffuser", lambda n: ("reflect", n))
+    loaded["grover_circuit"] = spy("grover_circuit", lambda *a, **k: SpyCircuit())
+    loaded["run_circuit"] = spy("run_circuit", run_circuit)
+    loaded["transpiled_resources"] = spy(
+        "transpiled_resources", lambda c: SPY_RESOURCES
+    )
+    monkeypatch.setattr(algorithms, "_load_grover", lambda: loaded)
+    return {"calls": calls, "loaded": loaded}
+
+
+def test_grover_api_uses_the_real_oracle_and_never_lookup_oracle():
+    names = {name for group in algorithms.GROVER_API.values() for name in group}
+    assert {
+        "threshold_oracle",
+        "tour_state",
+        "tour_diffuser",
+        "fastest_method",
+    } <= names
+    assert "lookup_oracle" not in names and "good_tours" not in names
+    loaded = algorithms._load_grover()
+    assert loaded is not None and "lookup_oracle" not in loaded
+    assert loaded["threshold_oracle"] is grover_oracle.threshold_oracle
+    assert loaded["fastest_method"](True) == "matrix_product_state"
+
+
+def test_grover_config_defaults_and_limits():
+    config = GroverConfig()
+    assert config.shots == GROVER_SHOTS == grover_solver.SHOTS == 4096
+    assert config.iterations is None and config.threshold_km is None
+    assert GroverConfig(iterations=0).iterations == 0
+    assert GroverConfig(iterations=GROVER_MAX_ITERATIONS).iterations == 10
+    for bad in (
+        {"iterations": 11},
+        {"iterations": -1},
+        {"threshold_km": 0},
+        {"threshold_km": float("inf")},
+        {"shots": 15},
+    ):
+        with pytest.raises(ValidationError):
+            GroverConfig(**bad)
+
+
+def test_grover_automatic_threshold_and_iterations_on_five_locations(grover_spy):
     matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
-    calls = {}
-
-    class Circuit:
-        def remove_final_measurements(self, inplace):
-            return self
-
-    fake = {
-        "good_tours": lambda m, k: [(2, 4, 3, 1), (1, 3, 4, 2)],
-        "optimal_iterations": lambda marked, qubits: 3,
-        "lookup_oracle": lambda tours, n: ("oracle", tuple(tours), n),
-        "grover_circuit": lambda oracle, m, r: calls.setdefault("circuit", Circuit()),
-        "run_circuit": lambda c, shots, seed: {"00011110": shots - 4, "11111111": 4},
-        "found_tours": lambda counts, n: {(2, 4, 3, 1): sum(counts.values()) - 4},
-        "success_probability": lambda counts, tours, n: 0.75,
-        "theory_success": lambda marked, m, r: 0.8,
-        "transpiled_resources": lambda c: {
-            "qubits": 8,
-            "depth": 99,
-            "gates": 300,
-            "cx": 120,
-        },
-    }
-    monkeypatch.setattr(algorithms, "_load_grover", lambda: fake)
-    assert algorithms.grover_status()["available"]
-    result = algorithms.run_grover_adapter(matrix, GroverConfig(shots=100, seed=1))
-    assert result["route"] == [0, 2, 4, 3, 1, 0]
-    assert result["distance_km"] == pytest.approx(44.085)
-    assert result["marked_tours"] == 2 and result["iterations"] == 3
-    assert result["success_probability_percent"] == 75.0
+    result = algorithms.run_grover_adapter(matrix, GroverConfig(seed=11))
+    calls = grover_spy["calls"]
+    # K = the shortest tour; one marked tour of the (5-1)! = 24 valid tours
+    assert result["threshold_km"] == pytest.approx(44.085)
     assert result["threshold_source"] == "auto"
-    assert result["threshold_km"] == algorithms.default_threshold_km(matrix)
-    assert result["qubits"] == 8 and result["stage"] == "A"
-    assert "not an independent search" in result["oracle_note"]
+    assert result["threshold_km"] == pytest.approx(grover_solver.threshold(matrix, 1))
+    assert result["marked_tours"] == 1 and result["total_tours"] == factorial(4) == 24
+    # iterations: M marked of N = 24 valid tours, never the 8 route qubits or 2^8 bitstrings
+    [(args, _)] = calls["optimal_iterations"]
+    assert args == (1, 24)
+    assert result["iterations"] == grover_solver.optimal_iterations(1, 24) == 3
+    assert result["iterations"] != grover_solver.optimal_iterations(1, 8)
+    assert result["iterations_source"] == "automatic"
+    assert result["oracle_calls_per_shot"] == 3
+    [(args, _)] = calls["theory_success"]
+    assert args == (1, 24, 3)
+    assert result["theory_success_percent"] == pytest.approx(
+        grover_solver.theory_success(1, 24, 3) * 100
+    )
+    # the real threshold-search circuit: oracle from matrix and K, valid-tour start/diffuser
+    [(args, _)] = calls["threshold_oracle"]
+    assert np.array_equal(args[0], matrix) and args[1] == pytest.approx(44.085)
+    [(args, kwargs)] = calls["grover_circuit"]
+    assert args == (("oracle", result["threshold_km"]), 8, 3)
+    assert kwargs == {"start": ("start", 5), "reflect": ("reflect", 5)}
+    # simulator: default 4,096 shots, the seed, the matrix-product-state method
+    [(args, kwargs)] = calls["run_circuit"]
+    assert kwargs == {"shots": 4096, "seed": 11, "method": "matrix_product_state"}
+    assert calls["fastest_method"][0][0] == (True,)
+    # result fields from the measured counts and the transpiled resources
+    assert result["route"] == [0, 2, 4, 3, 1, 0] and result["is_valid"] is True
+    assert result["distance_km"] == pytest.approx(44.085)
+    assert result["optimality_gap_percent"] == 0.0 and result["meets_threshold"] is True
+    assert result["shots"] == 4096 and result["seed"] == 11
+    assert result["success_probability_percent"] == pytest.approx(4000 / 4096 * 100)
+    assert result["valid_rate_percent"] == 100.0 and result["valid_shots"] == 4096
+    assert result["simulator"]["method"] == "matrix_product_state"
+    assert result["simulator"]["name"] == "aer"
+    assert (result["qubits"], result["circuit_depth"]) == (26, 1234)
+    assert (result["gate_count"], result["cx_count"]) == (5678, 910)
+    assert result["route_qubits"] == 8
+    assert result["search_space"] == "valid_tours"
+    assert result["oracle"] == "threshold_oracle" and result["stage"] == "B"
+    assert result["top_tours"][0] == {
+        "route": [0, 2, 4, 3, 1, 0],
+        "count": 4000,
+        "distance_km": pytest.approx(44.085),
+        "meets_threshold": True,
+    }
+    pre = result["classical_preprocessing"]
+    assert pre["tours_evaluated"] == 24 and pre["optimum_km"] == pytest.approx(44.085)
+    assert any("default threshold" in use for use in pre["used_for"])
+    assert "never the list of tours" in pre["oracle_input"]
+
+
+def test_grover_runs_brute_force_once(grover_spy, monkeypatch):
+    real, count = algorithms.solve_brute_force, []
+
+    def counted(matrix):
+        count.append(1)
+        return real(matrix)
+
+    monkeypatch.setattr(algorithms, "solve_brute_force", counted)
+    algorithms.run_grover_adapter(
+        load_matrix(PHNOM_PENH_MATRIX_PATH), GroverConfig(seed=1)
+    )
+    assert len(count) == 1
+
+
+def test_grover_manual_iterations(grover_spy):
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    result = algorithms.run_grover_adapter(matrix, GroverConfig(iterations=2, seed=1))
+    calls = grover_spy["calls"]
+    assert result["iterations"] == 2 and result["iterations_source"] == "manual"
+    assert result["oracle_calls_per_shot"] == 2
+    assert "optimal_iterations" not in calls
+    assert calls["grover_circuit"][0][0][2] == 2
+    assert result["theory_success_percent"] == pytest.approx(
+        grover_solver.theory_success(1, 24, 2) * 100
+    )
+
+
+def test_grover_requested_shots_and_seed_reach_the_simulator(grover_spy):
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    result = algorithms.run_grover_adapter(matrix, GroverConfig(shots=1000, seed=42))
+    [(_, kwargs)] = grover_spy["calls"]["run_circuit"]
+    assert kwargs == {"shots": 1000, "seed": 42, "method": "matrix_product_state"}
+    assert result["shots"] == 1000 and result["seed"] == 42
+    assert result["seed_source"] == "user"
+
+
+def test_grover_user_threshold_and_optimality_gap(grover_spy):
+    """A user K above the optimum marks several tours; the most measured tour here is the
+    second shortest, so the gap is its distance over the optimum."""
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    ranked = sorted(solve_brute_force(matrix)[2], key=lambda r: r[1])
+    (second, second_km), optimum = ranked[1], ranked[0][1]
+    grover_spy["loaded"]["run_circuit"] = lambda circuit, shots, seed, method: {
+        encode_tour(second, 5): shots
+    }
+    result = algorithms.run_grover_adapter(
+        matrix, GroverConfig(threshold_km=second_km, seed=3)
+    )
+    marked = sum(1 for _, cost in ranked if cost <= second_km + 1e-9)
+    assert result["threshold_source"] == "user" and result["marked_tours"] == marked
+    assert grover_spy["calls"]["optimal_iterations"][0][0] == (marked, 24)
+    assert result["route"] == route_of(second) and result["meets_threshold"] is True
+    assert result["optimality_gap_percent"] == pytest.approx(
+        (second_km - optimum) / optimum * 100
+    )
+    assert result["optimality_gap_percent"] == pytest.approx(1.2838834070545433)
+    assert not any(
+        "default threshold" in u for u in result["classical_preprocessing"]["used_for"]
+    )
+
+
+def test_grover_threshold_below_the_optimum_runs_no_circuit(grover_spy):
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
+    result = algorithms.run_grover_adapter(
+        matrix, GroverConfig(threshold_km=10, seed=1)
+    )
+    assert result["route"] is None and result["distance_km"] is None
+    assert result["is_valid"] is None and result["optimality_gap_percent"] is None
+    assert result["marked_tours"] == 0 and result["shots"] == 0
+    assert (
+        result["iterations"] is None and "No circuit was run" in result["timing_note"]
+    )
+    for name in ("threshold_oracle", "grover_circuit", "run_circuit"):
+        assert name not in grover_spy["calls"]
+
+
+def route_of(tour):
+    return [0, *tour, 0]
+
+
+def test_compare_brute_force_and_grover_with_the_real_circuit(client):
+    """End to end: the real oracle, simulated on Aer (matrix product state), next to Brute
+    Force on the same snapshot. Brute Force's result is the same as running it alone."""
+    data = make_matrix(client, start="a")
+    result = run(
+        client, data["matrix_id"], ["brute_force", "grover"], {"grover": {"seed": 5}}
+    )
+    assert result["status"] == "succeeded", result
+    matrix = np.array(data["distances_km"])
+    brute = result["steps"]["brute_force"]["result"]
+    alone = algorithms.run_brute_force(matrix)
+    strip = lambda r: {k: v for k, v in r.items() if k != "execution_time_s"}  # noqa: E731
+    assert strip(brute) == strip(alone)
+
+    grover = result["steps"]["grover"]["result"]
+    optimum = brute["distance_km"]
+    marked = sum(1 for t in brute["all_tours"] if t["distance_km"] <= optimum + 1e-9)
+    assert grover["threshold_km"] == pytest.approx(optimum)
+    assert grover["marked_tours"] == marked and grover["total_tours"] == 24
+    assert grover["iterations"] == grover_solver.optimal_iterations(marked, 24)
+    assert grover["shots"] == 4096 and grover["seed"] == 5
+    assert grover["simulator"] == {
+        "name": "aer",
+        "method": "matrix_product_state",
+        "backend": "qiskit_aer.AerSimulator",
+    }
+    theory = grover_solver.theory_success(marked, 24, grover["iterations"]) * 100
+    assert grover["theory_success_percent"] == pytest.approx(theory)
+    assert (
+        abs(grover["success_probability_percent"] - theory) < 5
+    )  # 4,096 shots: sd < 1 pt
+    assert (
+        grover["valid_rate_percent"] >= 99.0
+    )  # valid-tour start state: (nearly) all valid
+    if grover["meets_threshold"]:  # K = optimum: a tour <= K is optimal
+        assert grover["optimality_gap_percent"] == pytest.approx(0.0, abs=1e-9)
+    assert grover["route_qubits"] == 8 and grover["qubits"] > 8
+    for key in ("circuit_depth", "gate_count", "cx_count"):
+        assert isinstance(grover[key], int) and grover[key] > 0
 
 
 # ---------------------------------------------------------- search and geometry

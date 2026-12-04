@@ -1,9 +1,9 @@
 // Describing a QAOA run's optimizer. The optimizer is no longer a user setting: the backend
-// fixes it to the benchmark-selected configuration (GET /api/capabilities ->
+// fixes it to the benchmark-v2 deployment selection (GET /api/capabilities ->
 // algorithms.qaoa.fixed_configuration). Results still record the optimizer and its settings.
 // The supported optimizers are COBYLA, SPSA and Adam; any other name is shown as it is.
 
-/** Short human summary of a run's optimizer config, e.g. "ADAM (lr 0.05, parameter_shift)". */
+/** Short human summary of a run's optimizer config, e.g. "ADAM (lr 0.05, finite_difference)". */
 export function describeOptimizer(optimizer) {
   if (!optimizer) return '';
   const c = optimizer.config ?? {};

@@ -1,29 +1,63 @@
 {
   "fixed_configuration": {
-    "source": "benchmark",
+    "source": "deployment_selection",
     "user_configurable": false,
-    "optimizer": "COBYLA",
-    "optimizer_label": "COBYLA",
-    "optimizer_kind": "Derivative-free, linear trust region (scipy)",
+    "optimizer": "ADAM",
+    "optimizer_label": "Adam",
+    "optimizer_kind": "Gradient-based (Adam), central finite-difference gradient, h = 0.0001",
     "optimizer_settings": {
-      "name": "COBYLA",
-      "rhobeg": null,
-      "tol": null
+      "name": "ADAM",
+      "maxiter": 100000,
+      "learning_rate": 0.05,
+      "beta1": 0.9,
+      "beta2": 0.999,
+      "epsilon": 1e-08,
+      "tol": 1e-06,
+      "gradient": "finite_difference",
+      "finite_difference_step": 0.0001
+    },
+    "gradient": "finite_difference",
+    "gradient_label": "Central finite differences",
+    "finite_difference_step": 0.0001,
+    "step_limit": 100000,
+    "step_limit_note": "Adam's internal step limit; set high so that the circuit-execution budget (maxiter) is what stops the run",
+    "executions_per_step": {
+      "1": 5,
+      "2": 9,
+      "3": 13,
+      "4": 17
+    },
+    "min_budget": {
+      "1": 6,
+      "2": 10,
+      "3": 14,
+      "4": 18
     },
     "simulator": "aer",
     "simulator_label": "Aer",
-    "simulator_kind": "qiskit-aer EstimatorV2 / SamplerV2, statevector method (exact expectation values, noise-free)",
+    "simulator_method": "statevector",
+    "estimator_precision": 0.0,
+    "simulator_kind": "qiskit-aer EstimatorV2 / SamplerV2, statevector method; optimization uses exact expectation values (precision 0, noise-free), only the final measurement uses shots",
     "initialization": "random",
-    "initialization_label": "Random",
-    "benchmark_id": "benchmark_20261202_134734",
-    "benchmark": "results/archive/old_benchmark_v1",
-    "selection_report": "results/archive/old_benchmark_v1/REPORT.md",
-    "summary": "Selected from 36 benchmark runs (COBYLA, SPSA, Adam x Aer, Reference x p = 1, 2 x 3 seeds): COBYLA gave valid routes in 12/12 runs with the highest valid-solution rate; Aer matches Reference's exact energies about 9.5x faster."
+    "initialization_label": "Random (seeded)",
+    "measurement_point": "returned",
+    "defaults": {
+      "p": 2,
+      "shots": 4096,
+      "maxiter": 1000,
+      "restarts": 1
+    },
+    "benchmark_id": "benchmark_20261203_221222",
+    "benchmark": "results/qaoa_benchmark_v2/benchmark_20261203_221222",
+    "deployment_record": "results/qaoa_benchmark_v2/benchmark_20261203_221222/analysis/deployment_selection.json",
+    "selection_report": "results/qaoa_benchmark_v2/benchmark_20261203_221222/analysis/REPORT.md",
+    "research_selection": "The benchmark's pre-registered research selection (1,024-shot validity rule) found no eligible optimizer; that conclusion is unchanged.",
+    "summary": "Deployment selection at 4,096 shots (calculated from the benchmark's exact probabilities, instance I1, Aer, p = 2, 10 seeds): Adam and COBYLA eligible, SPSA not. Adam leads on mean and worst-seed probability of measuring the optimal route; COBYLA is faster and has the better median. The eligibility rule was set after the benchmark data existed."
   },
-  "budget_unit": "circuit executions per restart (maxiter)",
+  "budget_unit": "circuit executions per restart (maxiter): exact estimator evaluations, finite-difference probes included; not Adam steps and not measurement shots",
   "parameters": {
     "p": {
-      "default": 1,
+      "default": 2,
       "minimum": 1,
       "maximum": 4
     },
@@ -33,12 +67,12 @@
       "maximum": 10
     },
     "maxiter": {
-      "default": 60,
-      "minimum": 4,
+      "default": 1000,
+      "minimum": 6,
       "maximum": 5000
     },
     "shots": {
-      "default": 1024,
+      "default": 4096,
       "minimum": 16,
       "maximum": 20000
     },

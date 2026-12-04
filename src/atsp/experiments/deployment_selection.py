@@ -9,9 +9,18 @@ use when QAOA, like Grover, measures 4,096 shots?
 Data: the 30 Stage B records of instance I1 (Phnom Penh OSRM matrix), Aer, p = 2, seeds 0-9,
 one per optimizer (COBYLA, SPSA, Adam). Every record is loaded through the benchmark's own
 loader (bench.load_run), which checks its seal, the configuration fingerprint and the hash of
-its raw counts. The inputs are the FULL-PRECISION exact probabilities stored in each record at
-the best evaluated candidate (exact.best_candidate.p_valid / p_optimal; p_optimal sums every
-tour tied for the optimum). Rounded console output and sampled counts are never used.
+its raw counts, and is then checked against its planned run (stage, instance, optimizer,
+simulator, p, seed, budget). The inputs are the FULL-PRECISION exact probabilities stored in
+each record at the optimizer's RETURNED point (exact.returned.p_valid / p_optimal; p_optimal
+sums every tour tied for the optimum). Rounded console output and sampled counts are never used.
+
+Measurement point: the application (atsp.qaoa.solver.run_qaoa, called by the API) samples the
+circuit at the optimizer's returned point (optimization.best_params, the best restart's final
+parameters), not at the benchmark's best evaluated candidate. This deployment decision is
+therefore made at the returned point (exact.returned). The benchmark's primary point,
+exact.best_candidate, is copied next to it per seed for transparency only and never decides
+anything. The benchmark's own research selection at the returned point (selection.json,
+optimizer.returned_p2, 1,024-shot rule) is summarized, unchanged, beside its primary selection.
 
 4,096-shot probabilities (calculated, not sampled):
 
@@ -21,7 +30,8 @@ tour tied for the optimum). Rounded console output and sampled counts are never 
 computed as -expm1(S * log1p(-p)) (p_at_least_one), which is accurate for tiny p and for
 results close to 1. They are the probabilities that one 4,096-shot measurement of that state
 contains at least one valid / optimal tour; they are NOT counts from a 4,096-shot run. The
-benchmark's actual 8,192-shot samples are copied next to them, labelled as such.
+benchmark's actual 8,192-shot samples at the returned point (record['sampled_returned']) are
+copied next to them, labelled as such.
 
 Rule (Phase 7):
     1 reliability   all 10 runs completed, every metric finite, and
@@ -57,12 +67,14 @@ from typing import Any
 from atsp.experiments import optimizer_simulator_benchmark_v2 as bench
 from atsp.experiments.optimizer_simulator_benchmark import atomic_write_json, read_json
 
-SCHEMA = "atsp.qaoa.deployment_selection/1"
+SCHEMA = "atsp.qaoa.deployment_selection/2"  # /2: decided at the returned point
 DEPLOYMENT_SHOTS = 4_096  # the same number of measurement shots as Grover in the application
 STAGE, INSTANCE, SIMULATOR, DEPTH = "B", "I1", "aer", 2
+BUDGET = 1_000  # circuit executions per run (estimator evaluations), not measurement shots
 OPTIMIZERS = ("COBYLA", "SPSA", "ADAM")
 SEEDS = tuple(range(10))
-POINT = "best_candidate"
+POINT = "returned"  # where the application samples: the optimizer's returned point
+REFERENCE_POINT = "best_candidate"  # the benchmark's primary point; transparency only
 RELIABILITY_THRESHOLD = 0.99
 RELIABILITY_MIN_SEEDS = 9
 QUALITY_MEASURES = ("mean", "median", "worst")
@@ -74,16 +86,28 @@ REPORT_NAME = "DEPLOYMENT_RECOMMENDATION.md"
 ORIGINAL_CONCLUSION = "No optimizer met the original predefined eligibility threshold."
 SELECTED, NONE_ELIGIBLE = "selected", "no optimizer meets the reliability condition"
 
+# The proposed deployment candidate. It is compared with the computed selection
+# (application.matches_selection) and is never used to decide it.
 APPLICATION = {
     "optimizer": "ADAM",
     "gradient": "finite_difference",
+    "gradient_scheme": "central differences of the energy, step h = 1e-4 (2P evaluations)",
     "simulator": SIMULATOR,
     "p": DEPTH,
     "measurement_shots": DEPLOYMENT_SHOTS,
-    "circuit_execution_budget": 1_000,
+    "circuit_execution_budget": BUDGET,
     "restarts": 1,
     "measurement_point": POINT,
 }
+GRADIENT_SCHEME = {
+    "finite_difference": "central differences of the energy (atsp.qaoa.gradients."
+    "finite_difference_gradient), 2P objective evaluations per gradient",
+    "parameter_shift": "parameter-shift rule (exact gradient), 2G circuits per gradient",
+}
+SIMULATOR_METHOD = (
+    "qiskit_aer EstimatorV2 / SamplerV2, statevector method, estimator precision 0 "
+    "(exact expectation values, noise-free)"
+)
 
 
 # ------------------------------------------------------------------ probabilities
@@ -124,10 +148,21 @@ def _finite(*values) -> bool:
     )
 
 
+def _exact_block(record: dict, point: str) -> dict:
+    """exact[point] of a completed record, with the fields this analysis needs."""
+    block = record.get("exact", {}).get(point)
+    if not isinstance(block, dict) or not {"p_valid", "p_optimal"} <= block.keys():
+        raise ValueError(
+            f"{record.get('run_id')}: no full-precision exact.{point} probabilities."
+        )
+    return block
+
+
 def seed_metrics(record: dict) -> dict[str, Any]:
     """Deployment metrics of one Stage B run, from its full-precision exact probabilities at
-    the best evaluated candidate. A run that did not complete gets completed = False and
-    None metrics (it can never count towards reliability)."""
+    the optimizer's RETURNED point (where the application samples). A run that did not
+    complete gets completed = False and None metrics (it can never count towards
+    reliability). The best-candidate values are copied for transparency only."""
     row: dict[str, Any] = {
         "run_id": record.get("run_id"),
         "seed": record.get("seed"),
@@ -139,26 +174,25 @@ def seed_metrics(record: dict) -> dict[str, Any]:
             "completed": False,
             "finite": False,
             "meets_reliability": False,
+            "point": POINT,
             "exact_p_valid": None,
             "exact_p_optimal": None,
             "p4096_any_valid": None,
             "p4096_optimal_found": None,
         }
-    exact = record["exact"]
-    if exact.get("primary") != POINT:
-        raise ValueError(
-            f"{row['run_id']}: exact.primary is {exact.get('primary')!r}, not {POINT!r}."
-        )
-    candidate = exact[POINT]
-    p_valid, p_optimal = candidate["p_valid"], candidate["p_optimal"]
+    returned = _exact_block(record, POINT)
+    p_valid, p_optimal = returned["p_valid"], returned["p_optimal"]
     counters, timing = record["counters"], record["timing"]
-    energy = record["energies"]["best_candidate_judged"]
+    energies = record["energies"]
+    energy = energies.get("returned")
     runtime = timing["optimizer_loop_s"]
     finite = _finite(p_valid, p_optimal, energy, runtime)
     any_valid = p_at_least_one(p_valid, DEPLOYMENT_SHOTS) if finite else None
     optimal = p_at_least_one(p_optimal, DEPLOYMENT_SHOTS) if finite else None
-    stored = candidate.get("per_shot_budget", {}).get(str(DEPLOYMENT_SHOTS), {})
-    sampled = record["sampled"]
+    stored = returned.get("per_shot_budget", {}).get(str(DEPLOYMENT_SHOTS), {})
+    sampled = record["sampled_returned"]
+    reference = _exact_block(record, REFERENCE_POINT)
+    reference_finite = _finite(reference["p_valid"], reference["p_optimal"])
     return {
         **row,
         "completed": True,
@@ -167,15 +201,17 @@ def seed_metrics(record: dict) -> dict[str, Any]:
         "point": POINT,
         "exact_p_valid": p_valid,
         "exact_p_optimal": p_optimal,
-        "num_optimal_tours": candidate["num_optimal_tours"],
+        "num_optimal_tours": returned["num_optimal_tours"],
         "p4096_any_valid": any_valid,
         "p4096_optimal_found": optimal,
         "benchmark_stored_4096": {
             "p_any_valid": stored.get("p_any_valid"),
             "p_optimum_found": stored.get("p_optimum_found"),
-            "note": "computed by the benchmark as 1 - exp(S log1p(-p)); cross-check only",
+            "note": "computed by the benchmark at the returned point as "
+            "1 - exp(S log1p(-p)); cross-check only",
         },
-        "best_candidate_energy": energy,
+        "returned_energy": energy,
+        "returned_energy_source": energies.get("energy_source"),
         "circuit_executions": counters["circuit_executions"],
         "objective_evaluations": counters["objective_evaluations"],
         "budget": counters["budget"],
@@ -187,8 +223,23 @@ def seed_metrics(record: dict) -> dict[str, Any]:
             "valid_rate_percent": sampled["valid_rate_percent"],
             "optimal_hit_rate": sampled["optimal_hit_rate"],
             "found_optimum": sampled["found_optimum"],
-            "note": "actual sampled counts of the benchmark run (8,192 shots), not a "
-            "4,096-shot measurement",
+            "note": "actual sampled counts of the benchmark run at the returned point "
+            "(8,192 shots), not a 4,096-shot measurement",
+        },
+        "reference_best_candidate": {
+            "point": REFERENCE_POINT,
+            "exact_p_valid": reference["p_valid"],
+            "exact_p_optimal": reference["p_optimal"],
+            "p4096_any_valid": p_at_least_one(reference["p_valid"], DEPLOYMENT_SHOTS)
+            if reference_finite
+            else None,
+            "p4096_optimal_found": p_at_least_one(
+                reference["p_optimal"], DEPLOYMENT_SHOTS
+            )
+            if reference_finite
+            else None,
+            "note": "the benchmark's primary point; transparency only, never used for the "
+            "deployment decision",
         },
     }
 
@@ -335,22 +386,82 @@ def deployment_specs(config: dict) -> dict[str, list[dict]]:
             raise RuntimeError(
                 f"{name}: planned seeds {[s['seed'] for s in items]}, expected {list(SEEDS)}."
             )
+        budgets = {s.get("budget") for s in items}
+        if budgets != {BUDGET}:
+            raise RuntimeError(f"{name}: planned budgets {budgets}, expected {BUDGET}.")
     return specs
 
 
-def original_selection(directory: Path) -> dict[str, Any]:
-    """The benchmark's own (unchanged) primary selection, summarized."""
-    selection = read_json(bench.Layout(directory).analysis / "selection.json")
-    primary = selection["optimizer"]["primary"]
-    details = primary["steps"][0]["details"]
+def optimizer_deployment(config: dict, name: str | None) -> dict[str, Any] | None:
+    """The benchmarked configuration of optimizer `name` as the application would run it."""
+    if name is None:
+        return None
+    settings = dict(config["optimizers"][name])
+    gradient = settings.get("gradient")
     return {
-        "file": "analysis/selection.json",
-        "status": primary["status"],
-        "winner": primary["winner"],
-        "conclusion": ORIGINAL_CONCLUSION if primary["winner"] is None else None,
+        "optimizer": name,
+        "optimizer_settings": settings,
+        "gradient": gradient,
+        "gradient_scheme": GRADIENT_SCHEME.get(gradient) if gradient else None,
+        "simulator": SIMULATOR,
+        "simulator_method": SIMULATOR_METHOD,
+        "p": DEPTH,
+        "measurement_shots": DEPLOYMENT_SHOTS,
+        "circuit_execution_budget": BUDGET,
+        "budget_unit": config["budget"]["unit"],
+        "restarts": config["restarts"],
+        "initialization": config["design"]["initialization"],
+        "measurement_point": POINT,
+        "note": "the budget (circuit executions charged during optimization) and the "
+        "measurement shots (one final sampling, not charged) are separate quantities. The "
+        "optimizer settings are those of the benchmark runs; their maxiter is set high so "
+        "that the circuit-execution budget is what stops the run.",
+    }
+
+
+PLANNED_FIELDS = ("stage", "instance", "optimizer", "simulator", "p", "seed", "budget")
+
+
+def check_record(spec: dict, record: dict | None) -> None:
+    """A loaded record must be the planned run: same stage, instance, optimizer, simulator,
+    depth, seed and budget (bench.load_run already checked its seal and fingerprint)."""
+    if record is None:
+        return
+    for name in PLANNED_FIELDS:
+        if name in spec and record.get(name) != spec[name]:
+            raise RuntimeError(
+                f"{spec['run_id']}: record {name} = {record.get(name)!r}, planned "
+                f"{spec[name]!r}."
+            )
+
+
+def _selection_summary(entry: dict) -> dict[str, Any]:
+    details = entry["steps"][0]["details"]
+    return {
+        "point": entry.get("point"),
+        "status": entry["status"],
+        "winner": entry["winner"],
+        "conclusion": ORIGINAL_CONCLUSION if entry["winner"] is None else None,
         "fraction_meeting_validity_bar": {
             name: details[name]["fraction_meeting_validity_bar"] for name in details
         },
+    }
+
+
+def original_selection(directory: Path) -> dict[str, Any]:
+    """The benchmark's own (unchanged) research selection, summarized: its primary analysis
+    (best candidate) and its returned-point analysis, both under the 1,024-shot rule."""
+    selection = read_json(bench.Layout(directory).analysis / "selection.json")
+    optimizer = selection["optimizer"]
+    primary = _selection_summary(optimizer["primary"])
+    return {
+        "file": "analysis/selection.json",
+        "note": "research selection under the benchmark's pre-registered 1,024-shot "
+        "eligibility rule; reported unchanged and NOT superseded by this deployment decision",
+        **primary,
+        "returned_point": _selection_summary(optimizer["returned_p2"])
+        if "returned_p2" in optimizer
+        else None,
         "simulator": selection["simulator"]["winner"],
     }
 
@@ -367,6 +478,7 @@ def build_selection(directory: Path) -> dict[str, Any]:
         rows[name] = []
         for spec in specs:
             state, record = bench.load_run(directory, spec["run_id"], fp)
+            check_record(spec, record)
             rows[name].append(seed_metrics(record or {**spec, "status": state}))
     summaries = {name: optimizer_summary(rows[name]) for name in OPTIMIZERS}
     decision = decide(summaries)
@@ -403,13 +515,22 @@ def build_selection(directory: Path) -> dict[str, Any]:
             "runs_used": f"Stage {STAGE}, {SIMULATOR}, p = {DEPTH}, seeds "
             f"{SEEDS[0]}-{SEEDS[-1]}, {', '.join(OPTIMIZERS)} "
             f"({len(SEEDS) * len(OPTIMIZERS)} runs)",
-            "point": f"{POINT}: the evaluated candidate with the lowest measured energy",
-            "inputs": "exact.best_candidate.p_valid and p_optimal (full precision; "
-            "p_optimal includes every tied optimal tour)",
+            "point": f"{POINT}: the optimizer's returned point, where the application "
+            "(atsp.qaoa.solver.run_qaoa) samples",
+            "inputs": "exact.returned.p_valid and p_optimal (full precision; p_optimal "
+            "includes every tied optimal tour)",
+            "reference_point": f"{REFERENCE_POINT}: the benchmark's primary point, copied "
+            "per seed for transparency only",
         },
         "original_selection": original_selection(directory),
         "criteria": {
+            "measurement_point": POINT,
             "measurement_shots": DEPLOYMENT_SHOTS,
+            "eligibility_rule": f"all {len(SEEDS)} runs completed, all metrics finite, and "
+            f"P_{DEPLOYMENT_SHOTS}(any valid) >= {RELIABILITY_THRESHOLD} at the {POINT} point "
+            f"in at least {RELIABILITY_MIN_SEEDS} of {len(SEEDS)} seeds (deployment rule; the "
+            "research rule, P_1024(any valid) >= 0.99 in 90 % of the runs, is unchanged in "
+            "selection.json)",
             "formula": {
                 "p4096_any_valid": "1 - (1 - P(valid))^4096",
                 "p4096_optimal_found": "1 - (1 - P(optimal))^4096",
@@ -434,6 +555,13 @@ def build_selection(directory: Path) -> dict[str, Any]:
         "per_seed": rows,
         "summary": summaries,
         "decision": decision,
+        "deployment": {
+            "selected_optimizer": decision["selected"],
+            "status": decision["status"],
+            "configuration": optimizer_deployment(config, decision["selected"]),
+            "note": "None when no optimizer meets the reliability condition; the "
+            "strongest engineering candidate is then NOT a deployment selection.",
+        },
         "cross_check": {
             "max_abs_difference_vs_benchmark_stored_4096": max(differences)
             if differences
@@ -444,7 +572,11 @@ def build_selection(directory: Path) -> dict[str, Any]:
         },
         "application": {
             **APPLICATION,
-            "matches_selection": decision["selected"] == APPLICATION["optimizer"],
+            "role": "proposed deployment candidate; compared with the selection, never used "
+            "to decide it",
+            "matches_selection": decision["selected"] == APPLICATION["optimizer"]
+            and config["optimizers"][APPLICATION["optimizer"]].get("gradient")
+            == APPLICATION["gradient"],
             "grover_measurement_shots": DEPLOYMENT_SHOTS,
         },
         "rationale": rationale(summaries, decision),
@@ -462,7 +594,7 @@ def rationale(summaries: dict[str, dict], decision: dict) -> list[str]:
         s = summaries[name]
         q = s["p4096_optimal_found"]
         lines.append(
-            f"{name}: P_4096(any valid) >= {RELIABILITY_THRESHOLD} in "
+            f"{name} (at the {POINT} point): P_4096(any valid) >= {RELIABILITY_THRESHOLD} in "
             f"{s['seeds_meeting_reliability']}/{len(SEEDS)} seeds "
             f"({'eligible' if s['eligible'] else 'not eligible'}); P_4096(optimal found) "
             f"mean {_fmt(q['mean'])}, median {_fmt(q['median'])}, worst {_fmt(q['worst'])}; "
@@ -496,7 +628,16 @@ LIMITATIONS = [
     "free simulation); real hardware or a different shot count would give different values, "
     "and a single 4,096-shot run is one random draw from these probabilities.",
     "Ten seeds per optimizer; the comparison is descriptive and the step-4 aggregation was "
-    "chosen after the data existed.",
+    "chosen after the data existed. Even 10 of 10 seeds meeting the reliability condition is "
+    "consistent (95 % Clopper-Pearson) with a true per-run rate as low as about 0.69.",
+    "The deployment rule (4,096 shots) is less strict than the benchmark's pre-registered "
+    "1,024-shot research rule; the research conclusion (no eligible optimizer) is unchanged.",
+    "The decision is made at the optimizer's returned point because the application samples "
+    "there; the benchmark's primary comparison point (best candidate) is shown for "
+    "transparency only.",
+    "The 1,000-execution budget and the optimizer settings are those of the benchmark runs. "
+    "The application reproduces them only if its optimizer configuration matches (for Adam: "
+    "finite-difference gradient and a step limit high enough that the budget stops the run).",
     "Optimizers were run with untuned default settings and one start per seed; a different "
     "learning rate, start or budget could change the ranking.",
     "Runtimes are wall-clock times of the benchmark machine's simulator, not quantum hardware "

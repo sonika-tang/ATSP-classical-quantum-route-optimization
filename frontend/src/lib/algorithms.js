@@ -30,7 +30,7 @@ export const ALGORITHMS = {
     colorVar: 'var(--gr)',
     className: 'route-gr',
     fallbackColor: '#6a4bbf',
-    guarantee: 'Finds a tour with distance ≤ K, not necessarily the shortest',
+    guarantee: 'Not guaranteed: the most frequently measured tour, ≤ K with high probability',
     problem: 'Is there a tour ≤ K? (threshold search)',
   },
 };

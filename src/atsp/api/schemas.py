@@ -80,9 +80,10 @@ class PenaltyConfig(BaseModel):
 
 # ------------------------------------------------------------- QAOA (fixed profile)
 # The optimizer, its settings, the simulator and the initialization are fixed by the
-# benchmark (atsp.api.qaoa_profile). A request may still name them (older clients send
-# "optimizer": "COBYLA" and "simulator": "aer"), but only with the selected values; any other
-# value or optimizer option is rejected, never silently replaced.
+# benchmark-v2 deployment selection (atsp.api.qaoa_profile). A request may still name them,
+# but only with the selected values ("optimizer": "ADAM" or {"name": "ADAM"}, "simulator":
+# "aer", "initialization": "random"); any other value, including the former "COBYLA", or any
+# optimizer option is rejected, never silently replaced.
 
 FIXED_QAOA_FIELDS = ("optimizer", "simulator", "initialization")
 
@@ -98,31 +99,50 @@ def _check_fixed(field: str, value) -> None:
             raise ValueError(
                 f"optimizer is fixed to {expected} with its benchmarked settings; "
                 f"optimizer options cannot be set (got {value!r}). See "
-                f"{qaoa_profile.REPORT_FILE}."
+                f"{qaoa_profile.DEPLOYMENT_FILE}."
             )
         return
     if value != expected:
         raise ValueError(
-            f"{field} is fixed to {expected!r} by the optimizer/simulator benchmark "
-            f"(got {value!r}). See {qaoa_profile.REPORT_FILE}."
+            f"{field} is fixed to {expected!r} by the benchmark-v2 deployment selection "
+            f"(got {value!r}). See {qaoa_profile.DEPLOYMENT_FILE}."
         )
 
 
 class QaoaConfig(BaseModel):
     """Only parameters solver.run_qaoa accepts that a user may change.
 
-    maxiter is the per-restart budget of circuit executions. The optimizer, simulator and
-    initialization come from atsp.api.qaoa_profile.
+    maxiter is the per-restart budget of CIRCUIT EXECUTIONS (exact estimator evaluations),
+    not Adam's internal step limit (qaoa_profile.ADAM_STEP_LIMIT) and not the measurement
+    shots. It must allow at least one complete Adam step at the requested depth
+    (qaoa_profile.min_budget(p)). The optimizer, gradient, simulator and initialization come
+    from atsp.api.qaoa_profile; the defaults are the deployed values.
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    p: int = Field(default=1, ge=1, le=4)
-    restarts: int = Field(default=1, ge=1, le=10)
-    maxiter: int = Field(default=60, ge=4, le=5000)
-    shots: int = Field(default=1024, ge=16, le=20000)
+    p: int = Field(default=qaoa_profile.DEFAULT_P, ge=1, le=4)
+    restarts: int = Field(default=qaoa_profile.DEFAULT_RESTARTS, ge=1, le=10)
+    # Lower bound = one complete Adam step at the smallest depth (p = 1); the depth-specific
+    # minimum is checked in _budget_fits_one_step.
+    maxiter: int = Field(
+        default=qaoa_profile.DEFAULT_BUDGET, ge=qaoa_profile.min_budget(1), le=5000
+    )
+    shots: int = Field(default=qaoa_profile.DEFAULT_SHOTS, ge=16, le=20000)
     seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
     penalty: PenaltyConfig = Field(default_factory=PenaltyConfig)
+
+    @model_validator(mode="after")
+    def _budget_fits_one_step(self) -> "QaoaConfig":
+        needed = qaoa_profile.min_budget(self.p)
+        if self.maxiter < needed:
+            raise ValueError(
+                f"maxiter (circuit-execution budget per restart) must be at least {needed} "
+                f"at p = {self.p}: 1 initial energy + {qaoa_profile.executions_per_step(self.p)} "
+                f"per Adam step (2 x {qaoa_profile.num_angles(self.p)} finite-difference "
+                f"probes + 1 energy); got {self.maxiter}."
+            )
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -136,12 +156,24 @@ class QaoaConfig(BaseModel):
         return data
 
 
+# Grover (atsp.api.algorithms.run_grover_adapter: real threshold oracle, valid tours, Aer MPS).
+GROVER_SHOTS = (
+    4_096  # = atsp.grover.solver.SHOTS, the shot count of the Grover experiments
+)
+GROVER_MAX_ITERATIONS = (
+    10  # five locations: the optimum needs 3; each iteration is a large circuit
+)
+
+
 class GroverConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """threshold_km None = the shortest tour (brute force); iterations None = the optimal
+    count for the marked tours among the (n-1)! valid tours."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     threshold_km: float | None = Field(default=None, gt=0)
-    iterations: int | None = Field(default=None, ge=0, le=100)
-    shots: int = Field(default=1024, ge=16, le=20000)
+    iterations: int | None = Field(default=None, ge=0, le=GROVER_MAX_ITERATIONS)
+    shots: int = Field(default=GROVER_SHOTS, ge=16, le=20000)
     seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
 
 

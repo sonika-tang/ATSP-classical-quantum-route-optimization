@@ -135,9 +135,11 @@ def capabilities(services: Services) -> dict:
                 "label": "QAOA",
                 "kind": "quantum-classical (simulated)",
                 "qubits": (NUM_LOCATIONS - 1) ** 2,
-                # Fixed by the optimizer x simulator benchmark; shown read-only in the UI.
+                # Fixed by the benchmark-v2 deployment selection; shown read-only in the UI.
                 "fixed_configuration": qaoa_profile.describe(),
-                "budget_unit": "circuit executions per restart (maxiter)",
+                "budget_unit": "circuit executions per restart (maxiter): exact estimator "
+                "evaluations, finite-difference probes included; not Adam steps and not "
+                "measurement shots",
                 "penalty_modes": ["suggested", "custom"],
                 "parameters": _schema_limits(QaoaConfig),
             },

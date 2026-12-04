@@ -5,6 +5,8 @@ import { comparisonRows } from './evaluation.js';
 
 const STORAGE_NOTE =
   'Run history lives in the API server memory and in this browser tab only; it is lost when either restarts.';
+export const GROVER_NOTE =
+  "Grover uses classical preprocessing: brute force sets the default threshold K (the shortest tour) and counts the marked tours for the automatic iteration count; the Grover oracle receives only the distance matrix and K and searches the valid tours.";
 
 /** The complete export object (also the JSON export). */
 export function buildReport({ matrix, results, runs, availability = {}, generatedAt = new Date().toISOString() }) {
@@ -33,6 +35,7 @@ export function buildReport({ matrix, results, runs, availability = {}, generate
     notes: [
       'All results were computed by the Python backend on the matrix snapshot below.',
       'QAOA energies are penalized QUBO/Ising energies, not route distances.',
+      GROVER_NOTE,
       'No quantum advantage is claimed: Brute Force solves 5 locations exactly.',
       STORAGE_NOTE,
     ],
@@ -159,6 +162,27 @@ export function toMarkdown(report) {
       `- Penalty λ = ${r.penalty.weight} (${r.penalty.mode}; sufficient bound ${r.penalty.sufficient_bound}, above bound: ${r.penalty.above_sufficient_bound})`,
       `- Final penalized energy ${r.energy.final} (not a distance)`,
       `- Simulator: ${r.simulator?.simulator} (estimator ${r.simulator?.estimator}, sampler ${r.simulator?.sampler}; qiskit ${r.simulator?.versions?.qiskit}, qiskit-aer ${r.simulator?.versions?.qiskit_aer})`,
+      '',
+    );
+  }
+  const grover = report.algorithms.grover;
+  if (grover.status === 'succeeded') {
+    const r = grover.result;
+    const ran = typeof r.iterations === 'number';
+    lines.push(
+      '## Grover configuration and provenance',
+      '',
+      `- Threshold K = ${r.threshold_km} km (${r.threshold_source}${r.threshold_source === 'auto' ? ': shortest tour' : ''}); ${r.marked_tours} of ${r.total_tours} valid tours marked`,
+      `- Search space: ${r.search_space}; oracle: ${r.oracle}`,
+      ...(ran
+        ? [
+            `- Iterations: ${r.iterations} (${r.iterations_source}), ${r.oracle_calls_per_shot} oracle calls per shot`,
+            `- Success probability (≤ K): measured ${r.success_probability_percent}%, theory ${r.theory_success_percent}%; valid measurements ${r.valid_rate_percent}%`,
+            `- Shots = ${r.shots}, seed = ${r.seed} (${r.seed_source}); simulator: ${r.simulator?.name} (${r.simulator?.method})`,
+            `- Circuit: ${r.route_qubits} route qubits, ${r.qubits} qubits in total, depth ${r.circuit_depth}, ${r.gate_count} gates (${r.cx_count} CX)`,
+          ]
+        : ['- No tour has distance ≤ K: no circuit was run']),
+      `- Classical preprocessing: ${r.classical_preprocessing?.method ?? 'brute force'}; used for: ${(r.classical_preprocessing?.used_for ?? []).join('; ')}`,
       '',
     );
   }

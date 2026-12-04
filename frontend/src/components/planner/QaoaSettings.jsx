@@ -1,11 +1,12 @@
 // Only parameters solver.run_qaoa accepts; bounds come from GET /api/capabilities.
-// The optimizer, simulator and initialization are NOT user settings: the backend fixes them to
-// the configuration selected by the optimizer x simulator benchmark and reports it in
-// capabilities.algorithms.qaoa.fixed_configuration, shown here read-only.
+// The optimizer (and its settings), gradient, simulator and initialization are NOT user
+// settings: the backend fixes them to the benchmark-v2 deployment selection and reports them
+// in capabilities.algorithms.qaoa.fixed_configuration, shown here read-only. Nothing about the
+// fixed profile is hardcoded in this component.
 import { useAppState } from '../../state/AppState.jsx';
 import { qaoaFixedConfiguration } from '../../state/selectors.js';
 
-/** Read-only summary of the benchmark-selected configuration (no placeholders). */
+/** Read-only summary of the deployed configuration (no placeholders). */
 function FixedConfiguration({ depth }) {
   const { state } = useAppState();
   const status = state.capabilities.status;
@@ -26,6 +27,15 @@ function FixedConfiguration({ depth }) {
       <dl className="meta" aria-label="Fixed QAOA configuration" style={{ marginTop: 0 }}>
         <dt>Classical optimizer</dt>
         <dd>{fixed.optimizer_label}</dd>
+        {fixed.gradient_label && (
+          <>
+            <dt>Gradient</dt>
+            <dd>
+              {fixed.gradient_label}
+              {fixed.finite_difference_step != null && `, h = ${fixed.finite_difference_step}`}
+            </dd>
+          </>
+        )}
         <dt>Simulator</dt>
         <dd>{fixed.simulator_label}</dd>
         <dt>Initialization</dt>
@@ -33,14 +43,21 @@ function FixedConfiguration({ depth }) {
         <dt>QAOA depth</dt>
         <dd>p = {depth === '' ? '—' : depth}</dd>
       </dl>
-      <p className="fh" title={fixed.simulator_kind}>
-        Selected by benchmark {fixed.benchmark_id}. {fixed.summary} Not user-configurable.
+      <p className="fh">{fixed.simulator_kind}.</p>
+      <p className="fh">
+        Selected by the benchmark {fixed.benchmark_id} deployment selection. {fixed.summary} Not user-configurable.
       </p>
     </section>
   );
 }
 
-function NumberField({ id, label, value, limits, onChange, placeholder, hint, step = 1 }) {
+/** The backend's per-depth minimum budget (one complete optimizer step), if it reports one. */
+function minBudget(fixed, p) {
+  const value = fixed?.min_budget?.[String(p)];
+  return typeof value === 'number' ? value : null;
+}
+
+export function NumberField({ id, label, value, limits, onChange, placeholder, hint, step = 1, disabled = false }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -53,6 +70,7 @@ function NumberField({ id, label, value, limits, onChange, placeholder, hint, st
         step={step}
         value={value}
         placeholder={placeholder}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
       />
       {hint && <div className="fh">{hint}</div>}
@@ -65,6 +83,8 @@ export default function QaoaSettings({ disabled }) {
   const q = state.config.qaoa;
   const caps = state.capabilities.data?.algorithms?.qaoa;
   const limits = caps?.parameters ?? {};
+  const fixed = qaoaFixedConfiguration(state);
+  const needed = minBudget(fixed, q.p);
   const set = (patch) => dispatch({ type: 'SET_CONFIG', algorithm: 'qaoa', patch });
 
   return (
@@ -72,17 +92,33 @@ export default function QaoaSettings({ disabled }) {
       <legend className="visually-hidden">QAOA settings</legend>
       <FixedConfiguration depth={q.p} />
       <div className="grid2">
-        <NumberField id="q-p" label="Depth p" value={q.p} limits={limits.p} onChange={(v) => set({ p: v })} />
-        <NumberField id="q-shots" label="Shots" value={q.shots} limits={limits.shots} onChange={(v) => set({ shots: v })} />
+        <NumberField
+          id="q-p"
+          label="QAOA depth p"
+          value={q.p}
+          limits={limits.p}
+          onChange={(v) => set({ p: v })}
+          hint="Number of cost + mixer layers (2p angles)."
+        />
+        <NumberField
+          id="q-shots"
+          label="Measurement shots"
+          value={q.shots}
+          limits={limits.shots}
+          onChange={(v) => set({ shots: v })}
+          hint="One final measurement at the optimized angles; optimization itself is exact."
+        />
       </div>
       <div className="grid2">
         <NumberField
           id="q-maxiter"
-          label="Evaluation budget / restart"
+          label="Circuit-execution budget / restart"
           value={q.maxiter}
-          limits={limits.maxiter}
+          limits={needed !== null ? { ...limits.maxiter, minimum: needed } : limits.maxiter}
           onChange={(v) => set({ maxiter: v })}
-          hint="Circuit executions per restart."
+          hint={`Exact energy evaluations the optimizer may use, gradient probes included (not optimizer steps, not shots).${
+            needed !== null ? ` At least ${needed} at p = ${q.p} (one complete step).` : ''
+          }`}
         />
         <NumberField id="q-restarts" label="Restarts" value={q.restarts} limits={limits.restarts} onChange={(v) => set({ restarts: v })} />
       </div>

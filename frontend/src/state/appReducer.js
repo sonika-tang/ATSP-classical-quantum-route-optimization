@@ -9,17 +9,21 @@
 import { MAX_LOCATIONS } from '../lib/algorithms.js';
 
 export const QAOA_DEFAULTS = {
-  p: 1,
+  p: 2,
   restarts: 1,
-  maxiter: 60,
-  shots: 1024,
+  maxiter: 1000, // circuit-execution budget per restart (backend QaoaConfig.maxiter)
+  shots: 4096, // final measurement only
   seed: '',
   penaltyMode: 'suggested',
   penaltyValue: '',
-  // No optimizer / simulator / initialization: the backend fixes them (benchmark-selected)
+  // Defaults = the benchmark-v2 deployment profile. No optimizer / gradient / simulator /
+  // initialization: the backend fixes them (deployment selection)
   // and reports them in GET /api/capabilities -> algorithms.qaoa.fixed_configuration.
 };
-export const GROVER_DEFAULTS = { thresholdKm: '', iterations: '', shots: 1024, seed: '' };
+// Grover (backend GroverConfig): empty threshold = the backend's shortest-tour K; automatic
+// iterations = the backend's optimal count for the marked tours; 4,096 shots as in the backend.
+export const GROVER_DEFAULTS = { thresholdKm: '', iterationsMode: 'auto', iterations: '', shots: 4096, seed: '' };
+export const GROVER_MAX_ITERATIONS = 10; // backend schemas.GROVER_MAX_ITERATIONS (fallback if capabilities lack it)
 
 export const MAX_LOCATIONS_MESSAGE = `Maximum of ${MAX_LOCATIONS} locations. Remove or replace one first.`;
 const MATRIX_INVALIDATED = 'Locations or start changed. Generate the distance matrix again.';

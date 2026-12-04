@@ -53,13 +53,21 @@ export function buildRunConfig(config) {
       seed: blankToNull(q.seed),
       penalty: q.penaltyMode === 'custom' ? { mode: 'custom', value: blankToNull(q.penaltyValue) } : { mode: 'suggested' },
     },
+    // Exactly the backend GroverConfig fields: null threshold = shortest tour (auto), null
+    // iterations = automatic optimal count. Manual iterations are sent only in manual mode.
     grover: {
       threshold_km: blankToNull(g.thresholdKm),
-      iterations: blankToNull(g.iterations),
+      iterations: groverIterationsMode(g) === 'manual' ? blankToNull(g.iterations) : null,
       shots: Number(g.shots),
       seed: blankToNull(g.seed),
     },
   };
+}
+
+/** 'auto' or 'manual'. Older state without iterationsMode is manual only if it has a value. */
+export function groverIterationsMode(g) {
+  if (g.iterationsMode === 'auto' || g.iterationsMode === 'manual') return g.iterationsMode;
+  return blankToNull(g.iterations) === null ? 'auto' : 'manual';
 }
 
 /** The benchmark-selected QAOA configuration the backend always uses (read-only), or null. */

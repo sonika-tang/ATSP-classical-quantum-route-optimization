@@ -24,6 +24,20 @@ function cell(text, value = null) {
   return text === null || text === undefined ? { text: '—', value: null } : { text, value };
 }
 
+/** "aer (matrix product state)" from a Grover result's simulator block, or null. */
+export function groverSimulator(result) {
+  const sim = result?.simulator;
+  if (!sim?.name) return null;
+  return sim.method ? `${sim.name} (${sim.method.replaceAll('_', ' ')})` : sim.name;
+}
+
+/** Human label of a Grover threshold source: the backend's "auto" is the shortest tour. */
+export function thresholdSource(result) {
+  if (result?.threshold_source === 'auto') return 'auto: shortest tour';
+  if (result?.threshold_source === 'user') return 'user';
+  return result?.threshold_source ?? '—';
+}
+
 /**
  * Rows of the comparison table. `availability[key]` is false for an algorithm the backend
  * does not implement. Returns [{key, label, group, note?, cells: {brute_force, qaoa, grover}}].
@@ -140,7 +154,8 @@ export function comparisonRows(results, availability = {}) {
       key: 'simulator',
       label: 'Simulator',
       group: 'extra',
-      get: (key) => (key === 'qaoa' ? cell(r(key).simulator?.simulator ?? null) : key === 'grover' ? cell('Aer') : NA),
+      get: (key) =>
+        key === 'qaoa' ? cell(r(key).simulator?.simulator ?? null) : key === 'grover' ? cell(groverSimulator(r(key))) : NA,
     },
     {
       key: 'optimizer',
@@ -176,7 +191,38 @@ export function comparisonRows(results, availability = {}) {
       key: 'threshold',
       label: 'Threshold K',
       group: 'extra',
-      get: (key) => (key === 'grover' ? cell(km(r(key).threshold_km), r(key).threshold_km) : NA),
+      get: (key) =>
+        key === 'grover'
+          ? cell(isNum(r(key).threshold_km) ? `${km(r(key).threshold_km, 3)} (${thresholdSource(r(key))})` : null, r(key).threshold_km)
+          : NA,
+    },
+    {
+      key: 'marked',
+      label: 'Marked tours (≤ K)',
+      group: 'extra',
+      note: 'Counted by classical brute-force preprocessing; the oracle itself only receives the matrix and K.',
+      get: (key) =>
+        key === 'grover' && isNum(r(key).marked_tours)
+          ? cell(`${r(key).marked_tours} of ${r(key).total_tours}`, r(key).marked_tours)
+          : key === 'grover'
+            ? cell(null)
+            : NA,
+    },
+    {
+      key: 'oracle_calls',
+      label: 'Grover iterations (oracle calls per shot)',
+      group: 'extra',
+      get: (key) =>
+        key === 'grover'
+          ? cell(isNum(r(key).iterations) ? `${r(key).iterations} (${r(key).iterations_source})` : 'No circuit run', r(key).iterations ?? null)
+          : NA,
+    },
+    {
+      key: 'theory_success',
+      label: 'Theoretical success (≤ K)',
+      group: 'extra',
+      get: (key) =>
+        key === 'grover' ? cell(pct(r(key).theory_success_percent), r(key).theory_success_percent ?? null) : NA,
     },
     {
       key: 'seed',

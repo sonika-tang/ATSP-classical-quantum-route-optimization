@@ -1,6 +1,6 @@
 import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
-import { gapPercent } from '../../lib/evaluation.js';
-import { km, num, pct, seconds, shortName } from '../../lib/format.js';
+import { gapPercent, thresholdSource } from '../../lib/evaluation.js';
+import { isNum, km, num, pct, seconds, shortName } from '../../lib/format.js';
 import { describeOptimizer } from '../../lib/optimizerOptions.js';
 import { useAppState } from '../../state/AppState.jsx';
 import { currentMatrix, currentResults } from '../../state/selectors.js';
@@ -60,6 +60,23 @@ function AlgorithmResult({ algorithm, result, results, matrix }) {
             {result.optimizer.circuit_executions != null &&
               ` · ${result.optimizer.circuit_executions} / ${result.optimizer.evaluation_budget} circuit executions`}{' '}
             · {result.simulator?.simulator} simulator · seed {result.seed}
+          </div>
+        </div>
+      )}
+      {algorithm === 'grover' && (
+        <div className="energy">
+          {isNum(result.iterations) ? (
+            <div>
+              Success (≤ K): <b>{pct(result.success_probability_percent)}</b> of {result.shots.toLocaleString()} shots · theory{' '}
+              {pct(result.theory_success_percent)} · {result.iterations} iteration{result.iterations === 1 ? '' : 's'} (
+              {result.iterations_source})
+            </div>
+          ) : (
+            <div>No tour has distance ≤ K, so no circuit was run.</div>
+          )}
+          <div className="mut">
+            K = {km(result.threshold_km, 3)} ({thresholdSource(result)}) · {result.marked_tours} of {result.total_tours} tours ≤ K
+            · K and the marked-tour count come from brute-force preprocessing
           </div>
         </div>
       )}

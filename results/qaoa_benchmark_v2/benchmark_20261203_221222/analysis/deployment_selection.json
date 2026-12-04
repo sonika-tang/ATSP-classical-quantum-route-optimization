@@ -1,0 +1,1594 @@
+{
+  "schema": "atsp.qaoa.deployment_selection/2",
+  "kind": "deployment selection (engineering decision, separate from the benchmark selection)",
+  "benchmark": {
+    "directory": "results/qaoa_benchmark_v2/benchmark_20261203_221222",
+    "config_fingerprint": "6322b36041de1c1c6b4ee63eb43b596ded64989a3c998e18c58da3d85539a6e0",
+    "created_at": "2026-12-03T22:12:22+07:00",
+    "measurement_shots": 8192,
+    "circuit_execution_budget": 1000,
+    "optimizer_settings": {
+      "COBYLA": {
+        "name": "COBYLA",
+        "rhobeg": null,
+        "tol": null
+      },
+      "SPSA": {
+        "name": "SPSA",
+        "maxiter": 100000,
+        "learning_rate": null,
+        "perturbation": 0.2,
+        "alpha": 0.602,
+        "gamma": 0.101,
+        "stability_constant": 0.0,
+        "blocking": false,
+        "seed": "per run: spsa_seed(seed)",
+        "evaluate_iterates": true
+      },
+      "ADAM": {
+        "name": "ADAM",
+        "maxiter": 100000,
+        "learning_rate": 0.05,
+        "beta1": 0.9,
+        "beta2": 0.999,
+        "epsilon": 1e-08,
+        "tol": 1e-06,
+        "gradient": "finite_difference",
+        "finite_difference_step": 0.0001
+      }
+    },
+    "original_eligibility": "no failed run and no non-finite energy; P_1024(any valid tour) >= 0.99 in at least 90 % of the runs"
+  },
+  "dataset": {
+    "instance": "I1",
+    "description": "Phnom Penh, 5 locations, OSRM directed road distances (data/phnom_penh_matrix.csv)",
+    "locations": [
+      "CADT - Innovation Center",
+      "AEON Mall Sen Sok City",
+      "Chip Mong 271 Mega Mall",
+      "National Olympic Stadium",
+      "Toul Tompong Market"
+    ],
+    "matrix_sha256": "c77786ed3c4f4fb423bfd115557b8d39d1fdac5a842fb452a93508565de13feb",
+    "optimal_route": "0-2-4-3-1-0",
+    "optimal_distance_km": 44.085,
+    "num_optimal_tours": 1,
+    "runs_used": "Stage B, aer, p = 2, seeds 0-9, COBYLA, SPSA, ADAM (30 runs)",
+    "point": "returned: the optimizer's returned point, where the application (atsp.qaoa.solver.run_qaoa) samples",
+    "inputs": "exact.returned.p_valid and p_optimal (full precision; p_optimal includes every tied optimal tour)",
+    "reference_point": "best_candidate: the benchmark's primary point, copied per seed for transparency only"
+  },
+  "original_selection": {
+    "file": "analysis/selection.json",
+    "note": "research selection under the benchmark's pre-registered 1,024-shot eligibility rule; reported unchanged and NOT superseded by this deployment decision",
+    "point": "best_candidate",
+    "status": "no eligible optimizer",
+    "winner": null,
+    "conclusion": "No optimizer met the original predefined eligibility threshold.",
+    "fraction_meeting_validity_bar": {
+      "COBYLA": 0.7,
+      "SPSA": 0.3,
+      "ADAM": 0.6
+    },
+    "returned_point": {
+      "point": "returned",
+      "status": "no eligible optimizer",
+      "winner": null,
+      "conclusion": "No optimizer met the original predefined eligibility threshold.",
+      "fraction_meeting_validity_bar": {
+        "COBYLA": 0.7,
+        "SPSA": 0.2,
+        "ADAM": 0.6
+      }
+    },
+    "simulator": "aer"
+  },
+  "criteria": {
+    "measurement_point": "returned",
+    "measurement_shots": 4096,
+    "eligibility_rule": "all 10 runs completed, all metrics finite, and P_4096(any valid) >= 0.99 at the returned point in at least 9 of 10 seeds (deployment rule; the research rule, P_1024(any valid) >= 0.99 in 90 % of the runs, is unchanged in selection.json)",
+    "formula": {
+      "p4096_any_valid": "1 - (1 - P(valid))^4096",
+      "p4096_optimal_found": "1 - (1 - P(optimal))^4096",
+      "computed_as": "-expm1(4096 * log1p(-p))",
+      "nature": "calculated from exact statevector probabilities (simulation only); not sampled counts"
+    },
+    "step_1_reliability": "all 10 runs completed, all metrics finite, and P_4096(any valid) >= 0.99 in at least 9 of 10 seeds",
+    "step_2_quality": "mean, median and worst-seed P_4096(optimal found)",
+    "step_3_efficiency": "median optimizer runtime (optimizer loop wall clock on the benchmark machine), median circuit executions, spread across seeds",
+    "step_4_decision": "among eligible optimizers, the one leading on at least two of the three quality measures; otherwise lower median runtime, then lower median circuit executions. With no eligible optimizer the same ordering gives a practical ranking and nothing is reported as eligible.",
+    "rule_status": "the step-4 aggregation was fixed for this deployment decision after the benchmark data existed; it is an engineering rule, not a pre-registered statistical test"
+  },
+  "per_seed": {
+    "COBYLA": [
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s00",
+        "seed": 0,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.018482879733207645,
+        "exact_p_optimal": 0.0008259753623100341,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.9661085690799943,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9661085690799943,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 178.05802490323902,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 114.96108429999913,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.79443359375,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.018482879733207645,
+          "exact_p_optimal": 0.0008259753623100341,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.9661085690799943,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s01",
+        "seed": 1,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.02624272691213035,
+        "exact_p_optimal": 0.0010504229695819114,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.9864963303774698,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9864963303774698,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 177.3153519342709,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 122.17085049999878,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 2.6123046875,
+          "optimal_hit_rate": 0.001220703125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.02624272691213035,
+          "exact_p_optimal": 0.0010504229695819114,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.9864963303774698,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s02",
+        "seed": 2,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.013564939124569571,
+        "exact_p_optimal": 0.0003183442837730204,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.7285957252659312,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.7285957252659312,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 224.7451283283943,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 128,
+        "objective_evaluations": 128,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 17.047985699999117,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.33056640625,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.013564939124569571,
+          "exact_p_optimal": 0.0003183442837730204,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.7285957252659312,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s03",
+        "seed": 3,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.016921139134357888,
+        "exact_p_optimal": 0.00012147867834818478,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.392016108396352,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.39201610839635204,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 219.3240162192135,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 529,
+        "objective_evaluations": 529,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 66.22642380000616,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.8798828125,
+          "optimal_hit_rate": 0.0001220703125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.016921139134357888,
+          "exact_p_optimal": 0.00012147867834818478,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.392016108396352,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s04",
+        "seed": 4,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.01564560771284524,
+        "exact_p_optimal": 0.00028759667085732243,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.6921570073714169,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.6921570073714169,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 228.4218740491949,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 202,
+        "objective_evaluations": 202,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 23.518193199997768,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.26953125,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.01564560771284524,
+          "exact_p_optimal": 0.00028759667085732243,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.6921570073714169,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s05",
+        "seed": 5,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": false,
+        "point": "returned",
+        "exact_p_valid": 0.0002661667865983304,
+        "exact_p_optimal": 7.108526519768602e-06,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.663905958822459,
+        "p4096_optimal_found": 0.0286968233964288,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.663905958822459,
+          "p_optimum_found": 0.02869682339642876,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 687.7976743034661,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 84,
+        "objective_evaluations": 84,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 11.30187830000068,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.01220703125,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0002661667865983304,
+          "exact_p_optimal": 7.108526519768602e-06,
+          "p4096_any_valid": 0.663905958822459,
+          "p4096_optimal_found": 0.0286968233964288,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s06",
+        "seed": 6,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.016008482189532942,
+        "exact_p_optimal": 0.00032583777745545125,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.7368020900254231,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.7368020900254231,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 225.08888090289113,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 114,
+        "objective_evaluations": 114,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 16.02881359999992,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.37939453125,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.016008482189532942,
+          "exact_p_optimal": 0.00032583777745545125,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.7368020900254231,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s07",
+        "seed": 7,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.015640597542693778,
+        "exact_p_optimal": 0.0002875024951327835,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.6920382017802941,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.6920382017802941,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 228.42185751594616,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 163,
+        "objective_evaluations": 163,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 19.062317300005816,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.46484375,
+          "optimal_hit_rate": 0.00048828125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.015640597542693778,
+          "exact_p_optimal": 0.0002875024951327835,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.6920382017802941,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s08",
+        "seed": 8,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.003963487252368228,
+        "exact_p_optimal": 0.00015459287947345326,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999999138091277,
+        "p4096_optimal_found": 0.4691423561893355,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999999138091277,
+          "p_optimum_found": 0.46914235618933553,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 624.4444938826169,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 77,
+        "objective_evaluations": 77,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 8.91184770000109,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.32958984375,
+          "optimal_hit_rate": 0.0001220703125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.003963487252368228,
+          "exact_p_optimal": 0.00015459287947345326,
+          "p4096_any_valid": 0.9999999138091277,
+          "p4096_optimal_found": 0.4691423561893355,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_COBYLA_aer_p2_s09",
+        "seed": 9,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.0021012493200184426,
+        "exact_p_optimal": 8.878951451321465e-05,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9998187752041126,
+        "p4096_optimal_found": 0.3048989150131926,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9998187752041126,
+          "p_optimum_found": 0.30489891501319266,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 686.4271868463123,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 831,
+        "objective_evaluations": 831,
+        "budget": 1000,
+        "termination": "converged",
+        "optimizer_runtime_s": 110.79763710000043,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.244140625,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0021012493200184426,
+          "exact_p_optimal": 8.878951451321465e-05,
+          "p4096_any_valid": 0.9998187752041126,
+          "p4096_optimal_found": 0.3048989150131926,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      }
+    ],
+    "SPSA": [
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s00",
+        "seed": 0,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": false,
+        "point": "returned",
+        "exact_p_valid": 7.748220520033012e-05,
+        "exact_p_optimal": 3.4010637849263744e-06,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.27194552718366466,
+        "p4096_optimal_found": 0.01383419664229949,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.2719455271836646,
+          "p_optimum_found": 0.013834196642299457,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 564.8138380752706,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 88.25885890000063,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.0,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0012083452188479003,
+          "exact_p_optimal": 5.09950054978597e-05,
+          "p4096_any_valid": 0.9929333921455843,
+          "p4096_optimal_found": 0.18850809587113002,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s01",
+        "seed": 1,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.015969407032731663,
+        "exact_p_optimal": 0.0007782208913213996,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.9587800839588847,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9587800839588847,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 183.5978517307438,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 92.12888910000038,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.67236328125,
+          "optimal_hit_rate": 0.000732421875,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.020996789910566166,
+          "exact_p_optimal": 0.0010016443913330646,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.9835065433100985,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s02",
+        "seed": 2,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": false,
+        "point": "returned",
+        "exact_p_valid": 0.0003570501667423434,
+        "exact_p_optimal": 1.6664745420020707e-05,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.7683988653361221,
+        "p4096_optimal_found": 0.0659818104074732,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.7683988653361221,
+          "p_optimum_found": 0.0659818104074732,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 712.2407309750731,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 88.35131030000048,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.0244140625,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0010791533616398277,
+          "exact_p_optimal": 7.108514118360624e-05,
+          "p4096_any_valid": 0.9879970032350922,
+          "p4096_optimal_found": 0.25261519119233994,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s03",
+        "seed": 3,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.003590363074536785,
+        "exact_p_optimal": 0.0002717374714319576,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999996003156325,
+        "p4096_optimal_found": 0.6714899793542352,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999996003156325,
+          "p_optimum_found": 0.6714899793542352,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 457.83505661253344,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 91.31078069999785,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.244140625,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.003284875474084269,
+          "exact_p_optimal": 0.0002536712134214516,
+          "p4096_any_valid": 0.9999985971395245,
+          "p4096_optimal_found": 0.6462515102849788,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s04",
+        "seed": 4,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.0014902651898402429,
+        "exact_p_optimal": 0.00010947846276973849,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9977765141789966,
+        "p4096_optimal_found": 0.3613816929711645,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9977765141789966,
+          "p_optimum_found": 0.3613816929711645,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 231.39203732610048,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 90.9956588999994,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.18310546875,
+          "optimal_hit_rate": 0.0001220703125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.001552737772947674,
+          "exact_p_optimal": 0.00011418170566857347,
+          "p4096_any_valid": 0.9982791841207043,
+          "p4096_optimal_found": 0.3735679493411254,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s05",
+        "seed": 5,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": false,
+        "point": "returned",
+        "exact_p_valid": 0.00016241063747436218,
+        "exact_p_optimal": 7.526751225667669e-06,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.4858745604485484,
+        "p4096_optimal_found": 0.03035930055146351,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.4858745604485484,
+          "p_optimum_found": 0.03035930055146352,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 674.1790558468699,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 90.37879740000062,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.0,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0010678294662779825,
+          "exact_p_optimal": 3.1185981012066076e-05,
+          "p4096_any_valid": 0.9874265321283018,
+          "p4096_optimal_found": 0.11991762688734303,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s06",
+        "seed": 6,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": false,
+        "point": "returned",
+        "exact_p_valid": 0.00017044101159873425,
+        "exact_p_optimal": 4.13954601671899e-06,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.5025130157080769,
+        "p4096_optimal_found": 0.01681267813327292,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.5025130157080769,
+          "p_optimum_found": 0.016812678133272918,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 711.3107749787948,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 92.5305816,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.0244140625,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.014146325586517416,
+          "exact_p_optimal": 0.0005699742724515645,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.9032166407469461,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s07",
+        "seed": 7,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.0014621227547961227,
+        "exact_p_optimal": 0.00011216080778674782,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9975044279473398,
+        "p4096_optimal_found": 0.36836048457716314,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9975044279473398,
+          "p_optimum_found": 0.3683604845771631,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 231.8399845661176,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 89.3726319999987,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.10986328125,
+          "optimal_hit_rate": 0.0001220703125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0015876057742384413,
+          "exact_p_optimal": 0.0001125343345521317,
+          "p4096_any_valid": 0.9985085413662396,
+          "p4096_optimal_found": 0.3693262408519594,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s08",
+        "seed": 8,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.008367253317523525,
+        "exact_p_optimal": 0.000327212218815063,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999999999999989,
+        "p4096_optimal_found": 0.7382801366332501,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999999999999989,
+          "p_optimum_found": 0.7382801366332501,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 454.3385873038172,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 90.84993039999972,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.72021484375,
+          "optimal_hit_rate": 0.000244140625,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.00826070880318093,
+          "exact_p_optimal": 0.00032291984871527294,
+          "p4096_any_valid": 0.9999999999999982,
+          "p4096_optimal_found": 0.7336364851831217,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_SPSA_aer_p2_s09",
+        "seed": 9,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": false,
+        "point": "returned",
+        "exact_p_valid": 3.906671773468444e-05,
+        "exact_p_optimal": 3.474484575223669e-08,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.14787359595108557,
+        "p4096_optimal_found": 0.0001423047643898416,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.14787359595108562,
+          "p_optimum_found": 0.0001423047643898112,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 705.5583140011073,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 998,
+        "objective_evaluations": 998,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 89.36537540000063,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.0,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0007489598561765529,
+          "exact_p_optimal": 7.617391481322214e-05,
+          "p4096_any_valid": 0.9535272403360081,
+          "p4096_optimal_found": 0.2680332862891711,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      }
+    ],
+    "ADAM": [
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s00",
+        "seed": 0,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.04505573880493008,
+        "exact_p_optimal": 0.002073032341339539,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.9997965222421172,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9997965222421172,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 156.9418333632123,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 58.571376599997166,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 4.67529296875,
+          "optimal_hit_rate": 0.0018310546875,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.044552156196845424,
+          "exact_p_optimal": 0.002050158239100451,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.9997764930346391,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s01",
+        "seed": 1,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.02632150881876172,
+        "exact_p_optimal": 0.0010491371064169628,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.9864249451976969,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.9864249451976969,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 177.1755728850684,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 65.29607690000012,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 2.294921875,
+          "optimal_hit_rate": 0.0015869140625,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.02632150881876172,
+          "exact_p_optimal": 0.0010491371064169628,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.9864249451976969,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s02",
+        "seed": 2,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.005698713040146859,
+        "exact_p_optimal": 0.00022973956561318383,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999999999318079,
+        "p4096_optimal_found": 0.6098099579743169,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999999999318079,
+          "p_optimum_found": 0.6098099579743169,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 451.92256552936533,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 68.6946577000017,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.52490234375,
+          "optimal_hit_rate": 0.000244140625,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.005698713040146859,
+          "exact_p_optimal": 0.00022973956561318383,
+          "p4096_any_valid": 0.9999999999318079,
+          "p4096_optimal_found": 0.6098099579743169,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s03",
+        "seed": 3,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.0037662112540719104,
+        "exact_p_optimal": 0.0003196751009317347,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999998060225621,
+        "p4096_optimal_found": 0.7300716019591169,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999998060225621,
+          "p_optimum_found": 0.7300716019591169,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 436.4249677133501,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 66.67309580000074,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.28076171875,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.003743409312278326,
+          "exact_p_optimal": 0.0003171610629192619,
+          "p4096_any_valid": 0.9999997869577261,
+          "p4096_optimal_found": 0.7272767591913277,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s04",
+        "seed": 4,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.0025725019662017636,
+        "exact_p_optimal": 7.026019465629904e-05,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999738207783269,
+        "p4096_optimal_found": 0.25008534160091733,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999738207783269,
+          "p_optimum_found": 0.25008534160091733,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 230.0208457560542,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 70.90405520000058,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.244140625,
+          "optimal_hit_rate": 0.000244140625,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.0025725019662017636,
+          "exact_p_optimal": 7.026019465629904e-05,
+          "p4096_any_valid": 0.9999738207783269,
+          "p4096_optimal_found": 0.25008534160091733,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s05",
+        "seed": 5,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.015067405828469932,
+        "exact_p_optimal": 0.0005082860241805012,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 1.0,
+        "p4096_optimal_found": 0.8753778406815927,
+        "benchmark_stored_4096": {
+          "p_any_valid": 1.0,
+          "p_optimum_found": 0.8753778406815927,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 492.93386964292847,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 56.58060110000224,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 1.220703125,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.015259034502755772,
+          "exact_p_optimal": 0.0005146639327929501,
+          "p4096_any_valid": 1.0,
+          "p4096_optimal_found": 0.8785929254128212,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s06",
+        "seed": 6,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.002573219219324917,
+        "exact_p_optimal": 0.00010943657054853321,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999738977743876,
+        "p4096_optimal_found": 0.36127209071237104,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999738977743876,
+          "p_optimum_found": 0.3612720907123711,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 584.33842538113,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 55.7790101999999,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.3173828125,
+          "optimal_hit_rate": 0.0001220703125,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.002538099842052019,
+          "exact_p_optimal": 0.0001079344861582416,
+          "p4096_any_valid": 0.9999698483959689,
+          "p4096_optimal_found": 0.3573297494546938,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s07",
+        "seed": 7,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.007350636816510643,
+        "exact_p_optimal": 0.00024557822172480414,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999999999999248,
+        "p4096_optimal_found": 0.6343255888615538,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999999999999248,
+          "p_optimum_found": 0.6343255888615538,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 230.74331381906896,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 60.33161829999881,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.8544921875,
+          "optimal_hit_rate": 0.0006103515625,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.007350636816510643,
+          "exact_p_optimal": 0.00024557822172480414,
+          "p4096_any_valid": 0.9999999999999248,
+          "p4096_optimal_found": 0.6343255888615538,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s08",
+        "seed": 8,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.005137782448029938,
+        "exact_p_optimal": 0.00019565870703278454,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999999993129427,
+        "p4096_optimal_found": 0.5513429432217616,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999999993129427,
+          "p_optimum_found": 0.5513429432217616,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 231.46406400031896,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 58.52718289999757,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.439453125,
+          "optimal_hit_rate": 0.0,
+          "found_optimum": false,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.005223072958163651,
+          "exact_p_optimal": 0.0001986933620189899,
+          "p4096_any_valid": 0.9999999995164046,
+          "p4096_optimal_found": 0.55688629641697,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      },
+      {
+        "run_id": "B_I1_ADAM_aer_p2_s09",
+        "seed": 9,
+        "status": "completed",
+        "completed": true,
+        "finite": true,
+        "meets_reliability": true,
+        "point": "returned",
+        "exact_p_valid": 0.00310975515704174,
+        "exact_p_optimal": 0.00022307358320434808,
+        "num_optimal_tours": 1,
+        "p4096_any_valid": 0.9999971190879244,
+        "p4096_optimal_found": 0.5990070064122938,
+        "benchmark_stored_4096": {
+          "p_any_valid": 0.9999971190879244,
+          "p_optimum_found": 0.5990070064122938,
+          "note": "computed by the benchmark at the returned point as 1 - exp(S log1p(-p)); cross-check only"
+        },
+        "returned_energy": 457.41320209117663,
+        "returned_energy_source": "recorded",
+        "circuit_executions": 1000,
+        "objective_evaluations": 1000,
+        "budget": 1000,
+        "termination": "max_evaluations",
+        "optimizer_runtime_s": 58.16423929999837,
+        "actual_8192_shot_sample": {
+          "shots": 8192,
+          "at": "returned",
+          "valid_rate_percent": 0.35400390625,
+          "optimal_hit_rate": 0.0003662109375,
+          "found_optimum": true,
+          "note": "actual sampled counts of the benchmark run at the returned point (8,192 shots), not a 4,096-shot measurement"
+        },
+        "reference_best_candidate": {
+          "point": "best_candidate",
+          "exact_p_valid": 0.00306210171904647,
+          "exact_p_optimal": 0.0002197236602678375,
+          "p4096_any_valid": 0.9999964960194538,
+          "p4096_optimal_found": 0.5934657108031447,
+          "note": "the benchmark's primary point; transparency only, never used for the deployment decision"
+        }
+      }
+    ]
+  },
+  "summary": {
+    "COBYLA": {
+      "runs": 10,
+      "completed": 10,
+      "all_completed": true,
+      "all_metrics_finite": true,
+      "seeds_meeting_reliability": 9,
+      "seeds_failing_reliability": [
+        5
+      ],
+      "eligible": true,
+      "p4096_any_valid": {
+        "min": 0.663905958822459,
+        "median": 1.0
+      },
+      "p4096_optimal_found": {
+        "mean": 0.5996952126895838,
+        "median": 0.6920976045758556,
+        "worst": 0.0286968233964288,
+        "best": 0.9864963303774698
+      },
+      "optimizer_runtime_s": {
+        "median": 21.290255250001792,
+        "min": 8.91184770000109,
+        "max": 122.17085049999878,
+        "stdev": 45.23522238495169
+      },
+      "circuit_executions": {
+        "median": 182.5,
+        "min": 77.0,
+        "max": 1000.0,
+        "stdev": 370.95843432923857
+      },
+      "terminations": {
+        "converged": 8,
+        "max_evaluations": 2
+      }
+    },
+    "SPSA": {
+      "runs": 10,
+      "completed": 10,
+      "all_completed": true,
+      "all_metrics_finite": true,
+      "seeds_meeting_reliability": 5,
+      "seeds_failing_reliability": [
+        0,
+        2,
+        5,
+        6,
+        9
+      ],
+      "eligible": false,
+      "p4096_any_valid": {
+        "min": 0.14787359595108557,
+        "median": 0.882951646641731
+      },
+      "p4096_optimal_found": {
+        "mean": 0.32254226679935966,
+        "median": 0.21368175168931886,
+        "worst": 0.0001423047643898416,
+        "best": 0.9587800839588847
+      },
+      "optimizer_runtime_s": {
+        "median": 90.61436390000017,
+        "min": 88.25885890000063,
+        "max": 92.5305816,
+        "stdev": 1.4072064285517534
+      },
+      "circuit_executions": {
+        "median": 998.0,
+        "min": 998.0,
+        "max": 998.0,
+        "stdev": 0.0
+      },
+      "terminations": {
+        "max_evaluations": 10
+      }
+    },
+    "ADAM": {
+      "runs": 10,
+      "completed": 10,
+      "all_completed": true,
+      "all_metrics_finite": true,
+      "seeds_meeting_reliability": 10,
+      "seeds_failing_reliability": [],
+      "eligible": true,
+      "p4096_any_valid": {
+        "min": 0.9999738207783269,
+        "median": 0.9999999996223753
+      },
+      "p4096_optimal_found": {
+        "mean": 0.6597513838863738,
+        "median": 0.6220677734179354,
+        "worst": 0.25008534160091733,
+        "best": 0.9997965222421172
+      },
+      "optimizer_runtime_s": {
+        "median": 59.45149744999799,
+        "min": 55.7790101999999,
+        "max": 70.90405520000058,
+        "stdev": 5.159096864683806
+      },
+      "circuit_executions": {
+        "median": 1000.0,
+        "min": 1000.0,
+        "max": 1000.0,
+        "stdev": 0.0
+      },
+      "terminations": {
+        "max_evaluations": 10
+      }
+    }
+  },
+  "decision": {
+    "status": "selected",
+    "eligible": [
+      "COBYLA",
+      "ADAM"
+    ],
+    "selected": "ADAM",
+    "ranking_of_eligible": [
+      {
+        "optimizer": "ADAM",
+        "quality_leads": [
+          "mean",
+          "worst"
+        ]
+      },
+      {
+        "optimizer": "COBYLA",
+        "quality_leads": [
+          "median"
+        ]
+      }
+    ],
+    "practical_ranking_all": [
+      {
+        "optimizer": "ADAM",
+        "quality_leads": [
+          "mean",
+          "worst"
+        ]
+      },
+      {
+        "optimizer": "COBYLA",
+        "quality_leads": [
+          "median"
+        ]
+      },
+      {
+        "optimizer": "SPSA",
+        "quality_leads": []
+      }
+    ],
+    "strongest_engineering_candidate": "ADAM"
+  },
+  "deployment": {
+    "selected_optimizer": "ADAM",
+    "status": "selected",
+    "configuration": {
+      "optimizer": "ADAM",
+      "optimizer_settings": {
+        "name": "ADAM",
+        "maxiter": 100000,
+        "learning_rate": 0.05,
+        "beta1": 0.9,
+        "beta2": 0.999,
+        "epsilon": 1e-08,
+        "tol": 1e-06,
+        "gradient": "finite_difference",
+        "finite_difference_step": 0.0001
+      },
+      "gradient": "finite_difference",
+      "gradient_scheme": "central differences of the energy (atsp.qaoa.gradients.finite_difference_gradient), 2P objective evaluations per gradient",
+      "simulator": "aer",
+      "simulator_method": "qiskit_aer EstimatorV2 / SamplerV2, statevector method, estimator precision 0 (exact expectation values, noise-free)",
+      "p": 2,
+      "measurement_shots": 4096,
+      "circuit_execution_budget": 1000,
+      "budget_unit": "one exact expectation value of one circuit at one parameter point: objective evaluations (incl. SPSA and finite-difference points) plus parameter-shift circuits; enforced by atsp.qaoa.optimizers.ObjectiveEvaluator",
+      "restarts": 1,
+      "initialization": "random",
+      "measurement_point": "returned",
+      "note": "the budget (circuit executions charged during optimization) and the measurement shots (one final sampling, not charged) are separate quantities. The optimizer settings are those of the benchmark runs; their maxiter is set high so that the circuit-execution budget is what stops the run."
+    },
+    "note": "None when no optimizer meets the reliability condition; the strongest engineering candidate is then NOT a deployment selection."
+  },
+  "cross_check": {
+    "max_abs_difference_vs_benchmark_stored_4096": 5.551115123125783e-17,
+    "tolerance": 1e-12,
+    "agrees": true
+  },
+  "application": {
+    "optimizer": "ADAM",
+    "gradient": "finite_difference",
+    "gradient_scheme": "central differences of the energy, step h = 1e-4 (2P evaluations)",
+    "simulator": "aer",
+    "p": 2,
+    "measurement_shots": 4096,
+    "circuit_execution_budget": 1000,
+    "restarts": 1,
+    "measurement_point": "returned",
+    "role": "proposed deployment candidate; compared with the selection, never used to decide it",
+    "matches_selection": true,
+    "grover_measurement_shots": 4096
+  },
+  "rationale": [
+    "COBYLA (at the returned point): P_4096(any valid) >= 0.99 in 9/10 seeds (eligible); P_4096(optimal found) mean 0.5997, median 0.6921, worst 0.0287; median optimizer runtime 21.2903 s, median circuit executions 182.5.",
+    "SPSA (at the returned point): P_4096(any valid) >= 0.99 in 5/10 seeds (not eligible); P_4096(optimal found) mean 0.3225, median 0.2137, worst 0.0001; median optimizer runtime 90.6144 s, median circuit executions 998.0.",
+    "ADAM (at the returned point): P_4096(any valid) >= 0.99 in 10/10 seeds (eligible); P_4096(optimal found) mean 0.6598, median 0.6221, worst 0.2501; median optimizer runtime 59.4515 s, median circuit executions 1000.0.",
+    "Selected ADAM: eligible, and leads on mean, worst among the eligible optimizers (step 4).",
+    "Descriptive comparison of 10 seeds per optimizer; no statistical test was run and no statistical superiority is claimed."
+  ],
+  "limitations": [
+    "One instance only (I1, five Phnom Penh locations, 16 qubits): the findings do not establish behaviour on other matrices, other numbers of locations or other road networks.",
+    "The 4,096-shot probabilities are calculated from exact statevector probabilities (noise-free simulation); real hardware or a different shot count would give different values, and a single 4,096-shot run is one random draw from these probabilities.",
+    "Ten seeds per optimizer; the comparison is descriptive and the step-4 aggregation was chosen after the data existed. Even 10 of 10 seeds meeting the reliability condition is consistent (95 % Clopper-Pearson) with a true per-run rate as low as about 0.69.",
+    "The deployment rule (4,096 shots) is less strict than the benchmark's pre-registered 1,024-shot research rule; the research conclusion (no eligible optimizer) is unchanged.",
+    "The decision is made at the optimizer's returned point because the application samples there; the benchmark's primary comparison point (best candidate) is shown for transparency only.",
+    "The 1,000-execution budget and the optimizer settings are those of the benchmark runs. The application reproduces them only if its optimizer configuration matches (for Adam: finite-difference gradient and a step limit high enough that the budget stops the run).",
+    "Optimizers were run with untuned default settings and one start per seed; a different learning rate, start or budget could change the ranking.",
+    "Runtimes are wall-clock times of the benchmark machine's simulator, not quantum hardware time; Adam evaluates its finite-difference probes in batched estimator calls, which favours it in wall clock over one-point-at-a-time COBYLA calls.",
+    "The application's matrices change with the user's locations; the deployment choice is transferred to them without evidence that it remains the best choice."
+  ]
+}

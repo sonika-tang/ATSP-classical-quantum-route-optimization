@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client.js';
 import { bruteResult, capabilities, matrix, places, qaoaResult, run } from '../test/fixtures.js';
 import { AppStateProvider, useAppState } from './AppState.jsx';
+import { GROVER_DEFAULTS } from './appReducer.js';
 import { buildRunConfig, currentMatrix, currentResults, resultsForMatrix } from './selectors.js';
 
 function fakeApi(overrides = {}) {
@@ -48,7 +49,7 @@ describe('end-to-end state flow (fake API)', () => {
     const [matrixId, algorithms, config] = api.createRun.mock.calls[0];
     expect(matrixId).toBe('mx_abc');
     expect(algorithms).toEqual(['brute_force', 'qaoa']);
-    expect(config.qaoa).toMatchObject({ p: 1, penalty: { mode: 'suggested' } });
+    expect(config.qaoa).toMatchObject({ p: 2, restarts: 1, maxiter: 1000, shots: 4096, penalty: { mode: 'suggested' } });
     // optimizer / simulator / initialization are fixed by the backend and never sent
     expect(config.qaoa).not.toHaveProperty('optimizer');
     expect(config.qaoa).not.toHaveProperty('simulator');
@@ -153,5 +154,51 @@ describe('selectors', () => {
       grover: { thresholdKm: '', iterations: '', shots: 1024, seed: '' },
     });
     expect(Object.keys(config.qaoa).sort()).toEqual(['maxiter', 'p', 'penalty', 'restarts', 'seed', 'shots']);
+  });
+});
+
+describe('Grover run configuration', () => {
+  const qaoa = { p: 1, restarts: 1, maxiter: 500, shots: 1024, seed: '', penaltyMode: 'suggested', penaltyValue: '' };
+  const grover = (patch) => buildRunConfig({ qaoa, grover: { ...GROVER_DEFAULTS, ...patch } }).grover;
+
+  it('defaults to 4,096 shots, automatic K and automatic iterations', () => {
+    expect(GROVER_DEFAULTS.shots).toBe(4096);
+    expect(GROVER_DEFAULTS.iterationsMode).toBe('auto');
+    expect(grover({})).toEqual({ threshold_km: null, iterations: null, shots: 4096, seed: null });
+  });
+
+  it('sends exactly the backend GroverConfig fields', () => {
+    expect(Object.keys(grover({ thresholdKm: '35', iterationsMode: 'manual', iterations: '2', seed: '3' })).sort()).toEqual([
+      'iterations',
+      'seed',
+      'shots',
+      'threshold_km',
+    ]);
+  });
+
+  it('sends manual iterations only in manual mode', () => {
+    expect(grover({ iterationsMode: 'manual', iterations: '2' }).iterations).toBe(2);
+    expect(grover({ iterationsMode: 'manual', iterations: '0' }).iterations).toBe(0);
+    expect(grover({ iterationsMode: 'auto', iterations: '5' }).iterations).toBeNull();
+    expect(grover({ iterationsMode: 'manual', iterations: '' }).iterations).toBeNull();
+  });
+
+  it('treats a blank threshold and seed as null and numbers as numbers', () => {
+    expect(grover({ thresholdKm: '' }).threshold_km).toBeNull();
+    expect(grover({ thresholdKm: '34.25' }).threshold_km).toBe(34.25);
+    expect(grover({ seed: '' }).seed).toBeNull();
+    expect(grover({ seed: '0' }).seed).toBe(0);
+    expect(grover({ seed: '42' }).seed).toBe(42);
+    expect(grover({ shots: '2048' }).shots).toBe(2048);
+  });
+
+  it('starts from the Grover defaults and sends them with a Grover run', async () => {
+    const { api, result } = setup();
+    expect(result.current.state.config.grover).toEqual(GROVER_DEFAULTS);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['grover']));
+    const [, algorithms, config] = api.createRun.mock.calls[0];
+    expect(algorithms).toEqual(['grover']);
+    expect(config.grover).toEqual({ threshold_km: null, iterations: null, shots: 4096, seed: null });
   });
 });

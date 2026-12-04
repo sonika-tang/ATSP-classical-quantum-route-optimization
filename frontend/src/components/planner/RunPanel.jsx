@@ -1,6 +1,7 @@
 import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
 import { useAppState } from '../../state/AppState.jsx';
 import { activeRun, algorithmAvailable, currentMatrix, runsInOrder } from '../../state/selectors.js';
+import GroverSettings from './GroverSettings.jsx';
 import QaoaSettings from './QaoaSettings.jsx';
 
 const STEP_ICON = { queued: '○', running: null, succeeded: '✓', failed: '✕' };
@@ -72,6 +73,7 @@ export default function RunPanel() {
         <p className="hint">Exact: checks all 24 tours. No parameters.</p>
       )}
       {selected === 'qaoa' && <QaoaSettings disabled={Boolean(running)} />}
+      {selected === 'grover' && <GroverSettings disabled={Boolean(running)} />}
       {grover && !grover.available && (
         <p className="hint" title={grover.reason}>
           Grover&apos;s algorithm is not available in this backend version yet, so it is skipped.

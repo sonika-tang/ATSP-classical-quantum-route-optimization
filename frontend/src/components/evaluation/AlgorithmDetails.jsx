@@ -1,4 +1,5 @@
-import { km, num, pct, routeNames, seconds, time } from '../../lib/format.js';
+import { groverSimulator, thresholdSource } from '../../lib/evaluation.js';
+import { isNum, km, num, pct, routeNames, seconds, time } from '../../lib/format.js';
 import { describeOptimizer } from '../../lib/optimizerOptions.js';
 import { MatrixTable } from '../planner/MatrixPanel.jsx';
 
@@ -181,28 +182,140 @@ function Qaoa({ entry, matrix }) {
   );
 }
 
+/** What the default Grover configuration does classically and what the oracle receives. */
+export function GroverPreprocessingNote({ result }) {
+  const pre = result?.classical_preprocessing;
+  return (
+    <div className="small" aria-label="Grover classical preprocessing">
+      <p>
+        <b>Classical preprocessing.</b> Brute force evaluates
+        {isNum(pre?.tours_evaluated) ? ` all ${pre.tours_evaluated}` : ' the'} tours before the circuit is built. It sets the
+        default threshold K (the shortest tour) and counts the marked tours (distance ≤ K), which fixes the automatic number
+        of Grover iterations and the theoretical success probability.
+      </p>
+      <p style={{ marginTop: 6 }}>
+        The Grover oracle itself receives only the distance matrix and K: it adds each tour&apos;s road distances inside the
+        circuit and marks the valid tours with distance ≤ K. Grover searches the valid-tour states only. With the default K
+        the answer is already known classically, so this demonstrates amplitude amplification; it does not show Grover
+        independently discovering the optimum.
+      </p>
+    </div>
+  );
+}
+
 function Grover({ entry, matrix, capability }) {
   if (!entry) {
     return <p className="small mut">{capability?.available === false ? capability.reason : 'Not run on this matrix.'}</p>;
   }
   const r = entry.result;
+  const ran = isNum(r.iterations);
+  const pre = r.classical_preprocessing ?? {};
+  const t = r.timing ?? {};
   return (
-    <table className="data">
-      <tbody>
-        <Row label="Most measured tour">{r.route ? routeNames(r.route, matrix, { short: true }) : 'None'}</Row>
-        <Row label="Distance">{km(r.distance_km) ?? '—'}</Row>
-        <Row label="Threshold K">
-          {km(r.threshold_km)} ({r.threshold_source}); {r.marked_tours} of {r.total_tours} tours ≤ K
-        </Row>
-        <Row label="Success probability">
-          measured {pct(r.success_probability_percent)}, theory {pct(r.theory_success_percent)} after {r.iterations} iterations
-        </Row>
-        <Row label="Circuit">
-          {r.qubits} qubits, depth {r.circuit_depth}, {r.gate_count} gates
-        </Row>
-        <Row label="Oracle">{r.oracle_note}</Row>
-      </tbody>
-    </table>
+    <>
+      <table className="data">
+        <tbody>
+          <Row label="Most measured tour">
+            {r.route ? routeNames(r.route, matrix, { short: true }) : 'None'}
+            {r.route_source && <div className="fh">{r.route_source} Not an exact classical result.</div>}
+          </Row>
+          <Row label="Distance">
+            {km(r.distance_km) ?? '—'}
+            {r.meets_threshold != null && <div className="fh">{r.meets_threshold ? 'Meets K (≤ K)' : 'Above K'}</div>}
+          </Row>
+          <Row label="Gap to optimum">
+            {isNum(r.optimality_gap_percent) ? pct(r.optimality_gap_percent, 2) : '—'}
+            {isNum(r.reference_optimum_km) && <div className="fh">Optimum {km(r.reference_optimum_km, 3)} (brute-force preprocessing)</div>}
+          </Row>
+          <Row label="Threshold K">
+            {km(r.threshold_km, 3) ?? '—'} ({thresholdSource(r)})
+            {r.threshold_rule && <div className="fh">{r.threshold_rule}</div>}
+          </Row>
+          <Row label="Marked tours">
+            {r.marked_tours} of {r.total_tours} valid tours have distance ≤ K
+          </Row>
+          <Row label="Search">
+            {r.search_space === 'valid_tours' ? 'Valid tours only' : r.search_space} · oracle <code>{r.oracle}</code>
+          </Row>
+          {ran ? (
+            <>
+              <Row label="Grover iterations">
+                {r.iterations} ({r.iterations_source}) · {r.oracle_calls_per_shot} oracle call{r.oracle_calls_per_shot === 1 ? '' : 's'} per
+                shot
+              </Row>
+              <Row label="Success probability (≤ K)">
+                measured {pct(r.success_probability_percent)} · theory {pct(r.theory_success_percent)}
+              </Row>
+              <Row label="Valid measurements">
+                {pct(r.valid_rate_percent)} ({isNum(r.valid_shots) ? r.valid_shots.toLocaleString() : '—'} of{' '}
+                {r.shots.toLocaleString()} shots)
+              </Row>
+              <Row label="Simulator">
+                {groverSimulator(r) ?? '—'}
+                <div className="fh">
+                  {r.shots.toLocaleString()} shots · seed {r.seed} ({r.seed_source})
+                </div>
+              </Row>
+              <Row label="Circuit">
+                {r.route_qubits} route qubits, {r.qubits} qubits in total · depth {r.circuit_depth} · {r.gate_count} gates (
+                {r.cx_count} CX)
+                {r.resources_note && <div className="fh">{r.resources_note}</div>}
+              </Row>
+            </>
+          ) : (
+            <Row label="Circuit">{r.timing_note ?? 'No circuit was run.'}</Row>
+          )}
+          <Row label="Execution time">
+            {seconds(r.execution_time_s)}
+            {ran && (
+              <div className="fh">
+                preprocessing {seconds(t.preprocessing_s)} · circuit build {seconds(t.circuit_build_s)} · simulation{' '}
+                {seconds(t.simulation_s)} · resource count {seconds(t.resources_s)} (not included)
+              </div>
+            )}
+          </Row>
+          <Row label="Classical preprocessing">
+            {pre.method ?? 'brute force'}
+            {isNum(pre.seconds) && ` · ${seconds(pre.seconds)}`}
+            {pre.used_for?.length > 0 && <div className="fh">Used for: {pre.used_for.join('; ')}.</div>}
+          </Row>
+        </tbody>
+      </table>
+      <div style={{ marginTop: 12 }}>
+        <GroverPreprocessingNote result={r} />
+      </div>
+      {r.top_tours?.length > 0 && (
+        <>
+          <h3>Most frequent measured tours</h3>
+          <div className="scroll">
+            <table className="data stack">
+              <thead>
+                <tr>
+                  <th>Tour</th>
+                  <th className="n">Count</th>
+                  <th className="n">km</th>
+                  <th>≤ K</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.top_tours.map((tour) => (
+                  <tr key={tour.route.join('-')}>
+                    <td data-label="Tour">{routeNames(tour.route, matrix, { short: true })}</td>
+                    <td className="n tnum" data-label="Count">
+                      {tour.count}
+                    </td>
+                    <td className="n tnum" data-label="km">
+                      {tour.distance_km.toFixed(3)}
+                    </td>
+                    <td data-label="≤ K">{tour.meets_threshold ? 'yes' : 'no'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -257,7 +370,8 @@ export default function AlgorithmDetails({ results, matrix, capabilities }) {
           <p style={{ marginTop: 8 }}>
             Brute Force checks all 24 tours and is exact. QAOA minimizes a penalized QUBO energy on a simulated 16-qubit circuit
             and reports the best valid tour it measured; it is not guaranteed to find the optimum. Grover answers a threshold
-            question (is there a tour ≤ K?). Every answer is checked against the matrix. With 24 tours this instance is trivial
+            question (is there a tour ≤ K?) over the valid tours; by default K is the shortest tour, found classically by brute
+            force, and its oracle receives only the matrix and K. Every answer is checked against the matrix. With 24 tours this instance is trivial
             classically, so no quantum advantage is claimed.
           </p>
         </div>
