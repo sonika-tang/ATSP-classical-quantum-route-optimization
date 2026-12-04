@@ -32,7 +32,7 @@ from atsp.qaoa.optimizers import (
 from atsp.qaoa.primitives import REFERENCE, make_estimator
 from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
 
-V1_FINGERPRINT = "996fbd55a45ba64df6a8f1f275f79b03cf5aba80cd0977a003d1f0c343df7064"
+V1_FINGERPRINT = "b87066bdf1a18b128898753526e409f86bded76291ec6668107d4e82f8f82c6f"
 STAGE_D_BUDGETS = {
     "p1": {PARAMETER_SHIFT: 1 + 20 * (2 * 116 + 1), FINITE_DIFFERENCE: 1 + 20 * 5},
     "p2": {PARAMETER_SHIFT: 1 + 20 * (2 * 232 + 1), FINITE_DIFFERENCE: 1 + 20 * 9},

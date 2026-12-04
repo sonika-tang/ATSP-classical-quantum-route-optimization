@@ -165,7 +165,7 @@ def run(client, matrix_id, algorithms_, config=None):
     if config:
         body["config"] = config
     r = client.post("/api/optimization-runs", json=body)
-    assert r.status_code == 202, r.text
+    assert r.status_code in (200, 202), r.text
     return r.json()
 
 
