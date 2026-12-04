@@ -1,21 +1,18 @@
 """Tests for atsp.grover: encoding round-trips, the oracle marks exactly the tours with cost <= K,
 and the diffuser equals 2|s><s| - I."""
 
-
 """Tests for Grover tour encoding and decoding."""
 
 from itertools import permutations
 
-import pytest
 import numpy as np
-from qiskit.quantum_info import Operator
-
+import pytest
 from qiskit import QuantumCircuit
-from qiskit.quantum_info import Statevector
+from qiskit.quantum_info import Operator, Statevector
 
 from atsp.core import PHNOM_PENH_MATRIX_PATH, TOY_MATRIX_PATH, load_matrix
-from atsp.grover.encoding import encode_tour, decode_tour
 from atsp.grover.diffuser import diffuser
+from atsp.grover.encoding import decode_tour, encode_tour
 from atsp.grover.oracle import good_tours, lookup_oracle
 from atsp.grover.solver import (
     found_tours,
@@ -63,6 +60,7 @@ def test_encode_decode_round_trip():
     tour = (3, 1, 2)
     assert decode_tour(encode_tour(tour, 4), 4) == tour
 
+
 def test_all_toy_routes_round_trip():
     for route in permutations((1, 2, 3)):
         encoded = encode_tour(route, 4)
@@ -82,19 +80,17 @@ def test_diffuser_real_qubits():
 
     assert circuit.num_qubits == 8
 
+
 def test_diffuser_matrix():
     num_qubits = 3
     circuit = diffuser(num_qubits)
 
     actual_matrix = Operator(circuit).data
 
-    size = 2 ** num_qubits
+    size = 2**num_qubits
     uniform_state = np.ones(size) / np.sqrt(size)
 
-    expected_matrix = (
-        2 * np.outer(uniform_state, uniform_state)
-        - np.eye(size)
-    )
+    expected_matrix = 2 * np.outer(uniform_state, uniform_state) - np.eye(size)
 
     assert np.allclose(actual_matrix, expected_matrix)
 
@@ -105,14 +101,18 @@ def marked_labels(oracle, num_qubits):
     circuit.h(range(num_qubits))
     circuit.compose(oracle, inplace=True)
     amplitudes = Statevector(circuit).data
-    return {format(i, f"0{num_qubits}b") for i, a in enumerate(amplitudes) if a.real < 0}
+    return {
+        format(i, f"0{num_qubits}b") for i, a in enumerate(amplitudes) if a.real < 0
+    }
 
 
 def test_good_tours_toy():
     assert good_tours(TOY, 13) == [(1, 2, 3), (3, 2, 1)]
 
 
-@pytest.mark.parametrize("K, expected", [(10, 1), (13, 2), (15, 3)])  # data/README.md thresholds
+@pytest.mark.parametrize(
+    "K, expected", [(10, 1), (13, 2), (15, 3)]
+)  # data/README.md thresholds
 def test_lookup_oracle_marks_exactly_the_good_toy_tours(K, expected):
     good = good_tours(TOY, K)
     assert len(good) == expected
@@ -134,6 +134,8 @@ def test_optimal_iterations():
 
 def test_grover_finds_a_good_toy_tour():
     good = good_tours(TOY, 13)
-    counts = run_circuit(grover_circuit(lookup_oracle(good, 4), 6, 4), shots=2000, seed=1)
+    counts = run_circuit(
+        grover_circuit(lookup_oracle(good, 4), 6, 4), shots=2000, seed=1
+    )
     assert success_probability(counts, good, 4) > 0.95
     assert next(iter(found_tours(counts, 4))) in good

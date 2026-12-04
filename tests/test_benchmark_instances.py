@@ -10,7 +10,7 @@ import pytest
 
 from atsp import data_fetch
 from atsp.bruteforce import solve_brute_force
-from atsp.core import PHNOM_PENH_MATRIX_PATH, PHNOM_PENH_META_PATH, load_matrix
+from atsp.core import PHNOM_PENH_MATRIX_PATH, PHNOM_PENH_META_PATH
 from atsp.experiments import benchmark_instances as reg
 
 needs_i1 = pytest.mark.skipif(

@@ -192,7 +192,9 @@ def test_injected_estimator_is_labelled_custom_and_the_sampler_is_built():
     estimator = PlainEstimator()
     primitives = resolve_primitives(estimator=estimator, seed=9, shots=16)
     assert primitives.estimator is estimator
-    assert isinstance(primitives.sampler, AerSampler)  # built from the default simulator
+    assert isinstance(
+        primitives.sampler, AerSampler
+    )  # built from the default simulator
     assert primitives.sampler_seed == 9 and primitives.sampler.seed == 9
     assert primitives.injected_estimator and not primitives.injected_sampler
     assert primitives.label == CUSTOM and primitives.mode is None

@@ -212,8 +212,16 @@ def test_health_and_capabilities(client):
     for removed in ("optimizer", "simulator", "initialization", "gradient"):
         assert removed not in qaoa["parameters"]
     assert qaoa["parameters"]["p"] == {"default": 2, "minimum": 1, "maximum": 4}
-    assert qaoa["parameters"]["shots"] == {"default": 4096, "minimum": 16, "maximum": 20000}
-    assert qaoa["parameters"]["maxiter"] == {"default": 1000, "minimum": 6, "maximum": 5000}
+    assert qaoa["parameters"]["shots"] == {
+        "default": 4096,
+        "minimum": 16,
+        "maximum": 20000,
+    }
+    assert qaoa["parameters"]["maxiter"] == {
+        "default": 1000,
+        "minimum": 6,
+        "maximum": 5000,
+    }
     assert qaoa["parameters"]["restarts"]["default"] == 1
     grover = caps["algorithms"]["grover"]
     assert grover["available"] is True and grover["reason"] is None
@@ -240,7 +248,9 @@ def test_application_profile_matches_the_deployment_selection():
     assert record["decision"]["status"] == record["deployment"]["status"] == "selected"
     assert record["cross_check"]["agrees"] is True
     deployed = record["deployment"]["configuration"]
-    assert record["deployment"]["selected_optimizer"] == qaoa_profile.OPTIMIZER == "ADAM"
+    assert (
+        record["deployment"]["selected_optimizer"] == qaoa_profile.OPTIMIZER == "ADAM"
+    )
     assert deployed["optimizer"] == qaoa_profile.OPTIMIZER
     assert deployed["optimizer_settings"] == qaoa_profile.optimizer_config().to_dict()
     assert deployed["gradient"] == qaoa_profile.GRADIENT == "finite_difference"
@@ -272,7 +282,12 @@ def test_application_profile_matches_the_deployment_selection():
 
 def test_qaoa_config_defaults_are_the_deployment_profile():
     config = QaoaConfig()
-    assert (config.p, config.shots, config.maxiter, config.restarts) == (2, 4096, 1000, 1)
+    assert (config.p, config.shots, config.maxiter, config.restarts) == (
+        2,
+        4096,
+        1000,
+        1,
+    )
     assert config.seed is None and config.penalty.mode == "suggested"
     settings = qaoa_profile.optimizer_config()
     # the API budget and Adam's step limit are different numbers with different meanings
@@ -618,7 +633,9 @@ def test_selected_configuration_runs_through_the_api(client):
     assert opt["config"] == qaoa_profile.optimizer_config().to_dict()
     assert opt["config"]["maxiter"] == 100_000  # Adam's step limit is not the budget
     assert opt["uses_gradient"] and opt["gradient_kind"] == "finite_difference"
-    assert opt["gradient_circuit_executions"] == 0  # finite differences: no shift circuits
+    assert (
+        opt["gradient_circuit_executions"] == 0
+    )  # finite differences: no shift circuits
     assert opt["initialization"] == qaoa_profile.INITIALIZATION
     assert opt["circuit_executions"] <= opt["evaluation_budget"] == budget
     assert opt["termination"] and opt["message"]
@@ -1061,7 +1078,7 @@ def test_compare_brute_force_and_grover_with_the_real_circuit(client):
     matrix = np.array(data["distances_km"])
     brute = result["steps"]["brute_force"]["result"]
     alone = algorithms.run_brute_force(matrix)
-    strip = lambda r: {k: v for k, v in r.items() if k != "execution_time_s"}  # noqa: E731
+    strip = lambda r: {k: v for k, v in r.items() if k != "execution_time_s"}
     assert strip(brute) == strip(alone)
 
     grover = result["steps"]["grover"]["result"]

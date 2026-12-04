@@ -62,10 +62,16 @@ SIMULATORS = (AER, REFERENCE)
 DEFAULT_SIMULATOR = AER
 CUSTOM = "custom"  # metadata label when the caller injected a primitive
 AER_METHOD = "statevector"  # Aer simulation method (exact, noise-free)
-REFERENCE_METHOD = "qiskit.quantum_info.Statevector"  # what the reference primitives use
+REFERENCE_METHOD = (
+    "qiskit.quantum_info.Statevector"  # what the reference primitives use
+)
 SIMULATION_METHODS = {AER: AER_METHOD, REFERENCE: REFERENCE_METHOD}
-IDEAL = "ideal_statevector"  # simulation mode of both named simulators: exact, noise-free
-EXACT_PRECISION = 0.0  # estimator precision: 0 = exact expectation values, no shot noise
+IDEAL = (
+    "ideal_statevector"  # simulation mode of both named simulators: exact, noise-free
+)
+EXACT_PRECISION = (
+    0.0  # estimator precision: 0 = exact expectation values, no shot noise
+)
 
 
 def check_simulator(simulator: str) -> str:
@@ -201,7 +207,9 @@ class SimulatorPrimitives:
     name: str  # AER or REFERENCE
     estimator: BaseEstimatorV2
     sampler: BaseSamplerV2
-    sampler_seed: int | None  # the seed this package gave the sampler (None if injected)
+    sampler_seed: (
+        int | None
+    )  # the seed this package gave the sampler (None if injected)
     shots: int | None = None
     injected_estimator: bool = False
     injected_sampler: bool = False

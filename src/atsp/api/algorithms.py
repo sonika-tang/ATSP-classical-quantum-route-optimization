@@ -357,8 +357,10 @@ def run_grover_adapter(matrix: np.ndarray, config: GroverConfig) -> dict:
                 if threshold_source == "auto"
                 else []
             ),
-            "the number of marked tours M (for the automatic iteration count and the theory "
-            "success)",
+            (
+                "the number of marked tours M (for the automatic iteration count and the theory "
+                "success)"
+            ),
             "the optimality gap and the success check of the measured tours",
         ],
         "oracle_input": "the oracle circuit receives only the distance matrix and K, never "

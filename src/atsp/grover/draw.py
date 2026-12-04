@@ -14,7 +14,9 @@ from atsp.grover.solver import threshold, threshold_search
 def inside(oracle: QuantumCircuit, box: str, **wires: int) -> QuantumCircuit:
     """The gates inside one box of the oracle, with named wires."""
     gate = next(step.operation for step in oracle.data if step.operation.name == box)
-    circuit = QuantumCircuit(*(QuantumRegister(size, name) for name, size in wires.items()))
+    circuit = QuantumCircuit(
+        *(QuantumRegister(size, name) for name, size in wires.items())
+    )
     return circuit.compose(gate.definition)
 
 
@@ -26,7 +28,9 @@ def circuits() -> dict[str, QuantumCircuit]:
     cost = oracle.qregs[1].size
     return {
         "oracle": oracle,
-        "oracle_city_check": inside(oracle, "each city once?", route=8, flag=4, valid=1),
+        "oracle_city_check": inside(
+            oracle, "each city once?", route=8, flag=4, valid=1
+        ),
         "oracle_road": inside(oracle, "+ d(s1,s2)", stop1=2, stop2=2, cost=cost),
         "grover": threshold_search(matrix, K)[0],
     }
@@ -36,9 +40,13 @@ def main() -> None:
     folder = RESULTS_DIR / "circuits"
     folder.mkdir(exist_ok=True)
     for name, circuit in circuits().items():
-        print(f"\n{name}: {circuit.num_qubits} qubits\n{circuit.draw('text', fold=250)}")
+        print(
+            f"\n{name}: {circuit.num_qubits} qubits\n{circuit.draw('text', fold=250)}"
+        )
         try:
-            circuit.draw("mpl", fold=-1, scale=0.8, filename=folder / f"real_{name}.png")
+            circuit.draw(
+                "mpl", fold=-1, scale=0.8, filename=folder / f"real_{name}.png"
+            )
         except ImportError as error:
             print("No image:", error)
 

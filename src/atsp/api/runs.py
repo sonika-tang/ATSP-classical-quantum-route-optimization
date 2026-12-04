@@ -76,7 +76,9 @@ class RunManager:
         self._runs: dict[str, RunRecord] = {}
         self._lock = threading.Lock()
 
-    def submit(self, snapshot: MatrixSnapshot, request: RunRequest, sync: bool = False) -> RunRecord:
+    def submit(
+        self, snapshot: MatrixSnapshot, request: RunRequest, sync: bool = False
+    ) -> RunRecord:
         matrix = snapshot.matrix()  # raises 409 for an incomplete matrix
         record = RunRecord(
             id=f"run_{uuid.uuid4().hex[:12]}",

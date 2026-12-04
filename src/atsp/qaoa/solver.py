@@ -388,11 +388,15 @@ def run_qaoa(
     check_matrix(matrix)
     clock = time.perf_counter()
     hamiltonian = build_cost_hamiltonian_model(matrix, penalty_weight)
-    cost_op = hamiltonian.operator  # unscaled, offset included; = build_cost_hamiltonian
+    cost_op = (
+        hamiltonian.operator
+    )  # unscaled, offset included; = build_cost_hamiltonian
     layers: list[LayerwiseStep] = []
     timings: dict[str, float | None] = {}
     if initialization == LAYERWISE_INIT:
-        timings["build_s"] = None  # each depth's circuit is built inside the optimization
+        timings["build_s"] = (
+            None  # each depth's circuit is built inside the optimization
+        )
         clock = time.perf_counter()
         layers = optimize_layerwise(
             hamiltonian,

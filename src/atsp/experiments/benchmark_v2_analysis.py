@@ -441,7 +441,7 @@ def descriptive(records, p: int, simulator: str = AER, point=PRIMARY_POINT) -> d
     """Secondary descriptive metrics per optimizer (Stage B, one depth and simulator)."""
     runs = {o: completed(stage_b(records, p, simulator, o)) for o in OPTIMIZERS}
     seeds = sorted(
-        set.intersection(*(set(r["seed"] for r in runs[o]) for o in OPTIMIZERS))
+        set.intersection(*({r["seed"] for r in runs[o]} for o in OPTIMIZERS))
     )
     wins = dict.fromkeys(OPTIMIZERS, 0)
     for s in seeds:
@@ -1012,25 +1012,31 @@ def report_markdown(config, summary) -> str:
     lines = [
         "# QAOA benchmark v2 — results",
         "",
-        f"Benchmark `{summary['benchmark']}` · configuration "
-        f"`{config['config_fingerprint'][:12]}…` · {counts['completed']} of "
-        f"{counts['planned']} planned runs completed ({counts['stage_b_completed']} of 120 "
-        f"Stage B, {counts['stage_d_completed']} of 8 Stage D), {counts['failed']} failed, "
-        f"{counts['pending']} pending.",
+        (
+            f"Benchmark `{summary['benchmark']}` · configuration "
+            f"`{config['config_fingerprint'][:12]}…` · {counts['completed']} of "
+            f"{counts['planned']} planned runs completed ({counts['stage_b_completed']} of 120 "
+            f"Stage B, {counts['stage_d_completed']} of 8 Stage D), {counts['failed']} failed, "
+            f"{counts['pending']} pending."
+        ),
         "",
-        f"**Scope.** {SCOPE_NOTE} Road distances from the OSRM demo server, OpenStreetMap "
-        "data © OpenStreetMap contributors (ODbL). Times are simulation times on the "
-        "benchmark computer, not quantum hardware times. Exact probabilities come from the "
-        "simulated statevector (simulation only). The pilot is not part of these results.",
+        (
+            f"**Scope.** {SCOPE_NOTE} Road distances from the OSRM demo server, OpenStreetMap "
+            "data © OpenStreetMap contributors (ODbL). Times are simulation times on the "
+            "benchmark computer, not quantum hardware times. Exact probabilities come from the "
+            "simulated statevector (simulation only). The pilot is not part of these results."
+        ),
         "",
-        "**Comparison point.** Every optimizer is compared at its *best candidate*: the "
-        "actually evaluated candidate point with the lowest measured energy within the "
-        "1,000-execution budget (COBYLA: every evaluated point; Adam: start and iterates, "
-        "not its finite-difference probes; SPSA: start and iterates, each measured at its "
-        "own parameters and charged to the budget, not its probe or calibration pairs). "
-        "Exact probabilities, the final 8,192-shot sampling and the decoded route all refer "
-        "to that point. The native returned point is reported separately (exact metrics and "
-        "a second sampling).",
+        (
+            "**Comparison point.** Every optimizer is compared at its *best candidate*: the "
+            "actually evaluated candidate point with the lowest measured energy within the "
+            "1,000-execution budget (COBYLA: every evaluated point; Adam: start and iterates, "
+            "not its finite-difference probes; SPSA: start and iterates, each measured at its "
+            "own parameters and charged to the budget, not its probe or calibration pairs). "
+            "Exact probabilities, the final 8,192-shot sampling and the decoded route all refer "
+            "to that point. The native returned point is reported separately (exact metrics and "
+            "a second sampling)."
+        ),
         "",
         "## Decision",
         "",
@@ -1062,8 +1068,10 @@ def report_markdown(config, summary) -> str:
         lines += _pair_lines(primary_step)
     lines += [
         "",
-        "With 10 seeds the smallest possible two-sided Wilcoxon p-value is about 0.002, so "
-        "only consistent differences across nearly all seeds can be significant.",
+        (
+            "With 10 seeds the smallest possible two-sided Wilcoxon p-value is about 0.002, so "
+            "only consistent differences across nearly all seeds can be significant."
+        ),
         "",
         "Supporting evidence (does not override the decision):",
         "",
@@ -1082,10 +1090,12 @@ def report_markdown(config, summary) -> str:
         "",
         markdown_table(summary["optimizer_table"], OPTIMIZER_COLUMNS),
         "",
-        "Exact metrics at the best candidate unless marked “returned point”. “× random "
-        "guess” = exact P(optimal) divided by the probability of guessing the optimum "
-        "uniformly. “Seeds won” counts the seeds where an optimizer had the highest "
-        "P(optimal) (ties credit each tied optimizer).",
+        (
+            "Exact metrics at the best candidate unless marked “returned point”. “× random "
+            "guess” = exact P(optimal) divided by the probability of guessing the optimum "
+            "uniformly. “Seeds won” counts the seeds where an optimizer had the highest "
+            "P(optimal) (ties credit each tied optimizer)."
+        ),
         "",
         "![Optimizer performance](figures/1_optimizer_performance.png)",
         "",
@@ -1097,10 +1107,12 @@ def report_markdown(config, summary) -> str:
         "",
         _stage_a_text(sim),
         "",
-        f"Paired Stage B runs whose final angles differ by more than 1e-6 between the "
-        f"simulators: {sim['divergent_pairs']} of {len(sim['pairs'])} (floating-point path "
-        "divergence; counts are never compared because the samplers use different random "
-        "generators).",
+        (
+            f"Paired Stage B runs whose final angles differ by more than 1e-6 between the "
+            f"simulators: {sim['divergent_pairs']} of {len(sim['pairs'])} (floating-point path "
+            "divergence; counts are never compared because the samplers use different random "
+            "generators)."
+        ),
         "",
         "![Simulator runtime](figures/3_simulator_runtime.png)",
         "",
@@ -1140,15 +1152,21 @@ def report_markdown(config, summary) -> str:
     lines += [f"- {note}" for note in summary["notes"]]
     lines += [
         f"- {SCOPE_NOTE}",
-        "- 10 seeds per comparison: modest statistical power; non-significant differences "
-        "are not evidence of equivalence.",
+        (
+            "- 10 seeds per comparison: modest statistical power; non-significant differences "
+            "are not evidence of equivalence."
+        ),
         "- One computer, sequential runs: absolute times do not transfer to other machines.",
         "- Noise-free simulation only; a noisy device could change the ranking.",
         "- Default optimizer settings (pre-registered, not tuned).",
-        "- The best candidate is chosen by its measured (noise-free) energy, not by P(optimal); "
-        "a lower energy does not guarantee a higher P(optimal).",
-        "- SPSA pays one extra execution per step to measure its iterate, so it takes fewer "
-        "steps (329) within the budget than it would without that measurement.",
+        (
+            "- The best candidate is chosen by its measured (noise-free) energy, not by P(optimal); "
+            "a lower energy does not guarantee a higher P(optimal)."
+        ),
+        (
+            "- SPSA pays one extra execution per step to measure its iterate, so it takes fewer "
+            "steps (329) within the budget than it would without that measurement."
+        ),
         "",
     ]
     return "\n".join(lines)

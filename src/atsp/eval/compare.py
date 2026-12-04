@@ -41,7 +41,14 @@ from atsp.grover.solver import (
 
 COMPARISON_CSV = RESULTS_DIR / "brute_force_vs_grover.csv"
 LOOKS_PNG = RESULTS_DIR / "looks.png"
-BLUE, ORANGE, GRAY, INK, MUTED, GRID = "#257de0", "#f47230", "#8a8a8a", "#191919", "#666666", "#e7e7e7"
+BLUE, ORANGE, GRAY, INK, MUTED, GRID = (
+    "#257de0",
+    "#f47230",
+    "#8a8a8a",
+    "#191919",
+    "#666666",
+    "#e7e7e7",
+)
 
 
 def classical_looks(num_good: int, num_tours: int) -> float:
@@ -66,7 +73,11 @@ def summarize(
     """One row from the shots per valid tour (invalid shots are only counted in `shots`)."""
     optimum = solve_brute_force(matrix)[1]
     costs = {tour: tour_cost(tour, matrix) for tour in tour_counts}
-    good = sum(count for tour, count in tour_counts.items() if costs[tour] <= K + COST_TOLERANCE)
+    good = sum(
+        count
+        for tour, count in tour_counts.items()
+        if costs[tour] <= K + COST_TOLERANCE
+    )
     row = {"method": method}
     if costs:
         best = min(costs, key=costs.get)
@@ -86,7 +97,9 @@ def brute_force_rows(matrix: np.ndarray, K: float) -> list[dict]:
     best_tour, _, results = solve_brute_force(matrix)
     seconds = perf_counter() - start
     stop_early = classical_looks(len(good_tours(matrix, K)), len(results))
-    row = summarize("Brute force", {best_tour: 1}, 1, matrix, K, seconds) | {"looks": len(results)}
+    row = summarize("Brute force", {best_tour: 1}, 1, matrix, K, seconds) | {
+        "looks": len(results)
+    }
     return [row, {"method": "Brute force, stops at K (average)", "looks": stop_early}]
 
 
@@ -97,10 +110,17 @@ def grover_row(matrix: np.ndarray, K: float, valid_only: bool) -> dict:
     circuit, calls = threshold_search(matrix, K, valid_only)
     counts = found_tours(run_circuit(circuit, method=fastest_method(valid_only)), n)
     seconds = perf_counter() - start
-    space = f"{factorial(n - 1)} valid tours" if valid_only else f"all {4 ** (n - 1)} bitstrings"
+    space = (
+        f"{factorial(n - 1)} valid tours"
+        if valid_only
+        else f"all {4 ** (n - 1)} bitstrings"
+    )
     unmeasured = circuit.remove_final_measurements(inplace=False)
     row = summarize(f"Grover, {space}", counts, SHOTS, matrix, K, seconds, unmeasured)
-    return row | {"oracle_calls": calls, "looks": grover_looks(calls, row["success_probability"])}
+    return row | {
+        "oracle_calls": calls,
+        "looks": grover_looks(calls, row["success_probability"]),
+    }
 
 
 def comparison(matrix: np.ndarray, K: float) -> pd.DataFrame:
@@ -125,8 +145,12 @@ def real_table(matrix: np.ndarray, max_calls: int = 5) -> pd.DataFrame:
     num_tours = factorial(len(matrix) - 1)
     grover = success_by_calls(matrix, threshold(matrix), max_calls)
     return pd.DataFrame(
-        {"oracle_calls": calls, "looks": 2 * calls, "grover": success,
-         "brute_force": brute_force_success(2 * calls, num_tours)}
+        {
+            "oracle_calls": calls,
+            "looks": 2 * calls,
+            "grover": success,
+            "brute_force": brute_force_success(2 * calls, num_tours),
+        }
         for calls, success in enumerate(grover)
     )
 
@@ -139,11 +163,18 @@ def growth_table(matrix: np.ndarray, largest_n: int = 15) -> pd.DataFrame:
     for n in range(4, largest_n + 1):
         tours = factorial(n - 1)
         calls = optimal_iterations(1, tours)
-        row = {"n": n, "brute_force": tours, "brute_force_stops_at_K": classical_looks(1, tours),
-               "grover_calls": calls, "grover": grover_looks(calls, theory_success(1, tours, calls))}
+        row = {
+            "n": n,
+            "brute_force": tours,
+            "brute_force_stops_at_K": classical_looks(1, tours),
+            "grover_calls": calls,
+            "grover": grover_looks(calls, theory_success(1, tours, calls)),
+        }
         if n <= len(matrix):
             places = matrix[:n, :n]
-            row["grover_simulated"] = grover_looks(calls, success_by_calls(places, threshold(places), calls)[-1])
+            row["grover_simulated"] = grover_looks(
+                calls, success_by_calls(places, threshold(places), calls)[-1]
+            )
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -160,29 +191,86 @@ def tidy(axes: Axes, legend: str | None = "best", grid: str = "y") -> None:
 def looks_chart(real: pd.DataFrame, growth: pd.DataFrame, num_tours: int) -> Figure:
     figure = Figure(figsize=(13, 5), facecolor="white")
     left, right = figure.subplots(1, 2)
-    dots = {"marker": "o", "markersize": 8, "markeredgecolor": "white", "markeredgewidth": 2}
+    dots = {
+        "marker": "o",
+        "markersize": 8,
+        "markeredgecolor": "white",
+        "markeredgewidth": 2,
+    }
 
     looks = np.arange(num_tours)
-    left.plot(looks, (looks + 1) / num_tours, color=GRAY, linewidth=2, label="brute force: check tours, then guess")
-    left.plot(real["looks"], real["grover"], color=BLUE, linewidth=2, **dots, label="Grover, real circuit")
+    left.plot(
+        looks,
+        (looks + 1) / num_tours,
+        color=GRAY,
+        linewidth=2,
+        label="brute force: check tours, then guess",
+    )
+    left.plot(
+        real["looks"],
+        real["grover"],
+        color=BLUE,
+        linewidth=2,
+        **dots,
+        label="Grover, real circuit",
+    )
     best = real.loc[real["grover"].idxmax()]
-    left.annotate(f"{best['grover']:.0%} after {best['looks']:.0f} looks\n(brute force: {best['brute_force']:.0%})",
-                  (best["looks"], best["grover"]), xytext=(70, 0), textcoords="offset points", va="top", color=INK,
-                  arrowprops={"arrowstyle": "-", "color": MUTED})
-    left.set(xlabel="looks (tour costs worked out)", ylabel="chance of naming the shortest tour", ylim=(0, 1.05),
-             title=f"Real data, 1 good tour of {num_tours}: Grover is sure after 6 looks")
+    left.annotate(
+        f"{best['grover']:.0%} after {best['looks']:.0f} looks\n(brute force: {best['brute_force']:.0%})",
+        (best["looks"], best["grover"]),
+        xytext=(70, 0),
+        textcoords="offset points",
+        va="top",
+        color=INK,
+        arrowprops={"arrowstyle": "-", "color": MUTED},
+    )
+    left.set(
+        xlabel="looks (tour costs worked out)",
+        ylabel="chance of naming the shortest tour",
+        ylim=(0, 1.05),
+        title=f"Real data, 1 good tour of {num_tours}: Grover is sure after 6 looks",
+    )
 
-    right.plot(growth["n"], growth["brute_force_stops_at_K"], color=GRAY, linewidth=2,
-               label="brute force, stops at the good tour: (N+1)/2")
-    right.plot(growth["n"], growth["grover"], color=BLUE, linewidth=2, label="Grover: (2r+1)/p, formula")
-    right.plot(growth["n"], growth["grover_simulated"], color=BLUE, linestyle="none", **dots,
-               label="Grover: simulated with the real circuit")
+    right.plot(
+        growth["n"],
+        growth["brute_force_stops_at_K"],
+        color=GRAY,
+        linewidth=2,
+        label="brute force, stops at the good tour: (N+1)/2",
+    )
+    right.plot(
+        growth["n"],
+        growth["grover"],
+        color=BLUE,
+        linewidth=2,
+        label="Grover: (2r+1)/p, formula",
+    )
+    right.plot(
+        growth["n"],
+        growth["grover_simulated"],
+        color=BLUE,
+        linestyle="none",
+        **dots,
+        label="Grover: simulated with the real circuit",
+    )
     last = growth.iloc[-1]
     for column in ("brute_force_stops_at_K", "grover"):
-        right.annotate(f"{last[column]:,.0f}", (last["n"], last[column]), xytext=(-8, 6),
-                       textcoords="offset points", ha="right", color=INK)
-    right.set(xlabel="number of places n (N = (n-1)! tours)", ylabel="average looks (log scale)", yscale="log",
-              ylim=(1, 1e12), xticks=growth["n"], title="The gap grows with n: about √N against N/2")
+        right.annotate(
+            f"{last[column]:,.0f}",
+            (last["n"], last[column]),
+            xytext=(-8, 6),
+            textcoords="offset points",
+            ha="right",
+            color=INK,
+        )
+    right.set(
+        xlabel="number of places n (N = (n-1)! tours)",
+        ylabel="average looks (log scale)",
+        yscale="log",
+        ylim=(1, 1e12),
+        xticks=growth["n"],
+        title="The gap grows with n: about √N against N/2",
+    )
     tidy(left, "lower right")
     tidy(right, "upper left")
     figure.tight_layout()

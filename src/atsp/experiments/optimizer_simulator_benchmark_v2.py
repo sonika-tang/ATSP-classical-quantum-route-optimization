@@ -610,8 +610,10 @@ def build_configuration(kind: str = BENCHMARK, instances=None) -> dict[str, Any]
             "objective evaluations (incl. SPSA and finite-difference points) plus "
             "parameter-shift circuits; enforced by atsp.qaoa.optimizers.ObjectiveEvaluator",
             "not_charged": [
-                "final-energy verification when the optimizer never evaluated its own "
-                "answer (energy_source = 'verified'; at most 1 per run)",
+                (
+                    "final-energy verification when the optimizer never evaluated its own "
+                    "answer (energy_source = 'verified'; at most 1 per run)"
+                ),
                 "final sampling (1 sampler call, shots = SHOTS)",
                 "exact statevector analysis (simulation only)",
             ],
@@ -1263,7 +1265,7 @@ MANIFEST_FIELDS = (
 
 
 def write_manifest(directory: Path) -> list[dict]:
-    config, records = load_records(directory)
+    _config, records = load_records(directory)
     rows = []
     for order, record in enumerate(records, start=1):
         row = {k: record.get(k) for k in MANIFEST_FIELDS if k in record}
@@ -1450,7 +1452,7 @@ def sampler_consistency(
     probs = np.clip(np.asarray(probabilities, dtype=float), 0.0, None)
     probs = probs / probs.sum()
     size = len(probs)
-    num_qubits = int(round(np.log2(size)))
+    num_qubits = round(np.log2(size))
     shots = int(sum(counts.values()))
     observed = np.zeros(size)
     for bitstring, count in counts.items():
@@ -1459,7 +1461,7 @@ def sampler_consistency(
     valid_mask[list(valid_indices)] = True
     valid_shots = int(observed[valid_mask].sum())
 
-    weights = np.array([bin(i).count("1") for i in range(size)])
+    weights = np.array([(i).bit_count() for i in range(size)])
     expected_hw = np.bincount(weights, weights=probs, minlength=num_qubits + 1) * shots
     observed_hw = np.bincount(weights, weights=observed, minlength=num_qubits + 1)
     impossible = int(observed[probs == 0].sum())
@@ -1631,26 +1633,26 @@ def run_stage_a(directory: Path) -> dict[str, Any]:
                                 "p": p,
                                 "simulator": simulator,
                                 "single_estimator_call": _timed(
-                                    lambda e=estimator: e.run(
-                                        [(circuit, op, points[0])]
-                                    ).result(),
+                                    lambda e=estimator, c=circuit, o=op, p0=points[0]: (
+                                        e.run([(c, o, p0)]).result()
+                                    ),
                                     STAGE_A_TIMING_REPEATS,
                                 ),
                                 "batched_estimator_call": {
                                     "batch_size": STAGE_A_BATCH,
                                     **_timed(
-                                        lambda e=estimator: e.run(
-                                            [(circuit, op, batch)]
-                                        ).result(),
+                                        lambda e=estimator, c=circuit, o=op, b=batch: (
+                                            e.run([(c, o, b)]).result()
+                                        ),
                                         STAGE_A_TIMING_REPEATS,
                                     ),
                                 },
                                 "sampler_call": {
                                     "shots": SHOTS,
                                     **_timed(
-                                        lambda s=sampler: s.run(
-                                            [(measured, points[0])], shots=SHOTS
-                                        ).result(),
+                                        lambda s=sampler, m=measured, p0=points[0]: (
+                                            s.run([(m, p0)], shots=SHOTS).result()
+                                        ),
                                         STAGE_A_TIMING_REPEATS,
                                     ),
                                 },
@@ -1866,7 +1868,7 @@ def checkpoint_check(directory: Path) -> dict[str, Any]:
 
 def pilot_check(directory: Path) -> dict[str, Any]:
     """After the pilot runs: COBYLA path independence and per-execution timing."""
-    config, records = load_records(directory)
+    _config, records = load_records(directory)
     done = {r["run_id"]: r for r in records if r["status"] == "completed"}
     paths = []
     for p in DEPTHS:

@@ -323,7 +323,9 @@ def _mount_frontend(app: FastAPI, settings: Settings) -> None:
         return
 
     if (dist / "assets").is_dir():
-        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="static-assets")
+        app.mount(
+            "/assets", StaticFiles(directory=dist / "assets"), name="static-assets"
+        )
 
     @app.get("/{path:path}")
     def spa_fallback(path: str):

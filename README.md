@@ -41,9 +41,9 @@ Example on the toy matrix:
 from atsp.core import TOY_MATRIX_PATH, load_matrix, tour_cost, all_tours, is_valid_tour
 
 d = load_matrix(TOY_MATRIX_PATH)
-tour_cost((1, 2, 3), d)   # 10.0 = d[0][1] + d[1][2] + d[2][3] + d[3][0] = 2 + 3 + 2 + 3
-tour_cost((3, 2, 1), d)   # 13.0, the same cities backwards cost more (asymmetry)
-len(all_tours(5))         # 24 = 4!
+tour_cost((1, 2, 3), d)  # 10.0 = d[0][1] + d[1][2] + d[2][3] + d[3][0] = 2 + 3 + 2 + 3
+tour_cost((3, 2, 1), d)  # 13.0, the same cities backwards cost more (asymmetry)
+len(all_tours(5))  # 24 = 4!
 is_valid_tour((1, 1, 3), 4)  # False, city 1 twice and city 2 missing
 ```
 

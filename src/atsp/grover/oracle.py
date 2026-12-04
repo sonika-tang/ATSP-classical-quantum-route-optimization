@@ -52,7 +52,9 @@ def cost_bits(units: np.ndarray, K_units: int) -> int:
         np.fill_diagonal(roads, no_loops)
         chosen = linear_sum_assignment(roads, maximize=maximize)
         bounds.append(int(roads[chosen].sum()) - (K_units + 1))
-    return 1 + max((x if x >= 0 else ~x).bit_length() for x in bounds)  # 1 + for the sign
+    return 1 + max(
+        (x if x >= 0 else ~x).bit_length() for x in bounds
+    )  # 1 + for the sign
 
 
 def visit_check(n: int) -> QuantumCircuit:
@@ -85,7 +87,9 @@ def add_from_table(table: np.ndarray, bits: int, name: str) -> QuantumCircuit:
     circuit = QuantumCircuit(selectors + bits, name=name)
     for j in range(bits):
         half = pi * (table % 2 ** (j + 1)) / 2 ** (j + 1)
-        phases = np.exp(1j * np.stack([-half, half], axis=1)).ravel()  # cost qubit 0 or 1, for each x
+        phases = np.exp(
+            1j * np.stack([-half, half], axis=1)
+        ).ravel()  # cost qubit 0 or 1, for each x
         turn = QuantumCircuit(1 + selectors, name=f"turn 2pi d/2^{j + 1}")
         turn.append(DiagonalGate(phases), range(1 + selectors))
         circuit.append(turn.to_gate(), [selectors + j, *range(selectors)])
@@ -96,7 +100,9 @@ def add_tour_cost(units: np.ndarray, K_units: int, bits: int) -> QuantumCircuit:
     """Step 2: cost register = cost of the tour - (K + 1). Qubits: route, cost."""
     n, m = len(units), stop_bits(len(units)) * (len(units) - 1)
     unused = (0, 2 ** stop_bits(n) - (n - 1))  # bit patterns that are no city
-    between = np.pad(units[1:, 1:].T, unused).ravel()  # x = this stop + 2^bits * next stop
+    between = np.pad(
+        units[1:, 1:].T, unused
+    ).ravel()  # x = this stop + 2^bits * next stop
     roads = [("0,s1", [0], np.pad(units[START, 1:], unused))]
     roads += [(f"s{k + 1},s{k + 2}", [k, k + 1], between) for k in range(n - 2)]
     roads += [(f"s{n - 1},0", [n - 2], np.pad(units[1:, START], unused))]
@@ -106,7 +112,9 @@ def add_tour_cost(units: np.ndarray, K_units: int, bits: int) -> QuantumCircuit:
     circuit.h(cost)  # Fourier basis of 0
     for name, stops, table in roads:
         selectors = [q for stop in stops for q in stop_qubits(stop, n)]
-        circuit.append(add_from_table(table, bits, f"+ d({name})").to_gate(), selectors + cost)
+        circuit.append(
+            add_from_table(table, bits, f"+ d({name})").to_gate(), selectors + cost
+        )
 
     subtract = QuantumCircuit(bits, name="- (K+1)")
     for j in range(bits):
@@ -125,7 +133,11 @@ def threshold_oracle(matrix: np.ndarray, K: float, scale: int = 1000) -> Quantum
     n, m = len(matrix), stop_bits(len(matrix)) * (len(matrix) - 1)
     units, K_units = to_units(matrix, K, scale)
     bits = max(cost_bits(units, K_units), n - 1)  # visit_check borrows n-1 cost qubits
-    route, cost, valid = QuantumRegister(m, "route"), QuantumRegister(bits, "cost"), QuantumRegister(1, "valid")
+    route, cost, valid = (
+        QuantumRegister(m, "route"),
+        QuantumRegister(bits, "cost"),
+        QuantumRegister(1, "valid"),
+    )
 
     check = visit_check(n).to_gate()
     add = add_tour_cost(units, K_units, bits)
@@ -144,7 +156,11 @@ def threshold_oracle(matrix: np.ndarray, K: float, scale: int = 1000) -> Quantum
 def good_tours(matrix: np.ndarray, K: float) -> list[Tour]:
     """Tours with cost <= K, cheapest first (classical, from brute force)."""
     _, _, all_results = solve_brute_force(matrix)
-    return [tour for tour, cost in sorted(all_results, key=lambda r: r[1]) if cost <= K + COST_TOLERANCE]
+    return [
+        tour
+        for tour, cost in sorted(all_results, key=lambda r: r[1])
+        if cost <= K + COST_TOLERANCE
+    ]
 
 
 def lookup_oracle(tours: Sequence[Tour], n: int) -> QuantumCircuit:
@@ -158,7 +174,9 @@ def lookup_oracle(tours: Sequence[Tour], n: int) -> QuantumCircuit:
     oracle = QuantumCircuit(m, name="oracle")
     for tour in tours:
         label = encode_tour(tour, n)
-        zeros = [m - 1 - i for i, bit in enumerate(label) if bit == "0"]  # char i = qubit m-1-i
+        zeros = [
+            m - 1 - i for i, bit in enumerate(label) if bit == "0"
+        ]  # char i = qubit m-1-i
         if zeros:
             oracle.x(zeros)
         oracle.mcp(pi, list(range(m - 1)), m - 1)

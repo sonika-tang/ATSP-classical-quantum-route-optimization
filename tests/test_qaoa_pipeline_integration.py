@@ -144,9 +144,12 @@ def test_pipeline_runs_and_reports_everything(toy_runs, toy, name, simulator, p)
     assert join_params(run.circuit, report["betas"], report["gammas"]).tolist() == (
         best.params.tolist()
     )
-    assert join_params(
-        run.circuit, report["initial_betas"], report["initial_gammas"]
-    ).tolist() == best.initial_params.tolist()
+    assert (
+        join_params(
+            run.circuit, report["initial_betas"], report["initial_gammas"]
+        ).tolist()
+        == best.initial_params.tolist()
+    )
 
     # Sampling: the configured shots, seed and simulator are what ran and what is recorded.
     assert sum(run.counts.values()) == SHOTS == report["shots"]
@@ -190,7 +193,9 @@ def test_paired_runs_share_the_hamiltonian_and_the_start(toy_runs, p):
     runs = [toy_runs[(name, sim, p)] for name in OPTIMIZERS for sim in SIMULATORS]
     first = runs[0]
     for run in runs[1:]:
-        assert run.cost_op == first.cost_op  # same CostHamiltonian operator, same offset
+        assert (
+            run.cost_op == first.cost_op
+        )  # same CostHamiltonian operator, same offset
         assert run.scale == first.scale
         assert np.array_equal(
             run.optimization.best_run.initial_params,
@@ -211,7 +216,9 @@ def test_budget_and_counters(toy_runs, name, simulator, p):
     assert best.objective_evaluations == best.nfev == len(run.optimization.best_history)
     if name == "COBYLA":
         assert best.gradient_evaluations == best.gradient_circuit_executions == 0
-    elif name == "SPSA":  # 2-point estimates from paid objective values; no gradient circuits
+    elif (
+        name == "SPSA"
+    ):  # 2-point estimates from paid objective values; no gradient circuits
         assert best.gradient_circuit_executions == 0
         assert best.gradient_evaluations == 5 and best.nfev == 1 + 2 * 5
     else:  # Adam: the exact gate-level parameter-shift gradient, 2 G circuits per gradient
@@ -263,7 +270,9 @@ def test_real_instance_smoke(real, name, simulator, p):
     assert run.scale == pytest.approx(88.2045)
     assert np.isfinite(report["final_energy"])
     if name == "ADAM":
-        assert report["termination"] == MAX_EVALUATIONS and "budget" in report["message"]
+        assert (
+            report["termination"] == MAX_EVALUATIONS and "budget" in report["message"]
+        )
 
 
 # ------------------------------------------------------------------ error handling

@@ -68,9 +68,13 @@ from atsp.experiments import optimizer_simulator_benchmark_v2 as bench
 from atsp.experiments.optimizer_simulator_benchmark import atomic_write_json, read_json
 
 SCHEMA = "atsp.qaoa.deployment_selection/2"  # /2: decided at the returned point
-DEPLOYMENT_SHOTS = 4_096  # the same number of measurement shots as Grover in the application
+DEPLOYMENT_SHOTS = (
+    4_096  # the same number of measurement shots as Grover in the application
+)
 STAGE, INSTANCE, SIMULATOR, DEPTH = "B", "I1", "aer", 2
-BUDGET = 1_000  # circuit executions per run (estimator evaluations), not measurement shots
+BUDGET = (
+    1_000  # circuit executions per run (estimator evaluations), not measurement shots
+)
 OPTIMIZERS = ("COBYLA", "SPSA", "ADAM")
 SEEDS = tuple(range(10))
 POINT = "returned"  # where the application samples: the optimizer's returned point
@@ -567,8 +571,7 @@ def build_selection(directory: Path) -> dict[str, Any]:
             if differences
             else None,
             "tolerance": CROSS_CHECK_TOLERANCE,
-            "agrees": bool(differences)
-            and max(differences) <= CROSS_CHECK_TOLERANCE,
+            "agrees": bool(differences) and max(differences) <= CROSS_CHECK_TOLERANCE,
         },
         "application": {
             **APPLICATION,
@@ -622,29 +625,47 @@ def rationale(summaries: dict[str, dict], decision: dict) -> list[str]:
 
 
 LIMITATIONS = [
-    "One instance only (I1, five Phnom Penh locations, 16 qubits): the findings do not "
-    "establish behaviour on other matrices, other numbers of locations or other road networks.",
-    "The 4,096-shot probabilities are calculated from exact statevector probabilities (noise-"
-    "free simulation); real hardware or a different shot count would give different values, "
-    "and a single 4,096-shot run is one random draw from these probabilities.",
-    "Ten seeds per optimizer; the comparison is descriptive and the step-4 aggregation was "
-    "chosen after the data existed. Even 10 of 10 seeds meeting the reliability condition is "
-    "consistent (95 % Clopper-Pearson) with a true per-run rate as low as about 0.69.",
-    "The deployment rule (4,096 shots) is less strict than the benchmark's pre-registered "
-    "1,024-shot research rule; the research conclusion (no eligible optimizer) is unchanged.",
-    "The decision is made at the optimizer's returned point because the application samples "
-    "there; the benchmark's primary comparison point (best candidate) is shown for "
-    "transparency only.",
-    "The 1,000-execution budget and the optimizer settings are those of the benchmark runs. "
-    "The application reproduces them only if its optimizer configuration matches (for Adam: "
-    "finite-difference gradient and a step limit high enough that the budget stops the run).",
-    "Optimizers were run with untuned default settings and one start per seed; a different "
-    "learning rate, start or budget could change the ranking.",
-    "Runtimes are wall-clock times of the benchmark machine's simulator, not quantum hardware "
-    "time; Adam evaluates its finite-difference probes in batched estimator calls, which "
-    "favours it in wall clock over one-point-at-a-time COBYLA calls.",
-    "The application's matrices change with the user's locations; the deployment choice "
-    "is transferred to them without evidence that it remains the best choice.",
+    (
+        "One instance only (I1, five Phnom Penh locations, 16 qubits): the findings do not "
+        "establish behaviour on other matrices, other numbers of locations or other road networks."
+    ),
+    (
+        "The 4,096-shot probabilities are calculated from exact statevector probabilities (noise-"
+        "free simulation); real hardware or a different shot count would give different values, "
+        "and a single 4,096-shot run is one random draw from these probabilities."
+    ),
+    (
+        "Ten seeds per optimizer; the comparison is descriptive and the step-4 aggregation was "
+        "chosen after the data existed. Even 10 of 10 seeds meeting the reliability condition is "
+        "consistent (95 % Clopper-Pearson) with a true per-run rate as low as about 0.69."
+    ),
+    (
+        "The deployment rule (4,096 shots) is less strict than the benchmark's pre-registered "
+        "1,024-shot research rule; the research conclusion (no eligible optimizer) is unchanged."
+    ),
+    (
+        "The decision is made at the optimizer's returned point because the application samples "
+        "there; the benchmark's primary comparison point (best candidate) is shown for "
+        "transparency only."
+    ),
+    (
+        "The 1,000-execution budget and the optimizer settings are those of the benchmark runs. "
+        "The application reproduces them only if its optimizer configuration matches (for Adam: "
+        "finite-difference gradient and a step limit high enough that the budget stops the run)."
+    ),
+    (
+        "Optimizers were run with untuned default settings and one start per seed; a different "
+        "learning rate, start or budget could change the ranking."
+    ),
+    (
+        "Runtimes are wall-clock times of the benchmark machine's simulator, not quantum hardware "
+        "time; Adam evaluates its finite-difference probes in batched estimator calls, which "
+        "favours it in wall clock over one-point-at-a-time COBYLA calls."
+    ),
+    (
+        "The application's matrices change with the user's locations; the deployment choice "
+        "is transferred to them without evidence that it remains the best choice."
+    ),
 ]
 
 
@@ -670,9 +691,7 @@ def check_selection(directory: Path) -> dict[str, Any]:
     if not path.exists():
         return {"exists": False, "matches": False}
     stored = read_json(path)
-    same_decision = stored.get("decision") == json.loads(
-        json.dumps(fresh["decision"])
-    )
+    same_decision = stored.get("decision") == json.loads(json.dumps(fresh["decision"]))
     worst = 0.0
     for name in OPTIMIZERS:
         for old, new in zip(
@@ -695,7 +714,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("directory", help="benchmark directory, or 'latest'")
     parser.add_argument(
-        "--check", action="store_true", help="compare with the stored JSON; write nothing"
+        "--check",
+        action="store_true",
+        help="compare with the stored JSON; write nothing",
     )
     args = parser.parse_args(argv)
     directory = bench._resolve(args.directory)

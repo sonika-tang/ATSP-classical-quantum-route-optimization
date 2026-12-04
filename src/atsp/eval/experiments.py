@@ -62,7 +62,12 @@ from atsp.grover.solver import (
 OUT_DIR = RESULTS_DIR / "grover_experiments"
 MPS = "matrix_product_state"
 AQUA = "#00b894"
-DOTS = {"marker": "o", "markersize": 8, "markeredgecolor": "white", "markeredgewidth": 1.5}
+DOTS = {
+    "marker": "o",
+    "markersize": 8,
+    "markeredgecolor": "white",
+    "markeredgewidth": 1.5,
+}
 
 
 # ---------------------------------------------------------------- shared
@@ -96,37 +101,75 @@ def timed(function, *args, **kwargs) -> tuple:
 
 
 def space_name(n: int, valid_only: bool) -> str:
-    return f"{factorial(n - 1)} valid tours" if valid_only else f"all {4 ** (n - 1)} bitstrings"
+    return (
+        f"{factorial(n - 1)} valid tours"
+        if valid_only
+        else f"all {4 ** (n - 1)} bitstrings"
+    )
 
 
 def seconds_text(seconds: float) -> str:
-    return f"{seconds:.2f} s" if seconds < 1 else f"{seconds:.1f} s" if seconds < 10 else f"{seconds:,.0f} s"
+    return (
+        f"{seconds:.2f} s"
+        if seconds < 1
+        else f"{seconds:.1f} s"
+        if seconds < 10
+        else f"{seconds:,.0f} s"
+    )
 
 
 # ---------------------------------------------------------------- 1. which simulator?
 
-SIMULATORS = ["Aer matrix product state", "Aer statevector", "Qiskit BasicSimulator", "Qiskit Statevector class"]
+SIMULATORS = [
+    "Aer matrix product state",
+    "Aer statevector",
+    "Qiskit BasicSimulator",
+    "Qiskit Statevector class",
+]
 CASES = [(4, True), (5, True), (4, False)]  # (places n, start from the valid tours?)
 
 
-def sample(simulator: str, circuit: QuantumCircuit, shots: int = SHOTS) -> dict[str, int]:
+def sample(
+    simulator: str, circuit: QuantumCircuit, shots: int = SHOTS
+) -> dict[str, int]:
     """Measured counts from one simulator."""
-    if simulator == "Qiskit BasicSimulator":  # Qiskit's reference simulator, written in Python
+    if (
+        simulator == "Qiskit BasicSimulator"
+    ):  # Qiskit's reference simulator, written in Python
         backend = BasicSimulator()
-        return backend.run(transpile(circuit, backend), shots=shots, seed_simulator=SEED).result().get_counts()
-    if simulator == "Qiskit Statevector class":  # the exact state as a numpy array, then sampled
+        return (
+            backend.run(transpile(circuit, backend), shots=shots, seed_simulator=SEED)
+            .result()
+            .get_counts()
+        )
+    if (
+        simulator == "Qiskit Statevector class"
+    ):  # the exact state as a numpy array, then sampled
         state = Statevector(circuit.remove_final_measurements(inplace=False))
         state.seed(SEED)
         return state.sample_counts(shots, qargs=range(circuit.num_clbits))
-    return run_circuit(circuit, shots, method=MPS if simulator == "Aer matrix product state" else "statevector")
+    return run_circuit(
+        circuit,
+        shots,
+        method=MPS if simulator == "Aer matrix product state" else "statevector",
+    )
 
 
 def largest_bond_dimension(circuit: QuantumCircuit) -> int:
     """Largest MPS bond dimension during the run, from Aer's log: how many terms link neighbouring
     qubits. Small = small, fast MPS."""
     simulator = AerSimulator(method=MPS, mps_log_data=True)
-    log = simulator.run(transpile(circuit, simulator), shots=1).result().results[0].metadata["MPS_log_data"]
-    return max(int(size) for sizes in re.findall(r"BD=\[([^\]]*)\]", log) for size in sizes.split())
+    log = (
+        simulator.run(transpile(circuit, simulator), shots=1)
+        .result()
+        .results[0]
+        .metadata["MPS_log_data"]
+    )
+    return max(
+        int(size)
+        for sizes in re.findall(r"BD=\[([^\]]*)\]", log)
+        for size in sizes.split()
+    )
 
 
 def simulator_table() -> pd.DataFrame:
@@ -138,13 +181,17 @@ def simulator_table() -> pd.DataFrame:
         shortest = encode_tour(tours_by_distance(n)[0], n)
         for simulator in SIMULATORS if (n, valid_only) == (4, True) else SIMULATORS[:2]:
             counts, seconds = timed(sample, simulator, circuit)
-            rows.append({
-                "case": f"n = {n}, start: {space_name(n, valid_only)} ({circuit.num_qubits} qubits)",
-                "simulator": simulator,
-                "seconds": seconds,
-                "shortest_tour_share": counts.get(shortest, 0) / SHOTS,
-                "bond_dimension": largest_bond_dimension(circuit) if simulator == SIMULATORS[0] else None,
-            })
+            rows.append(
+                {
+                    "case": f"n = {n}, start: {space_name(n, valid_only)} ({circuit.num_qubits} qubits)",
+                    "simulator": simulator,
+                    "seconds": seconds,
+                    "shortest_tour_share": counts.get(shortest, 0) / SHOTS,
+                    "bond_dimension": largest_bond_dimension(circuit)
+                    if simulator == SIMULATORS[0]
+                    else None,
+                }
+            )
     return pd.DataFrame(rows)
 
 
@@ -160,16 +207,36 @@ def simulators_chart(table: pd.DataFrame) -> Figure:
             row = rows.loc[simulator]
             fastest = row["seconds"] == rows["seconds"].min()
             axes.barh(y, row["seconds"], height=0.6, color=BLUE if fastest else GRAY)
-            note = "" if pd.isna(row["bond_dimension"]) else f", bond dimension {row['bond_dimension']:.0f}"
-            axes.text(row["seconds"] * 1.15, y, seconds_text(row["seconds"]) + note, va="center", color=INK)
-        axes.set(title=case, xscale="log", xlim=(0.05, 3000), xlabel="seconds for 4096 shots (log scale)",
-                 yticks=range(len(SIMULATORS)), yticklabels=SIMULATORS)
+            note = (
+                ""
+                if pd.isna(row["bond_dimension"])
+                else f", bond dimension {row['bond_dimension']:.0f}"
+            )
+            axes.text(
+                row["seconds"] * 1.15,
+                y,
+                seconds_text(row["seconds"]) + note,
+                va="center",
+                color=INK,
+            )
+        axes.set(
+            title=case,
+            xscale="log",
+            xlim=(0.05, 3000),
+            xlabel="seconds for 4096 shots (log scale)",
+            yticks=range(len(SIMULATORS)),
+            yticklabels=SIMULATORS,
+        )
         axes.invert_yaxis()
         tidy(axes, legend=None, grid="x")
     shares = table.groupby("case", sort=False)["shortest_tour_share"].mean()
-    figure.suptitle("Which simulator? All give the same answer (the shortest tour in "
-                    + ", ".join(f"{share:.0%}" for share in shares) + " of the shots); blue = the fastest",
-                    color=INK, fontsize=13)
+    figure.suptitle(
+        "Which simulator? All give the same answer (the shortest tour in "
+        + ", ".join(f"{share:.0%}" for share in shares)
+        + " of the shots); blue = the fastest",
+        color=INK,
+        fontsize=13,
+    )
     figure.tight_layout()
     return figure
 
@@ -177,7 +244,10 @@ def simulators_chart(table: pd.DataFrame) -> Figure:
 # ---------------------------------------------------------------- 2. how many shots?
 
 SHOT_COUNTS = [2**k for k in range(14)]  # 1, 2, 4, ..., 8192
-POOL, REPEATS = 2**19, 500  # one long run, cut into at most REPEATS repeats of each shot count
+POOL, REPEATS = (
+    2**19,
+    500,
+)  # one long run, cut into at most REPEATS repeats of each shot count
 
 
 def shot_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -187,18 +257,39 @@ def shot_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
     tours = tours_by_distance()
     labels = [encode_tour(tour, 5) for tour in tours]
     simulator = AerSimulator(method=MPS, seed_simulator=SEED)
-    memory = simulator.run(transpile(circuit, simulator), shots=POOL, memory=True).result().get_memory()
+    memory = (
+        simulator.run(transpile(circuit, simulator), shots=POOL, memory=True)
+        .result()
+        .get_memory()
+    )
 
     first = memory[:SHOTS]
-    routes = pd.DataFrame({"route": route_text(tour), "km": tour_cost(tour, matrix), "share": first.count(label) / SHOTS}
-                          for tour, label in zip(tours, labels))
+    routes = pd.DataFrame(
+        {
+            "route": route_text(tour),
+            "km": tour_cost(tour, matrix),
+            "share": first.count(label) / SHOTS,
+        }
+        for tour, label in zip(tours, labels)
+    )
     rows = []
     for shots in SHOT_COUNTS:
-        repeats = [memory[i : i + shots] for i in range(0, min(POOL, REPEATS * shots), shots)]
+        repeats = [
+            memory[i : i + shots] for i in range(0, min(POOL, REPEATS * shots), shots)
+        ]
         shares = np.array([repeat.count(labels[0]) / shots for repeat in repeats])
-        rows.append({"shots": shots, "repeats": len(repeats), "average": shares.mean(),
-                     "low": np.percentile(shares, 2.5), "high": np.percentile(shares, 97.5)})
-    precision = pd.DataFrame(rows).assign(exact=route_chances(circuit)[int(labels[0], 2)])
+        rows.append(
+            {
+                "shots": shots,
+                "repeats": len(repeats),
+                "average": shares.mean(),
+                "low": np.percentile(shares, 2.5),
+                "high": np.percentile(shares, 97.5),
+            }
+        )
+    precision = pd.DataFrame(rows).assign(
+        exact=route_chances(circuit)[int(labels[0], 2)]
+    )
     return routes, precision
 
 
@@ -208,30 +299,73 @@ def shots_chart(routes: pd.DataFrame, precision: pd.DataFrame) -> Figure:
 
     colors = [BLUE] + [GRAY] * (len(routes) - 1)
     left.bar(range(len(routes)), routes["share"] * 100, color=colors, width=0.7)
-    left.annotate(f"shortest tour {routes['route'][0]} ({routes['km'][0]:.3f} km):\n"
-                  f"{routes['share'][0]:.1%} of the {SHOTS} shots\nthe other {len(routes) - 1} routes together: "
-                  f"{1 - routes['share'][0]:.1%}", (0.4, routes["share"][0] * 100), xytext=(40, -60),
-                  textcoords="offset points", color=INK, arrowprops={"arrowstyle": "-", "color": MUTED})
-    left.set(xticks=range(len(routes)), ylim=(0, 105), ylabel="share of the shots (%)",
-             title=f"One run of {SHOTS} shots: almost every shot is the shortest tour")
+    left.annotate(
+        f"shortest tour {routes['route'][0]} ({routes['km'][0]:.3f} km):\n"
+        f"{routes['share'][0]:.1%} of the {SHOTS} shots\nthe other {len(routes) - 1} routes together: "
+        f"{1 - routes['share'][0]:.1%}",
+        (0.4, routes["share"][0] * 100),
+        xytext=(40, -60),
+        textcoords="offset points",
+        color=INK,
+        arrowprops={"arrowstyle": "-", "color": MUTED},
+    )
+    left.set(
+        xticks=range(len(routes)),
+        ylim=(0, 105),
+        ylabel="share of the shots (%)",
+        title=f"One run of {SHOTS} shots: almost every shot is the shortest tour",
+    )
     left.set_xticklabels(routes["route"], rotation=90, fontsize=8)
     left.set_xlabel("all 24 routes, shortest first")
 
     exact = precision["exact"].iloc[0]
-    right.fill_between(precision["shots"], precision["low"] * 100, precision["high"] * 100, color=BLUE, alpha=0.2,
-                       linewidth=0, label="95% of repeated runs land here")
-    right.plot(precision["shots"], precision["average"] * 100, color=BLUE, linewidth=2, **DOTS, label="average")
-    right.axhline(exact * 100, color=GRAY, linewidth=1.5, label=f"exact chance: {exact:.2%}")
+    right.fill_between(
+        precision["shots"],
+        precision["low"] * 100,
+        precision["high"] * 100,
+        color=BLUE,
+        alpha=0.2,
+        linewidth=0,
+        label="95% of repeated runs land here",
+    )
+    right.plot(
+        precision["shots"],
+        precision["average"] * 100,
+        color=BLUE,
+        linewidth=2,
+        **DOTS,
+        label="average",
+    )
+    right.axhline(
+        exact * 100, color=GRAY, linewidth=1.5, label=f"exact chance: {exact:.2%}"
+    )
     ours = precision.set_index("shots").loc[SHOTS]
-    right.annotate(f"we use {SHOTS} shots:\n{ours['low']:.1%} to {ours['high']:.1%}", (SHOTS, ours["low"] * 100),
-                   xytext=(-30, -70), textcoords="offset points", ha="right", color=INK,
-                   arrowprops={"arrowstyle": "-", "color": MUTED})
+    right.annotate(
+        f"we use {SHOTS} shots:\n{ours['low']:.1%} to {ours['high']:.1%}",
+        (SHOTS, ours["low"] * 100),
+        xytext=(-30, -70),
+        textcoords="offset points",
+        ha="right",
+        color=INK,
+        arrowprops={"arrowstyle": "-", "color": MUTED},
+    )
     one = precision.iloc[0]
-    right.annotate(f"1 shot is the shortest tour\n{one['average']:.0%} of the time", (1, one["average"] * 100),
-                   xytext=(12, -40), textcoords="offset points", color=INK)
-    right.set(xscale="log", xticks=SHOT_COUNTS[::2], xticklabels=SHOT_COUNTS[::2], ylim=(85, 100.5),
-              xlabel="shots per run", ylabel="share of shots on the shortest tour (%)",
-              title="More shots give a more precise percentage")
+    right.annotate(
+        f"1 shot is the shortest tour\n{one['average']:.0%} of the time",
+        (1, one["average"] * 100),
+        xytext=(12, -40),
+        textcoords="offset points",
+        color=INK,
+    )
+    right.set(
+        xscale="log",
+        xticks=SHOT_COUNTS[::2],
+        xticklabels=SHOT_COUNTS[::2],
+        ylim=(85, 100.5),
+        xlabel="shots per run",
+        ylabel="share of shots on the shortest tour (%)",
+        title="More shots give a more precise percentage",
+    )
     tidy(left, legend=None)
     tidy(right, legend="lower right")
     figure.tight_layout()
@@ -249,12 +383,22 @@ def search_space_table() -> pd.DataFrame:
     rows = []
     for valid_only, max_calls in ((True, 8), (False, 26)):
         circuit, best = threshold_search(matrix, K, valid_only)
-        cx = transpiled_resources(circuit.remove_final_measurements(inplace=False))["cx"]
+        cx = transpiled_resources(circuit.remove_final_measurements(inplace=False))[
+            "cx"
+        ]
         states = 24 if valid_only else 256
         rows += [
-            {"start": space_name(5, valid_only), "oracle_calls": calls, "chance": chance,
-             "theory": theory_success(1, states, calls), "best": calls == best, "cx": cx}
-            for calls, chance in enumerate(success_by_calls(matrix, K, max_calls, valid_only))
+            {
+                "start": space_name(5, valid_only),
+                "oracle_calls": calls,
+                "chance": chance,
+                "theory": theory_success(1, states, calls),
+                "best": calls == best,
+                "cx": cx,
+            }
+            for calls, chance in enumerate(
+                success_by_calls(matrix, K, max_calls, valid_only)
+            )
         ]
     return pd.DataFrame(rows)
 
@@ -262,17 +406,41 @@ def search_space_table() -> pd.DataFrame:
 def search_space_chart(table: pd.DataFrame) -> Figure:
     figure = Figure(figsize=(11, 5.2), facecolor="white")
     axes = figure.subplots()
-    for (start, rows), color, note in zip(table.groupby("start", sort=False), (BLUE, GRAY), (" (we use this)", "")):
-        axes.plot(rows["oracle_calls"], rows["theory"] * 100, color=color, linewidth=1.5, alpha=0.6)
-        axes.plot(rows["oracle_calls"], rows["chance"] * 100, color=color, linestyle="none", **DOTS,
-                  label=f"start: {start}{note}")
+    for (start, rows), color, note in zip(
+        table.groupby("start", sort=False), (BLUE, GRAY), (" (we use this)", "")
+    ):
+        axes.plot(
+            rows["oracle_calls"],
+            rows["theory"] * 100,
+            color=color,
+            linewidth=1.5,
+            alpha=0.6,
+        )
+        axes.plot(
+            rows["oracle_calls"],
+            rows["chance"] * 100,
+            color=color,
+            linestyle="none",
+            **DOTS,
+            label=f"start: {start}{note}",
+        )
         best = rows[rows["best"]].iloc[0]
-        axes.annotate(f"{best['oracle_calls']:.0f} calls: {best['chance']:.2%}\n{best['cx']:,.0f} CX gates",
-                      (best["oracle_calls"], best["chance"] * 100), xytext=(0, 12), textcoords="offset points",
-                      ha="center", color=INK)
-    axes.set(xlabel="oracle calls", ylabel="chance of measuring the shortest tour (%)", ylim=(0, 125), yticks=range(0, 101, 20),
-             title="Start from the 24 valid tours: 3 oracle calls instead of 12, 3x fewer gates\n"
-                   "(dots: real circuit, lines: theory sin²((2r+1)θ))")
+        axes.annotate(
+            f"{best['oracle_calls']:.0f} calls: {best['chance']:.2%}\n{best['cx']:,.0f} CX gates",
+            (best["oracle_calls"], best["chance"] * 100),
+            xytext=(0, 12),
+            textcoords="offset points",
+            ha="center",
+            color=INK,
+        )
+    axes.set(
+        xlabel="oracle calls",
+        ylabel="chance of measuring the shortest tour (%)",
+        ylim=(0, 125),
+        yticks=range(0, 101, 20),
+        title="Start from the 24 valid tours: 3 oracle calls instead of 12, 3x fewer gates\n"
+        "(dots: real circuit, lines: theory sin²((2r+1)θ))",
+    )
     tidy(axes, legend="upper right")
     figure.tight_layout()
     return figure
@@ -280,7 +448,12 @@ def search_space_chart(table: pd.DataFrame) -> Figure:
 
 # ---------------------------------------------------------------- 4. how many qubits?
 
-UNITS = {"1 m": 3, "10 m": 2, "100 m": 1, "1 km": 0}  # distances rounded to this many decimals of a km
+UNITS = {
+    "1 m": 3,
+    "10 m": 2,
+    "100 m": 1,
+    "1 km": 0,
+}  # distances rounded to this many decimals of a km
 
 
 def qubit_table() -> pd.DataFrame:
@@ -292,15 +465,22 @@ def qubit_table() -> pd.DataFrame:
     rows = []
     for unit, decimals in UNITS.items():
         rounded, K, circuit = real_problem(5, decimals)
-        _, seconds = timed(run_circuit, circuit)  # statevector: its time grows with every qubit
-        rows.append({
-            "unit": unit,
-            **{f"{register.name}_qubits": register.size for register in circuit.qregs},
-            "qubits": circuit.num_qubits,
-            "statevector_seconds": seconds,
-            "finds_shortest": good_tours(rounded, K) == [tours[0]],
-            "guaranteed": 5 * 10.0**-decimals < gap,
-        })
+        _, seconds = timed(
+            run_circuit, circuit
+        )  # statevector: its time grows with every qubit
+        rows.append(
+            {
+                "unit": unit,
+                **{
+                    f"{register.name}_qubits": register.size
+                    for register in circuit.qregs
+                },
+                "qubits": circuit.num_qubits,
+                "statevector_seconds": seconds,
+                "finds_shortest": good_tours(rounded, K) == [tours[0]],
+                "guaranteed": 5 * 10.0**-decimals < gap,
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -309,18 +489,44 @@ def qubits_chart(table: pd.DataFrame) -> Figure:
     axes = figure.subplots()
     left = np.zeros(len(table))
     for register, color in (("route", BLUE), ("cost", ORANGE), ("valid", AQUA)):
-        axes.barh(range(len(table)), table[f"{register}_qubits"], left=left, height=0.6, color=color,
-                  edgecolor="white", linewidth=2, label=f"{register} qubits")
+        axes.barh(
+            range(len(table)),
+            table[f"{register}_qubits"],
+            left=left,
+            height=0.6,
+            color=color,
+            edgecolor="white",
+            linewidth=2,
+            label=f"{register} qubits",
+        )
         left += table[f"{register}_qubits"]
     for y, row in table.iterrows():
-        answer = ("finds the shortest tour, guaranteed" if row["guaranteed"] else
-                  "finds it here only by luck: not guaranteed" if row["finds_shortest"] else "wrong tour")
-        axes.text(row["qubits"] + 0.5, y, f"{row['qubits']} qubits · statevector {seconds_text(row['statevector_seconds'])}"
-                  f" · {answer}", va="center", color=INK)
-    labels = [f"{unit} (we use)" if i == 0 else unit for i, unit in enumerate(table["unit"])]
-    axes.set(yticks=range(len(table)), yticklabels=labels, xlim=(0, 60), xlabel="qubits",
-             ylabel="distances rounded to",
-             title="Coarser distances: fewer cost qubits, and each qubit fewer about halves the statevector time")
+        answer = (
+            "finds the shortest tour, guaranteed"
+            if row["guaranteed"]
+            else "finds it here only by luck: not guaranteed"
+            if row["finds_shortest"]
+            else "wrong tour"
+        )
+        axes.text(
+            row["qubits"] + 0.5,
+            y,
+            f"{row['qubits']} qubits · statevector {seconds_text(row['statevector_seconds'])}"
+            f" · {answer}",
+            va="center",
+            color=INK,
+        )
+    labels = [
+        f"{unit} (we use)" if i == 0 else unit for i, unit in enumerate(table["unit"])
+    ]
+    axes.set(
+        yticks=range(len(table)),
+        yticklabels=labels,
+        xlim=(0, 60),
+        xlabel="qubits",
+        ylabel="distances rounded to",
+        title="Coarser distances: fewer cost qubits, and each qubit fewer about halves the statevector time",
+    )
     axes.invert_yaxis()
     tidy(axes, legend="lower right", grid="x")
     figure.tight_layout()
@@ -341,10 +547,19 @@ def threshold_table() -> pd.DataFrame:
         K = threshold(matrix, M)
         circuit, calls = threshold_search(matrix, K)
         chances = route_chances(circuit)
-        good = sum(chances[int(encode_tour(tour, 5), 2)] for tour in good_tours(matrix, K))
-        rows.append({"good_tours": M, "oracle_calls": calls, "chance_good": good,
-                     "chance_shortest": chances[shortest], "grover_looks": grover_looks(calls, good),
-                     "brute_force_looks": classical_looks(M, len(tours))})
+        good = sum(
+            chances[int(encode_tour(tour, 5), 2)] for tour in good_tours(matrix, K)
+        )
+        rows.append(
+            {
+                "good_tours": M,
+                "oracle_calls": calls,
+                "chance_good": good,
+                "chance_shortest": chances[shortest],
+                "grover_looks": grover_looks(calls, good),
+                "brute_force_looks": classical_looks(M, len(tours)),
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -352,18 +567,57 @@ def threshold_chart(table: pd.DataFrame) -> Figure:
     figure = Figure(figsize=(14, 5), facecolor="white")
     left, right = figure.subplots(1, 2)
     M = table["good_tours"]
-    left.plot(M, table["chance_good"] * 100, color=GRAY, linewidth=2, **DOTS, label="a tour with cost ≤ K")
-    left.plot(M, table["chance_shortest"] * 100, color=BLUE, linewidth=2, **DOTS, label="the shortest tour")
-    left.set(xlabel="good tours M  (K = the M-th shortest tour)", ylabel="chance of measuring (%)", ylim=(0, 105),
-             title="Only K = the shortest tour (M = 1) makes Grover return the shortest tour")
-    right.plot(M, table["brute_force_looks"], color=GRAY, linewidth=2, label="brute force, stops at a tour ≤ K")
-    right.plot(M, table["grover_looks"], color=BLUE, linewidth=2, **DOTS, label="Grover, real circuit")
+    left.plot(
+        M,
+        table["chance_good"] * 100,
+        color=GRAY,
+        linewidth=2,
+        **DOTS,
+        label="a tour with cost ≤ K",
+    )
+    left.plot(
+        M,
+        table["chance_shortest"] * 100,
+        color=BLUE,
+        linewidth=2,
+        **DOTS,
+        label="the shortest tour",
+    )
+    left.set(
+        xlabel="good tours M  (K = the M-th shortest tour)",
+        ylabel="chance of measuring (%)",
+        ylim=(0, 105),
+        title="Only K = the shortest tour (M = 1) makes Grover return the shortest tour",
+    )
+    right.plot(
+        M,
+        table["brute_force_looks"],
+        color=GRAY,
+        linewidth=2,
+        label="brute force, stops at a tour ≤ K",
+    )
+    right.plot(
+        M,
+        table["grover_looks"],
+        color=BLUE,
+        linewidth=2,
+        **DOTS,
+        label="Grover, real circuit",
+    )
     first = table.iloc[0]
-    right.annotate(f"we use M = 1: Grover {first['grover_looks']:.1f} looks,\nbrute force {first['brute_force_looks']:.1f}",
-                   (1, first["grover_looks"]), xytext=(70, 30), textcoords="offset points", color=INK,
-                   arrowprops={"arrowstyle": "-", "color": MUTED})
-    right.set(xlabel="good tours M", ylabel="average looks to find a tour ≤ K",
-              title="Grover saves the most looks when few tours are good")
+    right.annotate(
+        f"we use M = 1: Grover {first['grover_looks']:.1f} looks,\nbrute force {first['brute_force_looks']:.1f}",
+        (1, first["grover_looks"]),
+        xytext=(70, 30),
+        textcoords="offset points",
+        color=INK,
+        arrowprops={"arrowstyle": "-", "color": MUTED},
+    )
+    right.set(
+        xlabel="good tours M",
+        ylabel="average looks to find a tour ≤ K",
+        title="Grover saves the most looks when few tours are good",
+    )
     tidy(left, legend="center right")
     tidy(right, legend="upper right")
     figure.tight_layout()

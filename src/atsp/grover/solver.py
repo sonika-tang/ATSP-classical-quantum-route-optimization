@@ -25,7 +25,12 @@ from atsp.grover.encoding import decode_tour, encode_tour
 from atsp.grover.oracle import COST_TOLERANCE, good_tours, threshold_oracle
 from atsp.grover.start_state import tour_diffuser, tour_state
 
-BASIS_GATES = ["cx", "rz", "sx", "x"]  # common basis so gate counts are comparable across solvers
+BASIS_GATES = [
+    "cx",
+    "rz",
+    "sx",
+    "x",
+]  # common basis so gate counts are comparable across solvers
 SHOTS, SEED = 4096, 7
 
 
@@ -74,11 +79,15 @@ def grover_circuit(
     circuit = QuantumCircuit(*oracle.qregs)
     circuit.append(start.to_gate(label="start"), range(start.num_qubits))
     for _ in range(iterations):
-        circuit.append(oracle.to_gate(label="    oracle"), range(oracle.num_qubits))  # spaces: for drawing
+        circuit.append(
+            oracle.to_gate(label="    oracle"), range(oracle.num_qubits)
+        )  # spaces: for drawing
         circuit.append(reflect.to_gate(label="diffuser"), range(reflect.num_qubits))
     if measure:
         circuit.add_register(ClassicalRegister(num_qubits, "tour"))
-        circuit.measure(range(num_qubits), range(num_qubits))  # counts keys match encode_tour
+        circuit.measure(
+            range(num_qubits), range(num_qubits)
+        )  # counts keys match encode_tour
     return circuit
 
 
@@ -96,7 +105,9 @@ def threshold_search(
         raise ValueError(f"No tour has cost <= {K}.")
     calls = optimal_iterations(num_good, factorial(n - 1) if valid_only else 2**m)
     start, reflect = (tour_state(n), tour_diffuser(n)) if valid_only else (None, None)
-    return grover_circuit(threshold_oracle(matrix, K, scale), m, calls, start=start, reflect=reflect), calls
+    return grover_circuit(
+        threshold_oracle(matrix, K, scale), m, calls, start=start, reflect=reflect
+    ), calls
 
 
 # ---------------------------------------------------------------- running
@@ -113,17 +124,29 @@ def fastest_method(valid_only: bool) -> str:
 
 
 def run_circuit(
-    circuit: QuantumCircuit, shots: int = SHOTS, seed: int | None = SEED, method: str = "statevector", **options
+    circuit: QuantumCircuit,
+    shots: int = SHOTS,
+    seed: int | None = SEED,
+    method: str = "statevector",
+    **options,
 ) -> dict[str, int]:
     """Measured bitstring counts from the Aer simulator. `options` go to AerSimulator (e.g. precision)."""
     simulator = AerSimulator(method=method, seed_simulator=seed, **options)
-    return simulator.run(transpile(circuit, simulator, optimization_level=1), shots=shots).result().get_counts()
+    return (
+        simulator.run(transpile(circuit, simulator, optimization_level=1), shots=shots)
+        .result()
+        .get_counts()
+    )
 
 
 def exact_data(circuit: QuantumCircuit, method: str = "statevector") -> dict:
     """Exact data saved by a circuit's save_... instructions (no shots)."""
     simulator = AerSimulator(method=method)
-    return simulator.run(transpile(circuit, simulator, optimization_level=1)).result().data()
+    return (
+        simulator.run(transpile(circuit, simulator, optimization_level=1))
+        .result()
+        .data()
+    )
 
 
 def marked_bitstrings(oracle: QuantumCircuit, num_qubits: int) -> set[str]:
@@ -134,11 +157,18 @@ def marked_bitstrings(oracle: QuantumCircuit, num_qubits: int) -> set[str]:
     amplitudes = np.asarray(exact_data(circuit)["statevector"])
     if not np.allclose(amplitudes[2**num_qubits :], 0):
         raise ValueError("The oracle did not return its helper qubits to 0.")
-    return {format(i, f"0{num_qubits}b") for i in np.flatnonzero(amplitudes[: 2**num_qubits].real < 0)}
+    return {
+        format(i, f"0{num_qubits}b")
+        for i in np.flatnonzero(amplitudes[: 2**num_qubits].real < 0)
+    }
 
 
 def success_by_calls(
-    matrix: np.ndarray, K: float, max_calls: int, valid_only: bool = True, method: str | None = None
+    matrix: np.ndarray,
+    K: float,
+    max_calls: int,
+    valid_only: bool = True,
+    method: str | None = None,
 ) -> list[float]:
     """Exact chance of measuring a good tour after 0, 1, ..., max_calls oracle calls.
 
@@ -147,7 +177,9 @@ def success_by_calls(
     """
     n, m = len(matrix), 2 * (len(matrix) - 1)
     oracle = threshold_oracle(matrix, K)
-    start, reflect = (tour_state(n), tour_diffuser(n)) if valid_only else (None, diffuser(m))
+    start, reflect = (
+        (tour_state(n), tour_diffuser(n)) if valid_only else (None, diffuser(m))
+    )
     circuit = grover_circuit(oracle, m, 0, measure=False, start=start, reflect=reflect)
     circuit.save_probabilities(range(m), label="0")
     for call in range(1, max_calls + 1):
@@ -180,7 +212,9 @@ def success_probability(counts: dict[str, int], tours: Iterable[Tour], n: int) -
 
 def transpiled_resources(circuit: QuantumCircuit) -> dict:
     """Qubits, depth and gates after optimising into BASIS_GATES, plus the CX count."""
-    compiled = transpile(circuit, basis_gates=BASIS_GATES, optimization_level=3, seed_transpiler=0)
+    compiled = transpile(
+        circuit, basis_gates=BASIS_GATES, optimization_level=3, seed_transpiler=0
+    )
     return {**circuit_resources(compiled), "cx": compiled.count_ops().get("cx", 0)}
 
 
@@ -192,7 +226,9 @@ def route_text(tour: Tour) -> str:
     return "-".join(map(str, (START, *tour, START)))
 
 
-def route_table(matrix: np.ndarray, K: float, marked: set[str], counts: dict[str, int]) -> pd.DataFrame:
+def route_table(
+    matrix: np.ndarray, K: float, marked: set[str], counts: dict[str, int]
+) -> pd.DataFrame:
     """All tours, shortest first: good in brute force, marked by the oracle, shots measured."""
     n = len(matrix)
     shots = found_tours(counts, n)
@@ -222,11 +258,16 @@ def main(rank: int = 1) -> None:
 
     print(f"K = {K:.3f} km (tour {rank} of the brute-force list)")
     print("Oracle:", transpiled_resources(oracle))
-    print("Grover:", transpiled_resources(circuit.remove_final_measurements(inplace=False)))
+    print(
+        "Grover:",
+        transpiled_resources(circuit.remove_final_measurements(inplace=False)),
+    )
     print(table.to_string(index=False))
     print(f"The oracle marks {len(marked)} of {2**m} bitstrings")
     print(f"Brute force: {len(table)} tours checked")
-    print(f"Grover: {calls} oracle calls, {success:.1%} of {SHOTS} shots are a tour with cost <= K")
+    print(
+        f"Grover: {calls} oracle calls, {success:.1%} of {SHOTS} shots are a tour with cost <= K"
+    )
 
 
 if __name__ == "__main__":
