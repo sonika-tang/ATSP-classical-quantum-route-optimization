@@ -16,11 +16,13 @@ Endpoints (all JSON; errors are {"error": {"code", "message", "details"}}):
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import pairwise
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from atsp.api import algorithms, qaoa_profile
 from atsp.api.config import Settings
@@ -237,7 +239,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     def get_matrix(matrix_id: str):
         return services.matrices.get(matrix_id).to_json()
 
-    @app.post("/api/optimization-runs", status_code=202)
+    @app.post("/api/optimization-runs")
     def create_run(body: RunRequest):
         snapshot = services.matrices.get(body.matrix_id)
         status = algorithms.grover_status()
@@ -307,7 +309,28 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         services.geometry_cache.set(key, result)
         return result
 
+    _mount_frontend(app, settings)
     return app
+
+
+def _mount_frontend(app: FastAPI, settings: Settings) -> None:
+    """Serve the React SPA from the frontend build directory when it exists."""
+    dist = Path(settings.frontend_dir)
+    if not dist.is_dir():
+        return
+    index = dist / "index.html"
+    if not index.is_file():
+        return
+
+    if (dist / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="static-assets")
+
+    @app.get("/{path:path}")
+    def spa_fallback(path: str):
+        file = dist / path
+        if file.is_file() and ".." not in path:
+            return FileResponse(file)
+        return FileResponse(index)
 
 
 def main() -> None:

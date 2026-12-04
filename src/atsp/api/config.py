@@ -54,6 +54,7 @@ class Settings:
     http_timeout_s: float = 20.0
     snap_warning_m: float = 250.0
     run_workers: int = 1
+    frontend_dir: str = "frontend/dist"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -87,4 +88,5 @@ class Settings:
             http_timeout_s=float(_env("ATSP_HTTP_TIMEOUT_S", "20")),
             snap_warning_m=float(_env("ATSP_SNAP_WARNING_M", "250")),
             run_workers=max(1, int(_env("ATSP_RUN_WORKERS", "1"))),
+            frontend_dir=_env("ATSP_FRONTEND_DIR", "frontend/dist"),
         )

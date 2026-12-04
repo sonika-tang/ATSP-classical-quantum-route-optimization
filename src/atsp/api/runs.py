@@ -76,7 +76,7 @@ class RunManager:
         self._runs: dict[str, RunRecord] = {}
         self._lock = threading.Lock()
 
-    def submit(self, snapshot: MatrixSnapshot, request: RunRequest) -> RunRecord:
+    def submit(self, snapshot: MatrixSnapshot, request: RunRequest, sync: bool = False) -> RunRecord:
         matrix = snapshot.matrix()  # raises 409 for an incomplete matrix
         record = RunRecord(
             id=f"run_{uuid.uuid4().hex[:12]}",
@@ -98,7 +98,10 @@ class RunManager:
             "qaoa": request.config.qaoa,
             "grover": request.config.grover,
         }
-        self.executor.submit(self._execute, record, matrix, configs)
+        if sync:
+            self._execute(record, matrix, configs)
+        else:
+            self.executor.submit(self._execute, record, matrix, configs)
         return record
 
     def _execute(self, record: RunRecord, matrix, configs: dict) -> None:

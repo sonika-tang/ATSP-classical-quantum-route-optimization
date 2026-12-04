@@ -135,22 +135,6 @@ export function comparisonRows(results, availability = {}) {
     },
     { key: 'p', label: 'QAOA depth p', group: 'extra', get: (key) => (key === 'qaoa' ? cell(String(r(key).p), r(key).p) : NA) },
     {
-      key: 'penalty',
-      label: 'Penalty λ',
-      group: 'extra',
-      get: (key) =>
-        key === 'qaoa'
-          ? cell(`${num(r(key).penalty.weight, 4)} (${r(key).penalty.mode})`, r(key).penalty.weight)
-          : NA,
-    },
-    {
-      key: 'energy',
-      label: 'Final penalized energy',
-      group: 'extra',
-      note: 'QUBO/Ising energy including penalty terms. Not a distance.',
-      get: (key) => (key === 'qaoa' ? cell(num(r(key).energy.final, 3), r(key).energy.final) : NA),
-    },
-    {
       key: 'simulator',
       label: 'Simulator',
       group: 'extra',
@@ -162,12 +146,6 @@ export function comparisonRows(results, availability = {}) {
       label: 'Classical optimizer',
       group: 'core',
       get: (key) => (key === 'qaoa' ? cell(describeOptimizer(r(key).optimizer), r(key).optimizer.name) : NA),
-    },
-    {
-      key: 'termination',
-      label: 'Optimizer termination',
-      group: 'extra',
-      get: (key) => (key === 'qaoa' ? cell(`${r(key).optimizer.name}: ${r(key).optimizer.termination}`) : NA),
     },
     {
       key: 'executions',
@@ -182,12 +160,6 @@ export function comparisonRows(results, availability = {}) {
       },
     },
     {
-      key: 'gradients',
-      label: 'Gradient evaluations',
-      group: 'extra',
-      get: (key) => (key === 'qaoa' ? cell(String(r(key).optimizer.gradient_evaluations ?? 0), r(key).optimizer.gradient_evaluations ?? 0) : NA),
-    },
-    {
       key: 'threshold',
       label: 'Threshold K',
       group: 'extra',
@@ -197,18 +169,6 @@ export function comparisonRows(results, availability = {}) {
           : NA,
     },
     {
-      key: 'marked',
-      label: 'Marked tours (≤ K)',
-      group: 'extra',
-      note: 'Counted by classical brute-force preprocessing; the oracle itself only receives the matrix and K.',
-      get: (key) =>
-        key === 'grover' && isNum(r(key).marked_tours)
-          ? cell(`${r(key).marked_tours} of ${r(key).total_tours}`, r(key).marked_tours)
-          : key === 'grover'
-            ? cell(null)
-            : NA,
-    },
-    {
       key: 'oracle_calls',
       label: 'Grover iterations (oracle calls per shot)',
       group: 'extra',
@@ -216,19 +176,6 @@ export function comparisonRows(results, availability = {}) {
         key === 'grover'
           ? cell(isNum(r(key).iterations) ? `${r(key).iterations} (${r(key).iterations_source})` : 'No circuit run', r(key).iterations ?? null)
           : NA,
-    },
-    {
-      key: 'theory_success',
-      label: 'Theoretical success (≤ K)',
-      group: 'extra',
-      get: (key) =>
-        key === 'grover' ? cell(pct(r(key).theory_success_percent), r(key).theory_success_percent ?? null) : NA,
-    },
-    {
-      key: 'seed',
-      label: 'Seed',
-      group: 'extra',
-      get: (key) => (key === 'brute_force' ? NA : cell(String(r(key).seed), r(key).seed)),
     },
   ];
 
