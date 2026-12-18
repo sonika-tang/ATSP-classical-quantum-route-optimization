@@ -1,5 +1,6 @@
 import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
 import { useAppState } from '../../state/AppState.jsx';
+import AlgorithmSwatch from '../AlgorithmSwatch.jsx';
 import { currentResults } from '../../state/selectors.js';
 
 export default function RouteViewTabs() {
@@ -16,7 +17,7 @@ export default function RouteViewTabs() {
           disabled={!results[key]}
           onClick={() => dispatch({ type: 'SET_VIEW', view: key })}
         >
-          <span className="sw" style={{ background: ALGORITHMS[key].colorVar }} />
+          <AlgorithmSwatch algorithm={key} />
           {ALGORITHMS[key].short}
         </button>
       ))}

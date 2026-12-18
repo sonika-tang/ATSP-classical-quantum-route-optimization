@@ -1,7 +1,7 @@
 import { groverSimulator, thresholdSource } from '../../lib/evaluation.js';
 import { isNum, km, num, pct, routeNames, seconds, time } from '../../lib/format.js';
 import { describeOptimizer } from '../../lib/optimizerOptions.js';
-import { MatrixTable } from '../planner/MatrixPanel.jsx';
+import MatrixTable from '../MatrixTable.jsx';
 
 function Sparkline({ values, label }) {
   if (!values || values.length < 2) return <p className="small mut">Not enough evaluations to plot.</p>;
@@ -28,7 +28,7 @@ function Sparkline({ values, label }) {
 
 const Row = ({ label, children }) => (
   <tr>
-    <td className="mut" style={{ width: '36%' }}>
+    <td className="mut detail-label">
       {label}
     </td>
     <td>{children}</td>
@@ -110,7 +110,7 @@ function Qaoa({ entry, matrix }) {
           <Row label="Penalty λ">
             {num(r.penalty.weight, 6)} ({r.penalty.mode}); sufficient bound {num(r.penalty.sufficient_bound, 4)}, suggested{' '}
             {num(r.penalty.suggested_weight, 6)}
-            {!r.penalty.above_sufficient_bound && <div className="fh" style={{ color: 'var(--bad)' }}>Below the sufficient bound: an invalid assignment may have lower energy than some valid tours.</div>}
+            {!r.penalty.above_sufficient_bound && <div className="fh text-bad">Below the sufficient bound: an invalid assignment may have lower energy than some valid tours.</div>}
           </Row>
           <Row label="Penalized energy">
             initial {num(r.energy.initial, 3)} → final {num(r.energy.final, 3)} (uniform superposition{' '}

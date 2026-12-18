@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client.js';
 import { bruteResult, capabilities, matrix, places, qaoaResult, run } from '../test/fixtures.js';
 import { AppStateProvider, useAppState } from './AppState.jsx';
@@ -200,5 +200,179 @@ describe('Grover run configuration', () => {
     const [, algorithms, config] = api.createRun.mock.calls[0];
     expect(algorithms).toEqual(['grover']);
     expect(config.grover).toEqual({ threshold_km: null, iterations: null, shots: 4096, seed: null });
+  });
+});
+
+// Characterization tests: they pin down how the app recovers when the backend loses its
+// in-memory state (for example after an API server restart), so AppState can be refactored safely.
+describe('recovery when the backend loses state', () => {
+  const queued = (id, keys = ['brute_force', 'qaoa']) =>
+    run({ id, status: 'queued', steps: Object.fromEntries(keys.map((k) => [k, { status: 'queued' }])) });
+
+  // One polling interval (1 s), then let the async poll callback finish.
+  async function tick() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('submits algorithms in a fixed order, re-creating the matrix first, and announces the run', async () => {
+    const api = fakeApi({ createRun: vi.fn(async (matrixId, algorithms) => queued('run_1', algorithms)) });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['grover', 'brute_force', 'qaoa']));
+    expect(api.createMatrix).toHaveBeenCalledTimes(2); // once for "Generate", once more for the run
+    expect(api.createRun.mock.calls[0][1]).toEqual(['brute_force', 'qaoa', 'grover']);
+    expect(result.current.toast.text).toBe('Running Brute Force, QAOA, Grover...');
+  });
+
+  it('announces how a polled run ended', async () => {
+    const api = fakeApi({
+      createRun: vi.fn(async () => queued('run_1')),
+      getRun: vi.fn(async () =>
+        run({ id: 'run_1', status: 'completed_with_errors', steps: { brute_force: { status: 'succeeded', result: bruteResult }, qaoa: { status: 'failed', error: 'x' } } }),
+      ),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force', 'qaoa']));
+    await tick();
+    expect(result.current.toast.text).toBe('Run completed with errors.');
+  });
+
+  it('marks a run as lost after 5 failed polls and stops polling it', async () => {
+    const offline = new ApiError(0, 'network_error', 'Cannot reach the backend API.');
+    const api = fakeApi({
+      createRun: vi.fn(async () => queued('run_1')),
+      getRun: vi.fn(async () => {
+        throw offline;
+      }),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force', 'qaoa']));
+    for (let i = 0; i < 4; i++) await tick();
+    expect(result.current.state.runs.byId.run_1).toMatchObject({ status: 'queued', pollFailures: 4 });
+    await tick();
+    expect(result.current.state.runs.byId.run_1).toMatchObject({
+      status: 'failed',
+      pollFailures: 5,
+      localError: 'Lost contact with the backend: Cannot reach the backend API.',
+    });
+    await tick();
+    expect(api.getRun).toHaveBeenCalledTimes(5);
+    expect(api.createMatrix).toHaveBeenCalledTimes(2); // a network error never resubmits
+  });
+
+  it('resubmits a lost run on a fresh matrix on the third run_not_found', async () => {
+    const lost = new ApiError(404, 'run_not_found', 'Unknown run');
+    const api = fakeApi({
+      createRun: vi
+        .fn()
+        .mockResolvedValueOnce(queued('run_1'))
+        .mockResolvedValueOnce(run({ id: 'run_2', steps: { brute_force: { status: 'succeeded', result: bruteResult }, qaoa: { status: 'succeeded', result: qaoaResult } } })),
+      getRun: vi.fn(async () => {
+        throw lost;
+      }),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force', 'qaoa']));
+    await tick();
+    await tick();
+    expect(result.current.state.runs.byId.run_1.pollFailures).toBe(2);
+    expect(api.createRun).toHaveBeenCalledTimes(1);
+
+    await tick();
+    expect(api.createMatrix).toHaveBeenCalledTimes(3);
+    expect(api.createRun).toHaveBeenCalledTimes(2);
+    const [matrixId, algorithms, config] = api.createRun.mock.calls[1];
+    expect(matrixId).toBe('mx_abc');
+    expect(algorithms).toEqual(['brute_force', 'qaoa']);
+    expect(config).toEqual(api.createRun.mock.calls[0][2]);
+    expect(result.current.state.runs.byId.run_2.status).toBe('succeeded');
+    expect(result.current.toast.text).toBe('Server restarted — run resubmitted automatically.');
+  });
+
+  it('counts a failed resubmission as one more failed poll, with the original error', async () => {
+    const lost = new ApiError(404, 'run_not_found', 'Unknown run');
+    const api = fakeApi({
+      createRun: vi
+        .fn()
+        .mockResolvedValueOnce(queued('run_1'))
+        .mockRejectedValueOnce(new ApiError(503, 'busy', 'Backend busy')),
+      getRun: vi.fn(async () => {
+        throw lost;
+      }),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force', 'qaoa']));
+    await tick();
+    await tick();
+    await tick();
+    expect(api.createRun).toHaveBeenCalledTimes(2);
+    expect(result.current.state.runs.byId.run_1).toMatchObject({ status: 'queued', pollFailures: 3 });
+  });
+});
+
+describe('road geometry recovery', () => {
+  it('re-creates a lost matrix and retries the geometry under the new matrix id', async () => {
+    const api = fakeApi({
+      createMatrix: vi
+        .fn()
+        .mockResolvedValueOnce(matrix)
+        .mockResolvedValueOnce(matrix)
+        .mockResolvedValue({ ...matrix, matrix_id: 'mx_new' }),
+      routeGeometry: vi.fn(async (matrixId, route) => {
+        if (matrixId === 'mx_abc') throw new ApiError(404, 'matrix_not_found', 'Unknown matrix');
+        return { matrix_id: matrixId, route, coordinates: [[11.6, 104.9], [11.5, 104.9]] };
+      }),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force']));
+    await waitFor(() => expect(result.current.state.geometry['mx_new:0-1-3-2-4-0']?.status).toBe('ready'), { timeout: 4000 });
+    expect(api.routeGeometry).toHaveBeenCalledWith('mx_new', [0, 1, 3, 2, 4, 0]);
+    expect(currentMatrix(result.current.state).matrix_id).toBe('mx_new');
+  });
+
+  it('records the retry error when the retry fails too', async () => {
+    const api = fakeApi({
+      createMatrix: vi
+        .fn()
+        .mockResolvedValueOnce(matrix)
+        .mockResolvedValueOnce(matrix)
+        .mockRejectedValue(new ApiError(502, 'provider_error', 'OSRM down')),
+      routeGeometry: vi.fn(async () => {
+        throw new ApiError(404, 'matrix_not_found', 'Unknown matrix');
+      }),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force']));
+    const key = 'mx_abc:0-1-3-2-4-0';
+    await waitFor(() => expect(result.current.state.geometry[key]?.status).toBe('error'), { timeout: 4000 });
+    expect(result.current.state.geometry[key].error.message).toBe('OSRM down');
+  });
+
+  it('does not re-create the matrix for other geometry errors', async () => {
+    const api = fakeApi({
+      routeGeometry: vi.fn(async () => {
+        throw new ApiError(502, 'provider_error', 'OSRM route failed');
+      }),
+    });
+    const { result } = setup(api);
+    await selectFiveAndGenerate(result);
+    await act(() => result.current.actions.startRun(['brute_force']));
+    const key = 'mx_abc:0-1-3-2-4-0';
+    await waitFor(() => expect(result.current.state.geometry[key]?.status).toBe('error'), { timeout: 4000 });
+    expect(api.createMatrix).toHaveBeenCalledTimes(2);
   });
 });

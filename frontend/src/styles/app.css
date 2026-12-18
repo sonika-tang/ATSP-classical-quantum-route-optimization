@@ -164,6 +164,11 @@ button, select, input { font: inherit; color: inherit; }
 .legend div { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
 .sw.sq { border-radius: 3px; }
+.card-head h2 .sw { margin-right: 8px; }
+.data th .sw { margin-right: 6px; }
+.sw.legend-start { background: var(--navy); }
+.sw.legend-stop { border: 2px solid var(--teal); background: var(--card); }
+.sw.legend-result { border: 2px solid var(--mut); background: var(--card); }
 
 /* Leaflet divIcon markers */
 .pin-icon { background: none; border: none; }
@@ -240,6 +245,10 @@ button, select, input { font: inherit; color: inherit; }
 .meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; font-size: 12.5px; margin-top: 10px; }
 .meta dt { color: var(--mut); }
 .meta dd { margin: 0; overflow-wrap: anywhere; }
+/* The read-only "Fixed configuration" block of the QAOA and Grover settings. */
+.fixed-config { margin-top: 4px; }
+.fixed-config h3 { margin: 0 0 4px; }
+.fixed-config .meta { margin-top: 0; }
 .scroll { overflow-x: auto; }
 
 /* -------------------------------------------------------------- settings */
@@ -248,10 +257,12 @@ button, select, input { font: inherit; color: inherit; }
 .seg button[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px #0f1b2d22; }
 .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .fields { display: grid; gap: 10px; margin-top: 12px; }
+fieldset.fields { border: 0; padding: 0; margin: 12px 0 0; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .field label { display: block; font-size: 12.5px; color: var(--mut); margin-bottom: 3px; }
 .field input, .field select { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 15px; }
 .fh { font-size: 12px; color: var(--mut); margin-top: 3px; }
+.text-bad { color: var(--bad); }
 .steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; font-size: 13.5px; }
 .steps li { display: flex; gap: 8px; align-items: flex-start; }
 .steps .st { width: 18px; flex: none; text-align: center; }
@@ -299,6 +310,7 @@ table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.data th, table.data td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 table.data th { font-weight: 500; font-size: 13px; color: var(--mut); }
 table.data td.n, table.data th.n { text-align: right; white-space: nowrap; }
+table.data td.detail-label { width: 36%; }
 .na { color: var(--mut); }
 .toggle { border: 0; background: none; color: var(--teal); font-weight: 500; cursor: pointer; padding: 10px 0 0; min-height: 40px; }
 .acc details { border-top: 1px solid var(--line); }
