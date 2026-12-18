@@ -1,0 +1,18 @@
+# Benchmark outputs are compared byte for byte (raw-count SHA-256 checksums and the
+# analysis reproducibility tests), so they must be checked out exactly as the
+# benchmark code writes them, with LF, on every computer. core.autocrlf would
+# otherwise turn them into CRLF on Windows. The repository content is unchanged.
+results/archive/old_benchmark_v1/**/*.json text eol=lf
+results/archive/old_benchmark_v1/**/*.csv text eol=lf
+results/archive/old_benchmark_v1/**/*.md text eol=lf
+results/qaoa_benchmark_v2/**/*.json text eol=lf
+results/qaoa_benchmark_v2/**/*.csv text eol=lf
+results/qaoa_benchmark_v2/**/*.md text eol=lf
+
+# Exception: the dataset hash stored by both published benchmarks (v1
+# experiment_config "dataset.sha256", v2 "instances.I1.sha256") is the hash of the
+# Phnom Penh matrix as checked out on Windows, with CRLF. The run snapshots are byte
+# copies of it. (Later lines override earlier ones.)
+data/phnom_penh_matrix.csv text eol=crlf
+results/**/matrix_snapshot.csv text eol=crlf
+results/qaoa_benchmark_v2/**/config/instances/*.csv text eol=crlf
