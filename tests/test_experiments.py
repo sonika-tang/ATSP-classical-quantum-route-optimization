@@ -36,17 +36,15 @@ def test_matrix_product_state_is_exact_and_small():
     assert np.allclose(
         route_chances(circuit, MPS), route_chances(circuit, "statevector")
     )
-    assert (
-        largest_bond_dimension(circuit) <= 6
-    )  # never more than the 3! = 6 valid tours
+    # never more than the 3! = 6 valid tours
+    assert largest_bond_dimension(circuit) <= 6
 
 
 def test_fastest_simulator_gives_the_same_success_curve():
     K = threshold(REAL_4)
     for valid_only in (True, False):
-        fastest = success_by_calls(
-            REAL_4, K, 3, valid_only
-        )  # MPS for valid tours, else statevector
+        # MPS for valid tours, else statevector
+        fastest = success_by_calls(REAL_4, K, 3, valid_only)
         assert fastest == pytest.approx(
             success_by_calls(REAL_4, K, 3, valid_only, method="statevector")
         )

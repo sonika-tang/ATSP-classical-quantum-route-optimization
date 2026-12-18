@@ -36,5 +36,7 @@ export const ALGORITHMS = {
 };
 
 export const MAX_LOCATIONS = 5;
+export const TOUR_COUNT = Array.from({ length: MAX_LOCATIONS - 1 }, (_, i) => i + 1).reduce((product, k) => product * k, 1);
+export const LOCATION_PAIR_COUNT = (MAX_LOCATIONS * (MAX_LOCATIONS - 1)) / 2;
 export const TERMINAL_RUN_STATUSES = ['succeeded', 'failed', 'completed_with_errors'];
 export const isTerminalRun = (run) => TERMINAL_RUN_STATUSES.includes(run?.status);

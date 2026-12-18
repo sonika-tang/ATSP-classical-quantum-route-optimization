@@ -2,10 +2,11 @@
 // shots, seed). Bounds come from GET /api/capabilities -> algorithms.grover.parameters. The oracle
 // (threshold_oracle), the search space (valid tours) and the simulator (Aer, matrix product
 // state) are fixed by the backend and shown read-only.
+import { MAX_LOCATIONS, TOUR_COUNT } from '../../lib/algorithms.js';
 import { useAppState } from '../../state/AppState.jsx';
 import { GROVER_MAX_ITERATIONS } from '../../state/appReducer.js';
 import { groverIterationsMode } from '../../state/selectors.js';
-import { NumberField } from './QaoaSettings.jsx';
+import NumberField from './NumberField.jsx';
 
 export default function GroverSettings({ disabled }) {
   const { state, dispatch } = useAppState();
@@ -20,17 +21,17 @@ export default function GroverSettings({ disabled }) {
     set(next === 'manual' ? { iterationsMode: 'manual', iterations: g.iterations === '' ? '1' : g.iterations } : { iterationsMode: 'auto' });
 
   return (
-    <fieldset className="fields" disabled={disabled} style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
+    <fieldset className="fields" disabled={disabled}>
       <legend className="visually-hidden">Grover settings</legend>
-      <section aria-labelledby="g-fixed-title" style={{ marginTop: 4 }}>
-        <h3 id="g-fixed-title" className="small" style={{ margin: '0 0 4px' }}>
+      <section className="fixed-config" aria-labelledby="g-fixed-title">
+        <h3 id="g-fixed-title" className="small">
           Fixed configuration
         </h3>
-        <dl className="meta" aria-label="Fixed Grover configuration" style={{ marginTop: 0 }}>
+        <dl className="meta" aria-label="Fixed Grover configuration">
           <dt>Oracle</dt>
           <dd>Threshold oracle (distance matrix and K only)</dd>
           <dt>Search space</dt>
-          <dd>Valid tours only (24 for 5 locations)</dd>
+          <dd>{`Valid tours only (${TOUR_COUNT} for ${MAX_LOCATIONS} locations)`}</dd>
           <dt>Simulator</dt>
           <dd>{caps?.simulator ? `${caps.simulator.name === 'aer' ? 'Aer' : caps.simulator.name}, ${caps.simulator.method?.replaceAll('_', ' ')}` : 'Aer'}</dd>
         </dl>
@@ -68,7 +69,7 @@ export default function GroverSettings({ disabled }) {
       </div>
       <p className="fh">
         {mode === 'auto'
-          ? 'Automatic: the backend uses the optimal number of oracle + diffuser rounds for the marked tours among the 24 valid tours.'
+          ? `Automatic: the backend uses the optimal number of oracle + diffuser rounds for the marked tours among the ${TOUR_COUNT} valid tours.`
           : `Manual: exactly this many oracle + diffuser rounds (0–${maxIterations}); too many rounds overshoot and lower the success probability.`}
       </p>
       <div className="grid2">

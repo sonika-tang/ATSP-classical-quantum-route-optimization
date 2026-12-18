@@ -69,9 +69,6 @@ def run_fields(run) -> tuple:
     )
 
 
-# ------------------------------------------------------------ CostHamiltonian input
-
-
 @pytest.mark.parametrize("name", list(CONFIGS))
 def test_cost_hamiltonian_and_operator_give_identical_runs(toy, name):
     model, circuit = toy
@@ -141,9 +138,6 @@ def test_run_qaoa_keeps_the_cost_hamiltonian():
     assert run.cost_op == build_cost_hamiltonian_model(toy_matrix, 20).operator
 
 
-# ------------------------------------------------------------ one interface
-
-
 def test_every_optimizer_is_registered_once():
     assert set(RUNNERS) == set(OptimizerName)
     assert {cfg.name for cfg in CONFIGS.values()} == set(OptimizerName)
@@ -185,9 +179,6 @@ def test_gradient_estimate_counter_costs_no_execution(toy):
     evaluator.record_gradient_estimate()
     assert evaluator.gradient_evaluations == 1
     assert evaluator.circuit_executions == 0 and evaluator.primitive_calls == 0
-
-
-# ------------------------------------------------------------ seeds and starts
 
 
 def test_only_spsa_is_stochastic():

@@ -88,9 +88,6 @@ def constraint_penalties(bits: np.ndarray) -> np.ndarray:
     ).sum(axis=1)
 
 
-# ------------------------------------------------------------------------ encoding
-
-
 def test_sixteen_variables_in_a_four_by_four_grid():
     assert num_variables(N) == SIZE == 16
     tour = (2, 4, 3, 1)  # S -> 2 -> 4 -> 3 -> 1 -> S
@@ -190,9 +187,6 @@ def test_production_path_never_falls_back_to_the_toy_size(matrix):
 def test_short_tour_is_not_read_as_a_smaller_problem():
     with pytest.raises(ValueError, match="not a valid tour"):
         encode_tour((1, 2, 3), N)  # city 4 missing
-
-
-# ------------------------------------------------------------------------- penalty
 
 
 @pytest.mark.parametrize("num_cities", [2, 3, 4, 5])
@@ -333,9 +327,6 @@ def test_build_qubo_rejects_non_finite_penalty():
     for weight in (np.nan, np.inf, -1.0, 0.0):
         with pytest.raises(ValueError, match="positive and finite"):
             build_qubo(MATRICES["real"], penalty_weight=weight)
-
-
-# ---------------------------------------------------------------------------- QUBO
 
 
 def test_valid_tours_have_zero_penalty_and_energy_equal_to_distance(matrix):

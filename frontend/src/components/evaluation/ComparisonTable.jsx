@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
 import { comparisonRows } from '../../lib/evaluation.js';
+import AlgorithmSwatch from '../AlgorithmSwatch.jsx';
 
 export default function ComparisonTable({ results, availability }) {
   const [all, setAll] = useState(false);
@@ -16,7 +17,7 @@ export default function ComparisonTable({ results, availability }) {
               <th scope="col">Metric</th>
               {ALGORITHM_KEYS.map((key) => (
                 <th scope="col" key={key}>
-                  <span className="sw" style={{ background: ALGORITHMS[key].colorVar, marginRight: 6 }} />
+                  <AlgorithmSwatch algorithm={key} />
                   {ALGORITHMS[key].short}
                 </th>
               ))}

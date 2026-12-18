@@ -24,9 +24,6 @@ def toy() -> np.ndarray:
     return load_matrix(TOY_MATRIX_PATH)
 
 
-# ---------------------------------------------------------------- load_matrix
-
-
 def test_load_toy_matrix(toy):
     assert toy.shape == (4, 4)
     assert np.all(np.diag(toy) == 0)
@@ -55,9 +52,6 @@ def test_load_matrix_rejects_mismatched_labels(tmp_path):
     path.write_text("from/to,A,B\nB,0,1\nA,1,0\n")
     with pytest.raises(ValueError, match="labels"):
         load_matrix(path)
-
-
-# ------------------------------------------------------------------ tour_cost
 
 
 def test_tour_cost_forward(toy):
@@ -95,18 +89,12 @@ def test_format_route_closes_the_route_at_the_start():
     assert format_route(None) is None
 
 
-# ------------------------------------------------------------------ all_tours
-
-
 @pytest.mark.parametrize("n, expected_count", [(4, 6), (5, 24)])
 def test_all_tours_count(n, expected_count):
     tours = all_tours(n)
     assert len(tours) == expected_count  # (n-1)!
     assert len(set(tours)) == expected_count  # no duplicates
     assert all(is_valid_tour(tour, n) for tour in tours)
-
-
-# -------------------------------------------------------------- is_valid_tour
 
 
 def test_is_valid_tour_accepts_permutations():
@@ -129,7 +117,6 @@ def test_is_valid_tour_rejects(tour):
     assert not is_valid_tour(tour, 4)
 
 
-# ------------------------------------------------------- every module imports
 # Every module must always import, so one person's unfinished work never breaks the others' tests.
 
 MODULES = [

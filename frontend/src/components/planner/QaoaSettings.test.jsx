@@ -91,11 +91,13 @@ describe('QaoaSettings defaults and budget', () => {
     const budget = screen.getByLabelText('Circuit-execution budget / restart');
     expect(budget.min).toBe('10');
     expect(screen.getByText(/At least 10 at p = 2 \(one complete step\)/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('QAOA depth p'), { target: { value: '4' } });
-    expect(budget.min).toBe('18');
-    expect(screen.getByText(/At least 18 at p = 4/)).toBeTruthy();
+    // the backend offers only the benchmarked depths p = 1 and 2
+    const depth = screen.getByLabelText('QAOA depth p');
+    expect(depth.min).toBe('1');
+    expect(depth.max).toBe('2');
     fireEvent.change(screen.getByLabelText('QAOA depth p'), { target: { value: '1' } });
     expect(budget.min).toBe('6');
+    expect(screen.getByText(/At least 6 at p = 1/)).toBeTruthy();
   });
 
   it('explains that shots are the final measurement, not the budget', async () => {

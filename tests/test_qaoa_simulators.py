@@ -56,9 +56,6 @@ class CountingEstimator(BaseEstimatorV2):
         return self.inner.run(pubs, precision=precision)
 
 
-# ------------------------------------------------------------------ selection
-
-
 def test_named_simulators_build_the_expected_primitives():
     assert isinstance(make_estimator(AER), AerEstimator)
     assert isinstance(make_sampler(AER, seed=1), AerSampler)
@@ -125,9 +122,6 @@ def test_same_simulator_and_seed_give_the_same_counts(toy, simulator):
     assert sum(first.values()) == 300
 
 
-# -------------------------------------------------------------------- run_qaoa
-
-
 def test_aer_is_the_default_and_is_recorded(toy):
     run = run_qaoa(toy, 20, reps=1, restarts=1, shots=128, seed=2, maxiter=8)
     meta = run.simulator
@@ -188,9 +182,8 @@ def test_injected_primitives_are_used_and_recorded(toy):
     assert run.simulator["simulator"] == CUSTOM
     assert run.simulator["estimator"].endswith("CountingEstimator")
     assert run.simulator["sampler"] == "qiskit.primitives.StatevectorSampler"
-    assert (
-        run.simulator["sampler_seed"] is None
-    )  # the injected sampler keeps its own seed
+    # the injected sampler keeps its own seed
+    assert run.simulator["sampler_seed"] is None
     # Same primitives and seeds as the named reference configuration -> identical run.
     reference = run_qaoa(
         toy, 20, reps=1, restarts=2, shots=128, seed=3, maxiter=10, simulator=REFERENCE

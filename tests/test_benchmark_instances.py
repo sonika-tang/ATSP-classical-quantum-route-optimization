@@ -42,9 +42,6 @@ def sorted_costs(matrix):
     return np.sort([cost for _, cost in solve_brute_force(matrix)[2]])
 
 
-# ---------------------------------------------------------------- registry
-
-
 def test_only_i1_is_active():
     assert [spec.id for spec in reg.INSTANCES] == ["I1"]
     assert reg.PRIMARY_INSTANCE == "I1"
@@ -120,9 +117,6 @@ def test_check_rejects_missing_and_symmetric(tmp_path):
 def test_instance_status_reports_missing_files(tmp_path):
     rows = reg.instance_status([synthetic_spec(tmp_path)])
     assert rows[0]["status"] == "missing/invalid"
-
-
-# ------------------------------------------------- retired synthetic files
 
 
 @pytest.mark.parametrize("spec", reg.RETIRED_INSTANCES, ids=lambda s: s.id)

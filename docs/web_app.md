@@ -140,7 +140,7 @@ in a job has its own status (`queued`, `running`, `succeeded`, `failed`) and, on
 |---|---|---|
 | Brute Force | `bruteforce.solve_brute_force` | None |
 | Grover | `api.algorithms.run_grover_adapter` (uses `grover.oracle.threshold_oracle`, `grover.start_state`, `grover.solver`) | `threshold_km`, `iterations`, `shots`, `seed` (see below) |
-| QAOA | `qaoa.solver.run_qaoa` | `p` (1–4, default 2), `restarts`, `maxiter` (circuit-execution budget, default 1,000), `shots` (default 4,096), `seed`, `penalty`; optimizer (Adam), gradient (finite differences), simulator (Aer) and initialization fixed by the deployment profile (see below) |
+| QAOA | `qaoa.solver.run_qaoa` | `p` (1–2, default 2), `restarts`, `maxiter` (circuit-execution budget, default 1,000), `shots` (default 4,096), `seed`, `penalty`; optimizer (Adam), gradient (finite differences), simulator (Aer) and initialization fixed by the deployment profile (see below) |
 
 ### Brute Force
 
@@ -198,8 +198,8 @@ and too many iterations lower the success probability.
 **Availability.** `/api/capabilities` → `algorithms.grover` reports `available`, `reason` (when
 unavailable), `stage` (`"B"`: the real oracle), `oracle`, `search_space`,
 `simulator: {name: "aer", method: "matrix_product_state"}`, `default_threshold` and `encoding`.
-The adapter loads the Grover functions lazily; if this checkout lacks any of them, Grover is
-reported unavailable and runs that request it get a 409 `algorithm_unavailable`.
+The adapter imports the Grover functions directly, so Grover is always `available: true`
+(`reason` is `null`).
 `grover.oracle.lookup_oracle` (the test oracle that is told the good tours) is never used by the API.
 
 ### QAOA (deployment profile)
@@ -221,7 +221,7 @@ reported unavailable and runs that request it get a 409 `algorithm_unavailable`.
 
 | Field | Default | Range | Meaning |
 |---|---|---|---|
-| `p` | 2 | 1–4 | QAOA depth (2p angles) |
+| `p` | 2 | 1–2 | QAOA depth (2p angles); only the depths benchmark v2 selected from, larger is a 422 |
 | `maxiter` | 1,000 | 6–5,000, and at least one complete Adam step for `p` | **circuit-execution budget per restart**: exact energy evaluations, finite-difference probes included |
 | `shots` | 4,096 | 16–20,000 | measurement shots of the final sampling only (not charged to the budget) |
 | `restarts` | 1 | 1–10 | each restart has its own budget |
@@ -230,7 +230,7 @@ reported unavailable and runs that request it get a 409 `algorithm_unavailable`.
 
 The API `maxiter` is **not** Adam's step limit and not the shots. One Adam step costs 2·2p probes
 plus one energy at the new iterate, after one initial energy, so a budget must be at least
-1 + (4p + 1): **6 (p = 1), 10 (p = 2), 14 (p = 3), 18 (p = 4)**. A smaller budget is a 422 that
+1 + (4p + 1): **6 (p = 1), 10 (p = 2)**. A smaller budget is a 422 that
 names the minimum. With the defaults (p = 2, 1,000 executions) Adam takes 111 steps, as in the
 benchmark runs. The field name `maxiter` is kept for compatibility.
 
@@ -294,6 +294,9 @@ benchmark runs. The field name `maxiter` is kept for compatibility.
   for this matrix. It is never a hard-coded λ = 20.
 - A custom λ is accepted. If it is not above the sufficient bound C_max / P_min, the result
   reports `above_sufficient_bound: false`.
+- The bound is classical assistance: C_max is the longest of the (n−1)! valid tours, found by
+  brute force in `penalty.analyze_penalty`, and P_min = 2. The result states this in
+  `penalty.bound_source`, as Grover states its own in `classical_preprocessing`.
 - Before the penalty is computed, the QAOA step checks the matrix strictly
   (`qaoa.validation.validate_distance_matrix`: exactly 5 locations, finite, non-negative, zero
   diagonal, nothing missing). A matrix that fails is reported as a failed QAOA step naming the
@@ -435,8 +438,8 @@ indices, starting and ending at 0), `distance_km` (from the matrix), `is_valid`,
 | `timing` | `preprocessing_s`, `circuit_build_s`, `simulation_s` (included in `execution_time_s`) and `resources_s` (not included) |
 | `top_tours` | Up to 10 most frequently measured valid tours: route, count, distance, `meets_threshold` |
 
-When a job runs Brute Force and Grover together, Grover's `optimality_gap_percent` is
-recomputed from that job's Brute Force result (the same matrix, so the same value).
+Grover's `optimality_gap_percent` is measured against the optimum its own classical
+preprocessing found, so it is the same whether or not the job also runs Brute Force.
 
 ### Validation and errors
 
@@ -447,13 +450,13 @@ recomputed from that job's Brute Force result (the same matrix, so the same valu
 | 422 | `invalid_route` | Geometry requested for a route that is not a tour of the snapshot |
 | 404 | `matrix_not_found`, `run_not_found` | Unknown id (both are held in memory only) |
 | 409 | `matrix_incomplete` | Run requested on a matrix with unreachable pairs |
-| 409 | `algorithm_unavailable` | Grover requested while the backend reports it unavailable |
 | 502 | `provider_error` | Nominatim or OSRM failed |
 
 A solver error during a job does not fail the request: that step becomes `failed` with its
 `error` and `error_code` (`algorithm_failed`), the other steps still run, and the job ends
 `completed_with_errors`. The frontend shows request errors under the run buttons and failed steps
-in the run progress list; a failed step is never shown as a result.
+in the run progress list; a failed step is never shown as a result. The step carries no
+traceback: the server logs it (logger `atsp.api.runs`).
 
 ## Comparison and evaluation views
 

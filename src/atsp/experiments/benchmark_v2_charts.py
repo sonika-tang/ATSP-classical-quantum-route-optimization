@@ -30,7 +30,7 @@ from atsp.experiments.benchmark_v2_analysis import (
     write_csv,
 )
 
-# Reference palette (dataviz skill): first three categorical slots, validated all-pairs.
+# The first three categorical colours, checked pairwise to stay distinguishable.
 COLORS = {"COBYLA": "#257de0", "SPSA": "#f47230", "ADAM": "#00b894"}
 SIMULATOR_COLORS = {bench.AER: "#257de0", bench.REFERENCE: "#f47230"}
 INK, INK_2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
@@ -77,9 +77,6 @@ def _save(fig, path: Path) -> None:
     plt.close(fig)
 
 
-# ----------------------------------------------------------------- figure 1
-
-
 def figure_1_rows(config, records) -> list[dict]:
     """One row per completed Stage B Aer run (p = 1 and 2); zeros are kept."""
     rows = []
@@ -114,10 +111,11 @@ def figure_1(path: Path, rows: list[dict]) -> None:
 
     fig, ax = plt.subplots(figsize=(8, 5))
     offsets = {1: -0.18, 2: 0.18}
+    # p = 1 hollow circle, p = 2 filled diamond
     markers = {
         1: ("o", "none"),
         2: ("D", None),
-    }  # p = 1 hollow circle, p = 2 filled diamond
+    }
     zeros_total = 0
     for i, optimizer in enumerate(bench.OPTIMIZERS):
         for p in bench.DEPTHS:
@@ -223,9 +221,6 @@ def figure_1(path: Path, rows: list[dict]) -> None:
     _save(fig, path)
 
 
-# ----------------------------------------------------------------- figure 2
-
-
 def figure_2_rows(config, records, p: int = 2) -> list[dict]:
     """Median best-candidate P(optimal) per checkpoint (Stage B, Aer, depth p)."""
     rows = []
@@ -302,9 +297,6 @@ def figure_2(path: Path, rows: list[dict], checkpoints: list[int]) -> None:
     _save(fig, path)
 
 
-# ----------------------------------------------------------------- figure 3
-
-
 def figure_3_rows(records) -> list[dict]:
     rows = []
     for p in bench.DEPTHS:
@@ -364,9 +356,6 @@ def figure_3(path: Path, rows: list[dict]) -> None:
     )
     ax.legend(loc="upper left")
     _save(fig, path)
-
-
-# ------------------------------------------------------------------- entry
 
 
 def write_figures(folder: Path, config: dict, records: list[dict]) -> dict[str, Any]:

@@ -11,7 +11,6 @@ simulator provenance; Grover reports its threshold search (real oracle over the 
 the classical preprocessing it needed, its measurements and its circuit resources.
 """
 
-import importlib
 import secrets
 import time
 from math import factorial
@@ -20,11 +19,22 @@ from typing import Any
 import numpy as np
 
 from atsp.api import qaoa_profile
-from atsp.api.errors import ApiError
 from atsp.api.schemas import GroverConfig, QaoaConfig
 from atsp.bruteforce import solve_brute_force
-from atsp.core import START, Tour, tour_cost
+from atsp.core import BASIS_GATES, START, Tour, tour_cost
 from atsp.eval.metrics import optimality_gap, valid_tour_rate
+from atsp.grover.oracle import COST_TOLERANCE, threshold_oracle
+from atsp.grover.solver import (
+    fastest_method,
+    found_tours,
+    grover_circuit,
+    optimal_iterations,
+    run_circuit,
+    success_probability,
+    theory_success,
+    transpiled_resources,
+)
+from atsp.grover.start_state import tour_diffuser, tour_state
 from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.qiskit_operator import identity_offset
 from atsp.qaoa.solver import run_qaoa
@@ -36,9 +46,6 @@ TOP_SAMPLES = 10
 def route_indices(tour: Tour | None) -> list[int] | None:
     """(2, 4, 3, 1) -> [0, 2, 4, 3, 1, 0]."""
     return None if tour is None else [START, *map(int, tour), START]
-
-
-# ---------------------------------------------------------------- Brute Force
 
 
 def run_brute_force(matrix: np.ndarray, config: Any = None) -> dict:
@@ -66,9 +73,6 @@ def run_brute_force(matrix: np.ndarray, config: Any = None) -> dict:
             for tour, cost in ranked
         ],
     }
-
-
-# ----------------------------------------------------------------------- QAOA
 
 
 def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
@@ -149,6 +153,9 @@ def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
             "margin": analysis.margin,
             "above_sufficient_bound": penalty_weight > analysis.penalty_weight_bound,
             "min_invalid_penalty": analysis.min_invalid_penalty,
+            # Classical assistance, reported like Grover's classical_preprocessing.
+            "bound_source": "brute force: C_max, the longest of the (n-1)! valid tours "
+            "(qaoa.penalty.analyze_penalty); sufficient bound = C_max / P_min, P_min = 2",
         },
         "energy": {
             "units": "penalized QUBO/Ising energy (km + penalty terms), not a route distance",
@@ -212,34 +219,10 @@ def run_qaoa_adapter(matrix: np.ndarray, config: QaoaConfig) -> dict:
     }
 
 
-# --------------------------------------------------------------------- Grover
-
-# What the adapter uses from the merged Grover implementation (atsp.grover). The same pieces as
-# grover.solver.threshold_search(valid_only=True): the real threshold oracle, the valid-tour
-# start state and its diffuser, then the Aer simulator method chosen by fastest_method. Loaded
-# lazily: if any name is missing, Grover is reported unavailable (HTTP 409) instead of failing
-# at import. lookup_oracle (the test-only oracle that is TOLD the good tours) is never used.
-GROVER_API = {
-    "atsp.grover.solver": (
-        "grover_circuit",
-        "run_circuit",
-        "fastest_method",
-        "optimal_iterations",
-        "theory_success",
-        "found_tours",
-        "success_probability",
-        "transpiled_resources",
-    ),
-    "atsp.grover.oracle": ("threshold_oracle",),
-    "atsp.grover.start_state": ("tour_state", "tour_diffuser"),
-}
-# Constants the adapter needs (numbers, not functions).
-GROVER_CONSTANTS = {
-    "atsp.grover.oracle": (
-        "COST_TOLERANCE",
-    ),  # same tolerance as grover.oracle.good_tours
-    "atsp.grover.solver": ("BASIS_GATES",),
-}
+# The adapter uses the merged Grover implementation directly: the real threshold oracle, the
+# valid-tour start state and its diffuser (the pieces of grover.solver.threshold_search with
+# valid_only=True), then the Aer method chosen by fastest_method. lookup_oracle (the test-only
+# oracle that is TOLD the good tours) is never used.
 GROVER_VALID_ONLY = (
     True  # search the (n-1)! valid tours, as threshold_search does by default
 )
@@ -250,41 +233,19 @@ GROVER_STAGE = "B"  # the real oracle (Stage A was the lookup oracle)
 TOP_TOURS = 10
 
 
-def _load_grover() -> dict[str, Any] | None:
-    """The Grover functions and constants, or None if this checkout lacks any of them."""
-    loaded: dict[str, Any] = {}
-    for table, accept in (
-        (GROVER_API, callable),
-        (GROVER_CONSTANTS, lambda value: value is not None),
-    ):
-        for module_name, names in table.items():
-            try:
-                module = importlib.import_module(module_name)
-            except ImportError:
-                return None
-            for name in names:
-                value = getattr(module, name, None)
-                if not accept(value):
-                    return None
-                loaded[name] = value
-    return loaded
-
-
 def grover_status() -> dict:
-    grover = _load_grover()
-    available = grover is not None
-    method = grover["fastest_method"](GROVER_VALID_ONLY) if available else None
+    """Description of the Grover search for GET /api/capabilities."""
     return {
-        "available": available,
-        "reason": None
-        if available
-        else "The Grover implementation could not be loaded in this backend (atsp.grover "
-        "is missing threshold_oracle, the valid-tour start state or the solver helpers).",
-        "stage": GROVER_STAGE if available else None,
+        "available": True,
+        "reason": None,
+        "stage": GROVER_STAGE,
         "oracle": f"{GROVER_ORACLE}: marks every valid tour with distance <= K, built from "
         "the distance matrix and K only",
         "search_space": "the (n-1)! valid tours (24 for 5 locations)",
-        "simulator": {"name": GROVER_SIMULATOR, "method": method},
+        "simulator": {
+            "name": GROVER_SIMULATOR,
+            "method": fastest_method(GROVER_VALID_ONLY),
+        },
         "default_threshold": "the shortest tour (brute force); a user threshold_km is accepted",
         "encoding": "2 bits per tour position: 2(n-1) = 8 route qubits for 5 locations, plus "
         "the oracle's cost and valid qubits",
@@ -316,14 +277,11 @@ def run_grover_adapter(matrix: np.ndarray, config: GroverConfig) -> dict:
     3. Aer, method fastest_method(True) (matrix product state), `shots` shots, `seed`.
     4. Decode (found_tours), score against K and the optimum, transpiled resources.
     """
-    grover = _load_grover()
-    if grover is None:
-        raise ApiError(409, "algorithm_unavailable", grover_status()["reason"])
     matrix = np.asarray(matrix, dtype=float)
     n = len(matrix)
     route_qubits = 2 * (n - 1)  # the measured route register (threshold_search's m)
     num_tours = factorial(n - 1)  # the valid search space: N = (n-1)!, never 2^qubits
-    tolerance = float(grover["COST_TOLERANCE"])
+    tolerance = COST_TOLERANCE
     seed, seed_source = (
         (config.seed, "user")
         if config.seed is not None
@@ -403,31 +361,27 @@ def run_grover_adapter(matrix: np.ndarray, config: GroverConfig) -> dict:
     if config.iterations is not None:
         iterations, iterations_source = config.iterations, "manual"
     else:
-        iterations = grover["optimal_iterations"](len(marked), num_tours)
+        iterations = optimal_iterations(len(marked), num_tours)
         iterations_source = "automatic"
 
     clock = time.perf_counter()
-    circuit = grover["grover_circuit"](
-        grover["threshold_oracle"](matrix, threshold),
+    circuit = grover_circuit(
+        threshold_oracle(matrix, threshold),
         route_qubits,
         iterations,
-        start=grover["tour_state"](n),
-        reflect=grover["tour_diffuser"](n),
+        start=tour_state(n),
+        reflect=tour_diffuser(n),
     )
     build_s = time.perf_counter() - clock
-    method = grover["fastest_method"](GROVER_VALID_ONLY)
+    method = fastest_method(GROVER_VALID_ONLY)
     clock = time.perf_counter()
-    counts = grover["run_circuit"](
-        circuit, shots=config.shots, seed=seed, method=method
-    )
+    counts = run_circuit(circuit, shots=config.shots, seed=seed, method=method)
     simulate_s = time.perf_counter() - clock
-    found = grover["found_tours"](counts, n)  # valid tours, most frequent first
-    success = grover["success_probability"](counts, marked, n)
+    found = found_tours(counts, n)  # valid tours, most frequent first
+    success = success_probability(counts, marked, n)
     elapsed = time.perf_counter() - started
     clock = time.perf_counter()
-    resources = grover["transpiled_resources"](
-        circuit.remove_final_measurements(inplace=False)
-    )
+    resources = transpiled_resources(circuit.remove_final_measurements(inplace=False))
     resources_s = time.perf_counter() - clock
 
     shots = sum(counts.values())
@@ -461,9 +415,7 @@ def run_grover_adapter(matrix: np.ndarray, config: GroverConfig) -> dict:
         "iterations_source": iterations_source,
         "oracle_calls_per_shot": iterations,
         "success_probability_percent": success * 100,
-        "theory_success_percent": grover["theory_success"](
-            len(marked), num_tours, iterations
-        )
+        "theory_success_percent": theory_success(len(marked), num_tours, iterations)
         * 100,
         "valid_rate_percent": valid_tour_rate(valid_shots, shots),
         "valid_shots": valid_shots,
@@ -478,7 +430,7 @@ def run_grover_adapter(matrix: np.ndarray, config: GroverConfig) -> dict:
         "gate_count": resources.get("gates"),
         "cx_count": resources.get("cx"),
         "resources_note": "Transpiled Grover circuit without measurements "
-        f"(basis {list(grover['BASIS_GATES'])}, optimization level 3).",
+        f"(basis {BASIS_GATES}, optimization level 3).",
         "oracle_note": "Real threshold oracle: it adds each tour's road distances inside the "
         "circuit and flips the sign of every valid tour with distance <= K. It is built "
         "from the distance matrix and K only; brute force is used classically for the "

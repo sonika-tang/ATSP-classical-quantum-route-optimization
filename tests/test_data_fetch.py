@@ -94,9 +94,6 @@ def fake_server(monkeypatch):
     return server
 
 
-# ------------------------------------------------------------------ request
-
-
 def test_build_url_uses_lon_lat_order(paths):
     locations = data_fetch.read_locations(paths["locations_path"])
     assert data_fetch.build_url(locations) == EXPECTED_URL
@@ -120,9 +117,6 @@ def test_http_get_is_one_get_with_timeout(monkeypatch):
     url, kwargs = calls[0]
     assert url == EXPECTED_URL
     assert kwargs["timeout"] == 30
-
-
-# ------------------------------------------------------------------- matrix
 
 
 def test_meters_to_km_without_transpose(paths, fake_server):
@@ -155,9 +149,6 @@ def test_symmetric_matrix_warns_but_saves(paths, fake_server):
     with pytest.warns(UserWarning, match="symmetric"):
         data_fetch.fetch_matrix(**paths)
     assert paths["matrix_path"].exists()
-
-
-# ------------------------------------------------------------------- errors
 
 
 @pytest.mark.parametrize(
@@ -221,9 +212,6 @@ def test_zero_distance_between_different_locations_raises(paths, fake_server):
     )
     with pytest.raises(ValueError, match="same road point"):
         data_fetch.fetch_matrix(**paths)
-
-
-# --------------------------------------------------------------------- meta
 
 
 def test_meta_contents(paths, fake_server):

@@ -1,61 +1,8 @@
-import { MAX_LOCATIONS } from '../../lib/algorithms.js';
+import { LOCATION_PAIR_COUNT, MAX_LOCATIONS } from '../../lib/algorithms.js';
 import { shortName, time } from '../../lib/format.js';
 import { useAppState } from '../../state/AppState.jsx';
 import { canGenerateMatrix, currentMatrix } from '../../state/selectors.js';
-
-const head = (i) => (i === 0 ? 'S' : String(i));
-
-export function MatrixTable({ matrix }) {
-  const unreachable = new Set(matrix.unreachable_pairs.map((p) => `${p.from}-${p.to}`));
-  return (
-    <>
-      <div className="scroll">
-        <table className="mtx tnum" aria-label="Distance matrix in km, row = from, column = to">
-          <thead>
-            <tr>
-              <th scope="col">From \ To</th>
-              {matrix.locations.map((l) => (
-                <th key={l.id} scope="col" title={l.name}>
-                  {head(l.index)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {matrix.distances_km.map((row, i) => (
-              <tr key={matrix.locations[i].id}>
-                <th scope="row" title={matrix.locations[i].name} style={{ textAlign: 'left', fontWeight: 500 }}>
-                  {head(i)}
-                </th>
-                {row.map((v, j) =>
-                  i === j ? (
-                    <td key={j} className="d">
-                      —
-                    </td>
-                  ) : unreachable.has(`${i}-${j}`) ? (
-                    <td key={j} className="miss" title="No road route">
-                      none
-                    </td>
-                  ) : (
-                    <td key={j}>{v.toFixed(2)}</td>
-                  ),
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="legend-list">
-        {matrix.locations.map((l) => (
-          <li key={l.id}>
-            <b>{head(l.index)}</b> {l.name}
-            {l.index === 0 ? ' (start and end)' : ''}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
+import MatrixTable from '../MatrixTable.jsx';
 
 export default function MatrixPanel() {
   const { state, actions } = useAppState();
@@ -89,7 +36,7 @@ export default function MatrixPanel() {
               ? m.note
               : missing > 0
                 ? `Select ${missing} more location${missing > 1 ? 's' : ''} first.`
-                : 'Builds a 5 × 5 directed road-distance matrix with OSRM.'}
+                : `Builds a ${MAX_LOCATIONS} × ${MAX_LOCATIONS} directed road-distance matrix with OSRM.`}
         </p>
       )}
 
@@ -122,7 +69,10 @@ export default function MatrixPanel() {
               OSRM {matrix.provider.service} API, profile {matrix.provider.profile}
             </dd>
             <dt>Directed</dt>
-            <dd>{matrix.asymmetric_pairs ?? '—'} of 10 pairs differ by direction</dd>
+            <dd>
+              {matrix.asymmetric_pairs ?? '—'}
+              {` of ${LOCATION_PAIR_COUNT} pairs differ by direction`}
+            </dd>
           </dl>
           <p className="foot">Road data {matrix.provider.attribution}.</p>
         </>

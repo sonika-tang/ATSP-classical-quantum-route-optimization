@@ -201,9 +201,8 @@ def _strip(ax, records, p, key, *, ylabel=None, mean_per_simulator=False):
     ax.set_title(f"QAOA depth p = {p}")
     ax.grid(axis="x", visible=False)
     for tick, opt in zip(ax.get_xticklabels(), OPTIMIZERS, strict=True):
-        tick.set_color(
-            TEXT
-        )  # labels stay in text ink; colour identity sits on the marks
+        # labels stay in text ink; colour identity sits on the marks
+        tick.set_color(TEXT)
         tick.set_fontweight("bold" if opt == "COBYLA" else "normal")
     if ylabel:
         ax.set_ylabel(ylabel)

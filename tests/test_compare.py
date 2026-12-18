@@ -72,27 +72,24 @@ def test_grover_needs_fewer_looks_than_brute_force_on_real_places():
 
 def test_brute_force_success_matches_counting_every_choice():
     for looks in range(10):
-        choices = list(
-            combinations(range(8), min(looks + 1, 8))
-        )  # tours checked plus the guess
+        # tours checked plus the guess
+        choices = list(combinations(range(8), min(looks + 1, 8)))
         hits = sum(0 in choice for choice in choices)  # tour 0 is the good one
         assert brute_force_success(looks, 8) == pytest.approx(hits / len(choices))
 
 
 def test_grover_beats_brute_force_after_the_same_looks():
     table = real_table(REAL_4, max_calls=1)
-    assert table["grover"][0] == pytest.approx(
-        table["brute_force"][0]
-    )  # no look: a guess
+    # no look: a guess
+    assert table["grover"][0] == pytest.approx(table["brute_force"][0])
     assert table["grover"][1] > table["brute_force"][1] == pytest.approx(3 / 6)
 
 
 def test_growth_table_and_chart():
     table = growth_table(REAL_4, largest_n=12)
     assert list(table["brute_force"]) == [factorial(n - 1) for n in range(4, 13)]
-    assert table["grover_simulated"][0] == pytest.approx(
-        table["grover"][0]
-    )  # simulated n = 4
+    # simulated n = 4
+    assert table["grover_simulated"][0] == pytest.approx(table["grover"][0])
     assert table["grover_simulated"][1:].isna().all()  # larger n: formula only
     assert (table["grover"] < table["brute_force_stops_at_K"]).all()
     assert table["grover"].iloc[-1] == pytest.approx(

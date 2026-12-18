@@ -1,9 +1,10 @@
-import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
+import { ALGORITHMS, ALGORITHM_KEYS, MAX_LOCATIONS } from '../../lib/algorithms.js';
 import { gapPercent, thresholdSource } from '../../lib/evaluation.js';
 import { isNum, km, num, pct, seconds, shortName } from '../../lib/format.js';
 import { describeOptimizer } from '../../lib/optimizerOptions.js';
 import { useAppState } from '../../state/AppState.jsx';
 import { currentMatrix, currentResults } from '../../state/selectors.js';
+import AlgorithmSwatch from '../AlgorithmSwatch.jsx';
 
 function Legs({ route, matrix }) {
   return (
@@ -36,7 +37,7 @@ function AlgorithmResult({ algorithm, result, results, matrix }) {
     <>
       <div className="card-head">
         <h2>
-          <span className="sw" style={{ background: meta.colorVar, marginRight: 8 }} />
+          <AlgorithmSwatch algorithm={algorithm} />
           {meta.label}
         </h2>
         <span className="small mut">{seconds(result.execution_time_s)}</span>
@@ -53,7 +54,7 @@ function AlgorithmResult({ algorithm, result, results, matrix }) {
           <div>
             Final penalized energy <b className="tnum">{num(result.energy.final, 3)}</b> (QUBO/Ising energy with penalties, not a
             distance) · λ = {num(result.penalty.weight, 4)} ({result.penalty.mode})
-            {!result.penalty.above_sufficient_bound && <b style={{ color: 'var(--bad)' }}> below the sufficient bound</b>}
+            {!result.penalty.above_sufficient_bound && <b className="text-bad"> below the sufficient bound</b>}
           </div>
           <div className="mut">
             {describeOptimizer(result.optimizer)}: {result.optimizer.termination.replaceAll('_', ' ')}
@@ -93,12 +94,12 @@ export default function ResultCard() {
   const any = ALGORITHM_KEYS.some((k) => results[k]);
 
   if (!matrix || !any) {
-    const done = [state.trip.locations.length === 5, Boolean(matrix), any];
+    const done = [state.trip.locations.length === MAX_LOCATIONS, Boolean(matrix), any];
     return (
       <section className="card" aria-live="polite">
         <h2>Route</h2>
         <ol className="howto">
-          {['Select 5 locations and a start', 'Generate the distance matrix', 'Run an algorithm or compare all'].map((t, i) => (
+          {[`Select ${MAX_LOCATIONS} locations and a start`, 'Generate the distance matrix', 'Run an algorithm or compare all'].map((t, i) => (
             <li key={t} className={done[i] ? 'done' : ''}>
               <b>{done[i] ? '✓' : i + 1}</b>
               {t}
@@ -118,7 +119,7 @@ export default function ResultCard() {
             const r = results[key]?.result;
             return (
               <li key={key}>
-                <span className="sw" style={{ background: ALGORITHMS[key].colorVar }} />
+                <AlgorithmSwatch algorithm={key} />
                 <span>{ALGORITHMS[key].short}</span>
                 <b className="tnum">{r ? (r.route ? km(r.distance_km) : 'no tour') : 'not run'}</b>
               </li>

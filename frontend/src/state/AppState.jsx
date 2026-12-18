@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { atspApi } from '../api/atspApi.js';
 import { ALGORITHM_KEYS, ALGORITHMS, isTerminalRun } from '../lib/algorithms.js';
-import { appReducer, initialState, tripSignature } from './appReducer.js';
+import { appReducer, initialState, RESUBMIT_AFTER_POLL_FAILURES, tripSignature } from './appReducer.js';
 import { buildRunConfig, currentMatrix, currentResults, geometryKey } from './selectors.js';
 
 const AppStateContext = createContext(null);
@@ -16,6 +16,16 @@ export function AppStateProvider({ children, api = atspApi }) {
   stateRef.current = state;
 
   const notify = useCallback((text) => setToast({ text, at: Date.now() }), []);
+
+  // The backend keeps matrices in memory only, so a matrix id disappears when the API server
+  // restarts. Build the matrix again for the current trip and return the backend's answer.
+  const recreateMatrix = useCallback(async () => {
+    const { trip } = stateRef.current;
+    const signature = tripSignature(trip);
+    const data = await api.createMatrix(trip.locations, trip.startId);
+    dispatch({ type: 'MATRIX_SUCCEEDED', signature, data });
+    return data;
+  }, [api]);
 
   // Capabilities once at start: which algorithms and parameters the backend supports.
   useEffect(() => {
@@ -60,18 +70,11 @@ export function AppStateProvider({ children, api = atspApi }) {
         const current = stateRef.current;
         if (!currentMatrix(current)) return;
         dispatch({ type: 'RUN_STARTING' });
-
-        const ordered = [...algorithms].sort((a, b) => {
-          const order = ['brute_force', 'qaoa', 'grover'];
-          return order.indexOf(a) - order.indexOf(b);
-        });
+        const ordered = [...algorithms].sort((a, b) => ALGORITHM_KEYS.indexOf(a) - ALGORITHM_KEYS.indexOf(b));
 
         try {
-          const { trip } = stateRef.current;
-          const signature = tripSignature(trip);
-          const matrix = await api.createMatrix(trip.locations, trip.startId);
-          dispatch({ type: 'MATRIX_SUCCEEDED', signature, data: matrix });
-
+          // Always re-create the matrix first: the backend may have restarted since "Generate".
+          const matrix = await recreateMatrix();
           const run = await api.createRun(matrix.matrix_id, ordered, buildRunConfig(stateRef.current.config));
           dispatch({ type: 'RUN_UPDATED', run });
           if (!isTerminalRun(run)) {
@@ -82,7 +85,7 @@ export function AppStateProvider({ children, api = atspApi }) {
         }
       },
     }),
-    [api, notify],
+    [api, notify, recreateMatrix],
   );
 
   // Poll every unfinished run until it reaches a terminal status.
@@ -91,51 +94,46 @@ export function AppStateProvider({ children, api = atspApi }) {
   const pendingKey = pending.join(',');
   useEffect(() => {
     if (!pendingKey) return undefined;
-    let busy = false;
+    let busy = false; // skip a tick while the previous poll is still waiting for the backend
     const timer = setInterval(async () => {
       if (busy) return;
       busy = true;
-      await Promise.all(
-        pendingKey.split(',').map(async (runId) => {
-          try {
-            const run = await api.getRun(runId);
-            dispatch({ type: 'RUN_UPDATED', run });
-            if (isTerminalRun(run)) {
-              setToast({
-                text: run.status === 'succeeded' ? 'Run finished.' : `Run ${run.status.replaceAll('_', ' ')}.`,
-                at: Date.now(),
-              });
-            }
-          } catch (error) {
-            const current = stateRef.current;
-            const oldRun = current.runs.byId[runId];
-            const failures = (oldRun?.pollFailures ?? 0) + 1;
-            if (error.code === 'run_not_found' && failures >= 3 && oldRun?.algorithms) {
-              try {
-                const { trip } = current;
-                const signature = tripSignature(trip);
-                const matrixData = await api.createMatrix(trip.locations, trip.startId);
-                dispatch({ type: 'MATRIX_SUCCEEDED', signature, data: matrixData });
-                const newRun = await api.createRun(
-                  matrixData.matrix_id,
-                  oldRun.algorithms,
-                  buildRunConfig(current.config),
-                );
-                dispatch({ type: 'RUN_UPDATED', run: newRun });
-                setToast({ text: 'Server restarted — run resubmitted automatically.', at: Date.now() });
-              } catch (_retryError) {
-                dispatch({ type: 'RUN_POLL_FAILED', runId, error });
-              }
-            } else {
-              dispatch({ type: 'RUN_POLL_FAILED', runId, error });
-            }
-          }
-        }),
-      );
-      busy = false;
+      try {
+        await Promise.all(pendingKey.split(',').map(pollRun));
+      } finally {
+        busy = false;
+      }
     }, POLL_MS);
+
+    async function pollRun(runId) {
+      try {
+        const run = await api.getRun(runId);
+        dispatch({ type: 'RUN_UPDATED', run });
+        if (isTerminalRun(run)) {
+          notify(run.status === 'succeeded' ? 'Run finished.' : `Run ${run.status.replaceAll('_', ' ')}.`);
+        }
+      } catch (error) {
+        const current = stateRef.current;
+        const oldRun = current.runs.byId[runId];
+        const failures = (oldRun?.pollFailures ?? 0) + 1;
+        if (error.code !== 'run_not_found' || failures < RESUBMIT_AFTER_POLL_FAILURES || !oldRun?.algorithms) {
+          dispatch({ type: 'RUN_POLL_FAILED', runId, error });
+          return;
+        }
+        try {
+          const matrix = await recreateMatrix();
+          const newRun = await api.createRun(matrix.matrix_id, oldRun.algorithms, buildRunConfig(current.config));
+          dispatch({ type: 'RUN_UPDATED', run: newRun });
+          notify('Server restarted — run resubmitted automatically.');
+        } catch {
+          // The resubmission failed too: count it as one more failed poll of the original run.
+          dispatch({ type: 'RUN_POLL_FAILED', runId, error });
+        }
+      }
+    }
+
     return () => clearInterval(timer);
-  }, [pendingKey, api]);
+  }, [pendingKey, api, notify, recreateMatrix]);
 
   // Road geometry for every route on the current matrix (cached per matrix and route).
   // If the matrix is gone (container restarted), re-create it and retry with the new id.
@@ -160,10 +158,7 @@ export function AppStateProvider({ children, api = atspApi }) {
         .catch(async (error) => {
           if (error.code === 'matrix_not_found') {
             try {
-              const { trip } = stateRef.current;
-              const signature = tripSignature(trip);
-              const data = await api.createMatrix(trip.locations, trip.startId);
-              dispatch({ type: 'MATRIX_SUCCEEDED', signature, data });
+              const data = await recreateMatrix();
               const newKey = geometryKey(data.matrix_id, route);
               dispatch({ type: 'GEOMETRY_REQUESTED', key: newKey });
               const geo = await api.routeGeometry(data.matrix_id, route);
@@ -176,7 +171,7 @@ export function AppStateProvider({ children, api = atspApi }) {
           }
         });
     }
-  }, [wantedKey, api]);
+  }, [wantedKey, api, recreateMatrix]);
 
   const value = useMemo(
     () => ({ state, dispatch, actions, toast, notify }),

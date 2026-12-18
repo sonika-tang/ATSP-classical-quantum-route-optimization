@@ -36,9 +36,8 @@ from atsp.grover.start_state import stop_bits, tour_diffuser, tour_state
 
 TOY = load_matrix(TOY_MATRIX_PATH)
 REAL = load_matrix(PHNOM_PENH_MATRIX_PATH)
-REAL_4 = REAL[
-    :4, :4
-]  # the first four real places: the same circuit, faster to simulate
+# the first four real places: the same circuit, faster to simulate
+REAL_4 = REAL[:4, :4]
 
 
 def random_matrix(n, seed):
@@ -51,9 +50,6 @@ def random_matrix(n, seed):
 def tour_label(tour, n):
     """Bitstring of a tour with stop_bits(n) bits per stop (encode_tour only has 2)."""
     return "".join(format(city - 1, f"0{stop_bits(n)}b") for city in tour)
-
-
-# ------------------------------------------------------- the oracle marks exactly the good tours
 
 
 @pytest.mark.parametrize("rank", [1, 4])
@@ -99,18 +95,16 @@ def test_random_data_marks_exactly_the_good_tours(n, seed):
 
 
 def test_the_oracle_is_built_without_brute_force(monkeypatch):
-    monkeypatch.setattr(
-        "atsp.grover.oracle.solve_brute_force", None
-    )  # calling it would fail
+    # calling it would fail
+    monkeypatch.setattr("atsp.grover.oracle.solve_brute_force", None)
     threshold_oracle(REAL, 44.085)
 
 
 def test_distances_and_threshold_are_exact_in_metres():
     units, K = to_units(REAL, 44.085, 1000)
     assert (units / 1000 == REAL).all() and K == 44085
-    assert (
-        to_units(REAL, 44.0849, 1000)[1] == 44084
-    )  # rounded down: 44.085 km is not <= 44.0849 km
+    # rounded down: 44.085 km is not <= 44.0849 km
+    assert to_units(REAL, 44.0849, 1000)[1] == 44084
     with pytest.raises(ValueError):
         to_units(REAL, 44.085, 10)  # 100 m steps would round the distances
 
@@ -128,9 +122,6 @@ def test_cost_register_cannot_overflow(matrix, scale):
         )
 
 
-# ------------------------------------------------------- start state and diffuser
-
-
 @pytest.mark.parametrize("n", [4, 5, 6])
 def test_start_state_is_all_valid_tours_equally(n):
     circuit = tour_state(n)
@@ -146,16 +137,12 @@ def test_diffuser_is_2ss_minus_identity(n):
     route = 2 ** (2 * (n - 1))
     rng = np.random.default_rng(n)
     state = np.zeros(len(s), dtype=complex)
-    state[:route] = rng.normal(size=route) + 1j * rng.normal(
-        size=route
-    )  # any state, helper = 0
+    # any state, helper = 0
+    state[:route] = rng.normal(size=route) + 1j * rng.normal(size=route)
     state /= np.linalg.norm(state)
     assert np.allclose(
         Statevector(state).evolve(tour_diffuser(n)).data, 2 * s * (s @ state) - state
     )
-
-
-# ------------------------------------------------------- the whole search
 
 
 def test_threshold_comes_from_brute_force():
@@ -174,9 +161,8 @@ def test_search_on_the_first_four_real_places(valid_only, calls):
     circuit, oracle_calls = threshold_search(REAL_4, K, valid_only)
     assert oracle_calls == calls
     counts = run_circuit(circuit, shots=1000, seed=1)
-    assert (
-        success_probability(counts, good_tours(REAL_4, K), 4) > 0.88
-    )  # theory: 0.907 and 0.997
+    # theory: 0.907 and 0.997
+    assert success_probability(counts, good_tours(REAL_4, K), 4) > 0.88
 
 
 def test_search_without_a_good_tour_is_rejected():

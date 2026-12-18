@@ -41,7 +41,7 @@ describe('Grover settings visibility', () => {
     expect(screen.getByLabelText('Fixed Grover configuration').textContent).toContain('Aer, matrix product state');
     fireEvent.click(screen.getByRole('button', { name: 'QAOA' }));
     expect(screen.queryByLabelText('Threshold K (km)')).toBeNull();
-    expect(screen.getByLabelText('Depth p')).toBeTruthy(); // QAOA settings are unchanged
+    expect(screen.getByLabelText('QAOA depth p')).toBeTruthy(); // QAOA settings are unchanged
   });
 
   it('keeps the button disabled when the backend reports Grover unavailable', async () => {

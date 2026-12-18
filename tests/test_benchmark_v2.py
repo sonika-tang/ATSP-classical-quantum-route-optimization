@@ -32,7 +32,8 @@ from atsp.qaoa.optimizers import (
 from atsp.qaoa.primitives import REFERENCE, make_estimator
 from atsp.qaoa.qiskit_operator import build_cost_hamiltonian
 
-V1_FINGERPRINT = "b87066bdf1a18b128898753526e409f86bded76291ec6668107d4e82f8f82c6f"
+# config_fingerprint stored in results/archive/old_benchmark_v1 (experiment_config.json).
+V1_FINGERPRINT = "996fbd55a45ba64df6a8f1f275f79b03cf5aba80cd0977a003d1f0c343df7064"
 STAGE_D_BUDGETS = {
     "p1": {PARAMETER_SHIFT: 1 + 20 * (2 * 116 + 1), FINITE_DIFFERENCE: 1 + 20 * 5},
     "p2": {PARAMETER_SHIFT: 1 + 20 * (2 * 232 + 1), FINITE_DIFFERENCE: 1 + 20 * 9},
@@ -41,9 +42,6 @@ STAGE_D_BUDGETS = {
 needs_i1 = pytest.mark.skipif(
     not PHNOM_PENH_MATRIX_PATH.exists(), reason="data/phnom_penh_matrix.csv not present"
 )
-
-
-# ===================================================================== plan
 
 
 @pytest.fixture(scope="module")
@@ -118,9 +116,6 @@ def test_optimizer_settings():
         bench.optimizer_config({"optimizer": "LBFGS", "seed": 0})
 
 
-# ============================================================ configuration
-
-
 @pytest.fixture(scope="module")
 def config():
     if not PHNOM_PENH_MATRIX_PATH.exists():
@@ -178,9 +173,6 @@ def test_stage_d_budget_formula(config):
         assert budgets[FINITE_DIFFERENCE] == 1 + 20 * (2 * depth["num_parameters"] + 1)
 
 
-# ====================================================== candidates and roles
-
-
 def test_cobyla_candidates_are_every_point():
     points = np.arange(8.0).reshape(4, 2)
     values = np.array([5.0, 3.0, 4.0, 2.5])
@@ -211,12 +203,10 @@ def test_spsa_candidates_are_measured_iterates_only():
     assert [c["sources"] for c in cands] == [[0], [13], [16]]
     assert all(c["kind"] == bench.MEASURED for c in cands)
     best = bench.best_candidate(cands)
-    assert (
-        cands[best]["judged_energy"] == 6.0
-    )  # calibration / probe energies never count
-    np.testing.assert_array_equal(
-        cands[best]["point"], points[16]
-    )  # the same actual point
+    # calibration / probe energies never count
+    assert cands[best]["judged_energy"] == 6.0
+    # the same actual point
+    np.testing.assert_array_equal(cands[best]["point"], points[16])
     assert bench.best_candidate(cands, upto=15) == 1
 
 
@@ -326,9 +316,6 @@ def test_checkpoint_path_does_not_depend_on_the_budget_toy(toy_problem, config):
     assert picks[0] is not None and picks[0] == picks[1]
 
 
-# ========================================================= Stage A sampler
-
-
 def _toy_distribution():
     rng = np.random.default_rng(0)
     probs = rng.random(16) ** 3
@@ -410,9 +397,6 @@ def test_sampler_monte_carlo_is_seeded():
         counts, probs, 0.5, {0}, np.random.default_rng(3), replicates=99
     )
     assert a == b
-
-
-# ======================================================= execute and resume
 
 
 def fake_record(
@@ -593,9 +577,6 @@ def test_a_second_runner_is_refused(pilot_dir):
         bench.execute(pilot_dir, stages="P")
 
 
-# ================================================================ real run
-
-
 @needs_i1
 @pytest.mark.parametrize("optimizer", ["COBYLA", "SPSA", "ADAM"])
 def test_one_real_short_run_records_consistent_exact_metrics(optimizer):
@@ -674,8 +655,6 @@ def test_one_real_short_run_records_consistent_exact_metrics(optimizer):
         assert counters["gradient_probe_evaluations"] > 0
     json.dumps(bench.seal(record))
 
-
-# ================================================================ analysis
 
 BASE = {"COBYLA": 0.02, "SPSA": 0.005, "ADAM": 0.001}
 
@@ -871,9 +850,8 @@ def test_analyze_writes_tables_figures_and_report(tmp_path):
 
     summary = analysis.analyze(directory)
     assert summary["decision"]["optimizer"] == "COBYLA"
-    assert (
-        summary["decision"]["simulator"] == bench.AER
-    )  # Reference 10x slower in every pair
+    # Reference 10x slower in every pair
+    assert summary["decision"]["simulator"] == bench.AER
     assert summary["counts"]["planned"] == 128
     assert summary["counts"]["stage_b_completed"] == 120
     assert summary["counts"]["stage_d_completed"] == 8
@@ -907,9 +885,8 @@ def test_analyze_writes_tables_figures_and_report(tmp_path):
     assert "best candidate" in report
     assert "figures/1_optimizer_performance.png" in report
     assert len(summary["stage_d"]) == 4
-    assert (
-        len(summary["optimizer_table"]) == 12
-    )  # 2 depths x 2 simulators x 3 optimizers
+    # 2 depths x 2 simulators x 3 optimizers
+    assert len(summary["optimizer_table"]) == 12
 
 
 def test_analyze_without_stage_a_makes_no_simulator_decision(tmp_path):
@@ -975,13 +952,169 @@ def test_zero_probabilities_are_drawn_not_dropped(tmp_path):
     assert any("P(optimal) = 0" in note for note in summary["notes"])
 
 
-# ======================================================================== v1
-
-
 @needs_i1
 def test_v1_configuration_is_unchanged():
-    """Benchmark v2 must not alter the frozen v1 configuration (results/archive/old_benchmark_v1)."""
+    """Benchmark v2 must not alter the frozen v1 configuration (results/archive/old_benchmark_v1).
+
+    The fingerprint also covers the installed library versions, which describe the computer,
+    not the experiment, so every other part is compared with the archive; the full fingerprint
+    is compared only when the library versions are the archived ones."""
     from atsp.experiments import optimizer_simulator_benchmark as v1
 
-    assert v1.fingerprint(v1.build_configuration()) == V1_FINGERPRINT
     assert v1.CURRENT_BENCHMARK.parts[-2:] == ("archive", "old_benchmark_v1")
+    config_file = (
+        v1.CURRENT_BENCHMARK
+        / "supporting_data/experiment_details/experiment_config.json"
+    )
+    archived = json.loads(config_file.read_text(encoding="utf-8"))
+    frozen = {
+        k: v
+        for k, v in archived.items()
+        if k not in ("config_fingerprint", "created_at")
+    }
+    assert archived["config_fingerprint"] == V1_FINGERPRINT
+    assert v1.fingerprint(frozen) == V1_FINGERPRINT
+
+    current = v1.build_configuration()
+    assert set(current) == set(frozen)
+    changed = [
+        key
+        for key in current
+        if key != "dependency_versions"
+        and v1.canonical(v1._jsonable(current[key])) != v1.canonical(frozen[key])
+    ]
+    assert changed == []
+    if current["dependency_versions"] == frozen["dependency_versions"]:
+        assert v1.fingerprint(current) == V1_FINGERPRINT
+
+
+def test_v1_and_v2_hash_and_write_records_with_the_same_helpers():
+    """Both benchmark versions use benchmark_io, so a sealed record means the same thing in
+    each; v1 still offers the old names for archived tooling."""
+    from atsp.experiments import benchmark_io
+    from atsp.experiments import optimizer_simulator_benchmark as v1
+
+    for name in (
+        "seal",
+        "canonical",
+        "_jsonable",
+        "fingerprint",
+        "_move_aside",
+        "_now",
+    ):
+        assert getattr(v1, name) is getattr(benchmark_io, name)
+    for name in ("seal", "is_sealed", "fingerprint", "_move_aside", "_now"):
+        assert getattr(bench, name) is getattr(benchmark_io, name)
+    record = benchmark_io.seal({"a": np.float64(1.5), "b": [np.int64(2)], "c": np.nan})
+    assert record["c"] is None and benchmark_io.is_sealed(record)
+    assert not benchmark_io.is_sealed({**record, "a": 2.5})
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        "atsp.experiments.optimizer_simulator_benchmark_v2",
+        "atsp.experiments.benchmark_v2_analysis",
+        "atsp.experiments.benchmark_v2_charts",
+        "atsp.experiments.deployment_selection",
+    ],
+)
+def test_each_benchmark_module_imports_on_its_own(module):
+    """The runner -> analysis and analysis -> charts links are imported inside the functions
+    that use them; moving either to the top of its module would create an import cycle that
+    only shows up in a fresh interpreter."""
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-c", f"import {module}"], check=True)
+
+
+def test_pilot_check_reproduces_the_stored_pilot_file(tmp_path):
+    """pilot_check is kept for provenance: from the stored pilot runs it must still write
+    exactly the published pilot_check.json."""
+    import shutil
+
+    published = bench.OUTPUT_ROOT / "pilot_20261203_210501"
+    if not published.exists():
+        pytest.skip("pilot directory not present")
+    copy = tmp_path / published.name
+    shutil.copytree(published, copy)
+    (copy / "pilot_check.json").unlink()
+    bench.pilot_check(copy)
+    assert (copy / "pilot_check.json").read_bytes() == (
+        published / "pilot_check.json"
+    ).read_bytes()
+
+
+STAGE_A_PASSED = {"passed": {"estimator": True, "sampler": True}}
+MEMORY = {bench.AER: 100, bench.REFERENCE: 100}
+
+
+@pytest.mark.parametrize(
+    ("stage_a", "pairs", "ci", "memory", "winner", "status_or_reason"),
+    [
+        (None, 60, (2.0, 3.0), MEMORY, None, "undecided: Stage A has not been run"),
+        (
+            {"passed": {"estimator": True, "sampler": False}},
+            60,
+            (2.0, 3.0),
+            MEMORY,
+            None,
+            "undecided: Stage A equivalence failed; investigate first",
+        ),
+        (
+            STAGE_A_PASSED,
+            59,
+            (2.0, 3.0),
+            MEMORY,
+            None,
+            "incomplete: 59 of 60 Stage B pairs completed",
+        ),
+        (STAGE_A_PASSED, 60, (2.0, 3.0), MEMORY, "aer", "Aer faster (ratio CI > 1)"),
+        (
+            STAGE_A_PASSED,
+            60,
+            (0.2, 0.5),
+            MEMORY,
+            "reference",
+            "Reference faster (ratio CI < 1)",
+        ),
+        (
+            STAGE_A_PASSED,
+            60,
+            (0.9, 1.1),
+            {bench.AER: 100, bench.REFERENCE: 111},
+            "aer",
+            "runtime tie; Aer uses less peak memory",
+        ),
+        (
+            STAGE_A_PASSED,
+            60,
+            (0.9, 1.1),
+            {bench.AER: 111, bench.REFERENCE: 100},
+            "reference",
+            "runtime tie; Reference uses less peak memory",
+        ),
+        (
+            STAGE_A_PASSED,
+            60,
+            (None, None),
+            {bench.AER: 105, bench.REFERENCE: 100},
+            "reference",
+            "runtime and memory tie; fewer dependencies",
+        ),
+    ],
+)
+def test_simulator_decision_follows_the_pre_registered_ladder(
+    stage_a, pairs, ci, memory, winner, status_or_reason
+):
+    decision = analysis.simulator_decision(stage_a, pairs, 60, ci, memory)
+    assert decision["winner"] == winner
+    if winner is None:
+        assert decision == {"winner": None, "status": status_or_reason}
+    else:
+        assert decision == {
+            "winner": winner,
+            "status": "decided",
+            "reason": status_or_reason,
+        }

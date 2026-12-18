@@ -123,9 +123,6 @@ def pauli_energies(op, table) -> np.ndarray:
     return diagonal_energies(op, table.bits)
 
 
-# ------------------------------------------------------------------- matrix
-
-
 def test_matrix_shape_labels_and_checks(real):
     frame = pd.read_csv(PHNOM_PENH_MATRIX_PATH, index_col=0)
     assert list(frame.index) == list(frame.columns) == LOCATIONS
@@ -142,9 +139,6 @@ def test_directed_distances_preserved(real):
     assert real[4][2] == 3.835
     off_diagonal = ~np.eye(N, dtype=bool)
     assert (real != real.T)[off_diagonal].all()
-
-
-# ------------------------------------------------------------------ encoding
 
 
 def test_sixteen_variables_city_major():
@@ -216,9 +210,6 @@ def test_invalid_assignments_rejected(bits):
 def test_malformed_assignments_rejected(bits, error):
     with pytest.raises(error):
         decode_assignment(bits, N)
-
-
-# ------------------------------------------------------- objective and penalty
 
 
 def test_route_cost_coefficients(real):
@@ -315,9 +306,6 @@ def test_penalty_weight_must_be_explicit(real):
     assert build_qubo(load_matrix(TOY_MATRIX_PATH)).penalty_weight == 20  # unchanged
 
 
-# ------------------------------------------------------- exhaustive QUBO checks
-
-
 def test_assignment_counts(table):
     assert len(table.assignments) == len(set(table.assignments)) == NUM_ASSIGNMENTS
     assert table.valid.sum() == 24
@@ -357,9 +345,6 @@ def test_global_minimum_is_brute_force_optimum(table, real):
     assert (table.qubo < table.qubo[k] + TOL).sum() == 1  # unique
 
 
-# -------------------------------------------------------------------- Ising
-
-
 def test_ising_coefficients(qubo, ising):
     assert ising.num_variables == len(ising.linear) == NUM_VARS
     assert set(ising.quadratic) == set(qubo.quadratic)
@@ -380,9 +365,6 @@ def test_all_ising_energies_match_qubo(table):
 
 def test_ising_offset_is_mean_energy(table, ising):
     assert table.ising.mean() == pytest.approx(ising.offset)
-
-
-# ------------------------------------------------------------- SparsePauliOp
 
 
 def test_operator_terms(op, ising):
@@ -432,9 +414,6 @@ def test_pipeline_never_builds_a_matrix(real, monkeypatch):
     monkeypatch.setattr(SparsePauliOp, "to_operator", forbidden)
     operator = ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(real, 36.0)))
     assert diagonal_energies(operator, np.zeros((1, NUM_VARS), int)).shape == (1,)
-
-
-# ------------------------------------------------------ brute-force agreement
 
 
 def test_brute_force_reference(real):

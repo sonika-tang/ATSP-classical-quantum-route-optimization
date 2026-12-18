@@ -107,9 +107,6 @@ def build_cost_hamiltonian(
     return ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(matrix, penalty_weight)))
 
 
-# ------------------------------------------------------------------ identity / offset
-
-
 def identity_mask(cost_op: SparsePauliOp) -> np.ndarray:
     """True for every term of cost_op that is the identity (no X and no Z on any qubit)."""
     return ~(cost_op.paulis.z.any(axis=1) | cost_op.paulis.x.any(axis=1))
@@ -152,9 +149,6 @@ def hamiltonian_scale(cost_op: SparsePauliOp) -> float:
     return scale
 
 
-# ------------------------------------------------------------------ bit order
-
-
 def bits_to_basis_index(bits: Sequence[int]) -> int:
     """Computational-basis index of an assignment: sum(bit_k << k) (qubit 0 least significant)."""
     return sum(bit << k for k, bit in enumerate(validate_bits(bits, len(bits))))
@@ -179,9 +173,6 @@ def bitstring_to_bits(bitstring: str) -> tuple[int, ...]:
             f"Bitstring {bitstring!r} must be non-empty and contain only 0/1."
         )
     return tuple(int(char) for char in reversed(bitstring))
-
-
-# ------------------------------------------------------------------ energies
 
 
 def diagonal_energies(
@@ -215,9 +206,6 @@ def operator_energy(cost_op: SparsePauliOp, bits: Sequence[int]) -> float:
     if len(bits) != cost_op.num_qubits:
         raise ValueError(f"Expected {cost_op.num_qubits} bits, got {len(bits)}.")
     return float(diagonal_energies(cost_op, [bits_to_basis_index(bits)])[0])
-
-
-# ------------------------------------------------------------------ bundle
 
 
 @dataclass(frozen=True)

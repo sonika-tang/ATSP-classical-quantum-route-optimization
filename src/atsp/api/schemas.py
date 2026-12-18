@@ -78,7 +78,6 @@ class PenaltyConfig(BaseModel):
         return self
 
 
-# ------------------------------------------------------------- QAOA (fixed profile)
 # The optimizer, its settings, the simulator and the initialization are fixed by the
 # benchmark-v2 deployment selection (atsp.api.qaoa_profile). A request may still name them,
 # but only with the selected values ("optimizer": "ADAM" or {"name": "ADAM"}, "simulator":
@@ -121,7 +120,10 @@ class QaoaConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    p: int = Field(default=qaoa_profile.DEFAULT_P, ge=1, le=4)
+    # Benchmark v2 measured and selected the profile at p = 1 and 2 only.
+    p: int = Field(
+        default=qaoa_profile.DEFAULT_P, ge=1, le=max(qaoa_profile.SUPPORTED_DEPTHS)
+    )
     restarts: int = Field(default=qaoa_profile.DEFAULT_RESTARTS, ge=1, le=10)
     # Lower bound = one complete Adam step at the smallest depth (p = 1); the depth-specific
     # minimum is checked in _budget_fits_one_step.
@@ -157,12 +159,10 @@ class QaoaConfig(BaseModel):
 
 
 # Grover (atsp.api.algorithms.run_grover_adapter: real threshold oracle, valid tours, Aer MPS).
-GROVER_SHOTS = (
-    4_096  # = atsp.grover.solver.SHOTS, the shot count of the Grover experiments
-)
-GROVER_MAX_ITERATIONS = (
-    10  # five locations: the optimum needs 3; each iteration is a large circuit
-)
+# = atsp.grover.solver.SHOTS, the shot count of the Grover experiments
+GROVER_SHOTS = 4_096
+# five locations: the optimum needs 3; each iteration is a large circuit
+GROVER_MAX_ITERATIONS = 10
 
 
 class GroverConfig(BaseModel):

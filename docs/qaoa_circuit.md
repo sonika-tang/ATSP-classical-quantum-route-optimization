@@ -138,7 +138,8 @@ qubit 0 as its **rightmost** character, and `decode_counts` reverses it. The opt
 `resource_counts(circuit, source)` labels each count with where it comes from.
 `qaoa_resource_report(h, p)` builds the logical, transpiled and measured circuits once and
 reports all three, along with the transpilation settings. The settings are fixed:
-`BASIS_GATES = ["cx", "rz", "sx", "x"]`, `TRANSPILE_OPTIMIZATION_LEVEL = 1` and
+`BASIS_GATES = ["cx", "rz", "sx", "x"]` (defined in `atsp.core` and shared with Grover, so
+their gate counts compare), `TRANSPILE_OPTIMIZATION_LEVEL = 1` and
 `TRANSPILE_SEED = 0`. The seed changes nothing here (level 1 without a coupling map is
 deterministic), but it makes reproducibility explicit.
 

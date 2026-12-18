@@ -19,6 +19,9 @@ import pandas as pd
 Tour = tuple[int, ...]  # e.g. (1, 2, 3)
 START = 0  # the fixed start city
 
+# Gate set every circuit is transpiled to (QAOA and Grover), so their gate counts compare.
+BASIS_GATES = ["cx", "rz", "sx", "x"]
+
 # Project folders (found from anywhere thanks to `pip install -e .`).
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"

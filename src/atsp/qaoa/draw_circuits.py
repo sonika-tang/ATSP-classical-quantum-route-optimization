@@ -92,9 +92,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(
-            encoding="utf-8"
-        )  # diagrams use characters outside cp1252
+        # diagrams use characters outside cp1252
+        sys.stdout.reconfigure(encoding="utf-8")
     plt.switch_backend("Agg")  # files only, no window
 
     cost_op = build_cost_hamiltonian(load_matrix(TOY_MATRIX_PATH))

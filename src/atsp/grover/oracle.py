@@ -29,9 +29,6 @@ from atsp.grover.start_state import stop_bits, stop_qubits
 COST_TOLERANCE = 1e-9  # float sums of km values may miss K by ~1e-14
 
 
-# ------------------------------------------------------------ Stage B: the real oracle
-
-
 def to_units(matrix: np.ndarray, K: float, scale: int) -> tuple[np.ndarray, int]:
     """Distances and K as whole numbers. scale = 1000 turns km into metres: exact for our data."""
     scaled = np.asarray(matrix, dtype=float) * scale
@@ -52,9 +49,8 @@ def cost_bits(units: np.ndarray, K_units: int) -> int:
         np.fill_diagonal(roads, no_loops)
         chosen = linear_sum_assignment(roads, maximize=maximize)
         bounds.append(int(roads[chosen].sum()) - (K_units + 1))
-    return 1 + max(
-        (x if x >= 0 else ~x).bit_length() for x in bounds
-    )  # 1 + for the sign
+    # 1 + for the sign
+    return 1 + max((x if x >= 0 else ~x).bit_length() for x in bounds)
 
 
 def visit_check(n: int) -> QuantumCircuit:
@@ -150,9 +146,6 @@ def threshold_oracle(matrix: np.ndarray, K: float, scale: int = 1000) -> Quantum
     return oracle
 
 
-# ------------------------------------------- brute-force answer key and the Stage A oracle
-
-
 def good_tours(matrix: np.ndarray, K: float) -> list[Tour]:
     """Tours with cost <= K, cheapest first (classical, from brute force)."""
     _, _, all_results = solve_brute_force(matrix)
@@ -174,9 +167,8 @@ def lookup_oracle(tours: Sequence[Tour], n: int) -> QuantumCircuit:
     oracle = QuantumCircuit(m, name="oracle")
     for tour in tours:
         label = encode_tour(tour, n)
-        zeros = [
-            m - 1 - i for i, bit in enumerate(label) if bit == "0"
-        ]  # char i = qubit m-1-i
+        # char i = qubit m-1-i
+        zeros = [m - 1 - i for i, bit in enumerate(label) if bit == "0"]
         if zeros:
             oracle.x(zeros)
         oracle.mcp(pi, list(range(m - 1)), m - 1)

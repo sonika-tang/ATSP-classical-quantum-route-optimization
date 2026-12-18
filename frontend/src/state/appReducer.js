@@ -25,6 +25,11 @@ export const QAOA_DEFAULTS = {
 export const GROVER_DEFAULTS = { thresholdKm: '', iterationsMode: 'auto', iterations: '', shots: 4096, seed: '' };
 export const GROVER_MAX_ITERATIONS = 10; // backend schemas.GROVER_MAX_ITERATIONS (fallback if capabilities lack it)
 
+// Polling a run: after this many failed polls in a row a run_not_found run is resubmitted
+// (the API server restarted and lost it), and after LOST_AFTER_POLL_FAILURES any run is marked failed.
+export const RESUBMIT_AFTER_POLL_FAILURES = 3;
+export const LOST_AFTER_POLL_FAILURES = 5;
+
 export const MAX_LOCATIONS_MESSAGE = `Maximum of ${MAX_LOCATIONS} locations. Remove or replace one first.`;
 const MATRIX_INVALIDATED = 'Locations or start changed. Generate the distance matrix again.';
 
@@ -190,7 +195,7 @@ export function appReducer(state, action) {
       const run = state.runs.byId[action.runId];
       if (!run) return state;
       const pollFailures = (run.pollFailures ?? 0) + 1;
-      const lost = pollFailures >= 5;
+      const lost = pollFailures >= LOST_AFTER_POLL_FAILURES;
       return {
         ...state,
         runs: {

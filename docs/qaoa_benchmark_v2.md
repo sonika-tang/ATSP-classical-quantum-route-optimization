@@ -268,6 +268,8 @@ python -m atsp.experiments.optimizer_simulator_benchmark_v2 run latest --stage D
 - Ctrl+C stops the stage. Run the same command again to continue.
 - A failed run is retried on the next run of the stage; the old record is kept under `runs/failed/`.
 - A damaged or unsealed record is moved to `runs/corrupt/` and the run is repeated.
+- Sealing, hashing, atomic writes and the run lock live in `atsp.experiments.benchmark_io`,
+  shared with benchmark v1, so both benchmarks seal and verify records the same way.
 
 Progress at any time:
 
@@ -357,8 +359,8 @@ from how a graph looks.**
 ```powershell
 pytest tests\test_exact_distribution.py tests\test_benchmark_instances.py tests\test_benchmark_v2.py
 pytest
-ruff format src\atsp\qaoa\optimizers.py src\atsp\qaoa\optimizer.py src\atsp\experiments\benchmark_instances.py src\atsp\experiments\optimizer_simulator_benchmark_v2.py src\atsp\experiments\benchmark_v2_analysis.py src\atsp\experiments\benchmark_v2_charts.py tests\test_benchmark_instances.py tests\test_benchmark_v2.py
-ruff check .
+ruff format --check src tests
+ruff check src tests
 ```
 
 `tests/test_benchmark_v2.py` takes longer than the other tests:

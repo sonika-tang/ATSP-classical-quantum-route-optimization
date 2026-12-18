@@ -46,6 +46,7 @@ MEASUREMENT_POINT = "returned"  # run_qaoa samples at the optimizer's returned p
 
 # Deployed defaults of the user settings (schemas.QaoaConfig).
 DEFAULT_P = 2
+SUPPORTED_DEPTHS = (1, 2)  # the depths benchmark v2 measured; the API accepts no others
 DEFAULT_SHOTS = 4_096  # = Grover's shots in the application
 DEFAULT_BUDGET = 1_000  # circuit executions per restart (API maxiter)
 DEFAULT_RESTARTS = 1
@@ -85,7 +86,7 @@ def executions_per_step(p: int) -> int:
 
 def min_budget(p: int) -> int:
     """Smallest per-restart budget that completes one Adam step: the start's energy plus one
-    step. p = 1: 6, p = 2: 10, p = 3: 14, p = 4: 18."""
+    step. p = 1: 6, p = 2: 10."""
     return 1 + executions_per_step(p)
 
 
@@ -105,8 +106,10 @@ def describe() -> dict[str, Any]:
         "step_limit": ADAM_STEP_LIMIT,
         "step_limit_note": "Adam's internal step limit; set high so that the circuit-execution "
         "budget (maxiter) is what stops the run",
-        "executions_per_step": {str(p): executions_per_step(p) for p in range(1, 5)},
-        "min_budget": {str(p): min_budget(p) for p in range(1, 5)},
+        "executions_per_step": {
+            str(p): executions_per_step(p) for p in SUPPORTED_DEPTHS
+        },
+        "min_budget": {str(p): min_budget(p) for p in SUPPORTED_DEPTHS},
         "simulator": SIMULATOR,
         "simulator_label": "Aer",
         "simulator_method": SIMULATOR_METHOD,

@@ -36,18 +36,12 @@ def handcrafted(toy, mass: dict[float, float]) -> ed.ExactDistribution:
     return ed.ExactDistribution(tours, costs, probabilities, 9)
 
 
-# ------------------------------------------------------------- tour table
-
-
 def test_tour_table_matches_the_toy_costs(toy):
     tours, costs, indices = ed.tour_table(toy)
     assert list(tours) == all_tours(4)
     assert sorted(costs.tolist()) == TOY_COSTS
     assert len(set(indices.tolist())) == 6
     assert all(0 <= i < 2**9 for i in indices)
-
-
-# ------------------------------------------------------ circuit -> exact
 
 
 def test_exact_distribution_matches_an_independent_statevector_sum(toy, toy_circuit):
@@ -90,9 +84,6 @@ def test_wrong_parameter_count_is_rejected(toy, toy_circuit):
 def test_from_probabilities_checks_the_length(toy):
     with pytest.raises(ValueError):
         ed.from_probabilities(np.ones(10) / 10, toy)
-
-
-# ------------------------------------------------------------- formulas
 
 
 def test_one_shot_numbers(toy):

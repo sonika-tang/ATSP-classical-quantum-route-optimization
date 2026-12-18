@@ -87,9 +87,6 @@ class PlainEstimator(BaseEstimatorV2):
         return self._inner.run(pubs, precision=precision)
 
 
-# ------------------------------------------------------------------ configuration
-
-
 def test_config_defaults_and_derived_settings():
     config = SimulatorConfig(shots=256)
     assert config.simulator == AER and config.seed is None
@@ -139,9 +136,6 @@ def test_config_accepts_numpy_integers():
     assert type(config.shots) is int and type(config.seed) is int
 
 
-# ------------------------------------------------------------------ primitives
-
-
 @pytest.mark.parametrize("simulator", SIMULATORS)
 def test_build_gives_the_named_primitives(simulator):
     primitives = SimulatorConfig(simulator=simulator, shots=128, seed=5).build()
@@ -176,9 +170,6 @@ def test_estimator_precision_of_custom_primitives_is_unknown():
     assert estimator_precision(StatevectorEstimator(default_precision=0.01)) == 0.01
 
 
-# ------------------------------------------------------------------ resolution
-
-
 def test_resolve_named_simulator_equals_the_config():
     primitives = resolve_primitives(REFERENCE, seed=4, shots=64)
     assert primitives.label == REFERENCE and not primitives.injected
@@ -192,9 +183,8 @@ def test_injected_estimator_is_labelled_custom_and_the_sampler_is_built():
     estimator = PlainEstimator()
     primitives = resolve_primitives(estimator=estimator, seed=9, shots=16)
     assert primitives.estimator is estimator
-    assert isinstance(
-        primitives.sampler, AerSampler
-    )  # built from the default simulator
+    # built from the default simulator
+    assert isinstance(primitives.sampler, AerSampler)
     assert primitives.sampler_seed == 9 and primitives.sampler.seed == 9
     assert primitives.injected_estimator and not primitives.injected_sampler
     assert primitives.label == CUSTOM and primitives.mode is None
@@ -229,9 +219,6 @@ def test_unknown_simulator_is_rejected():
         resolve_primitives("gpu", shots=8)
 
 
-# ------------------------------------------------------------------ metadata
-
-
 @pytest.mark.parametrize("simulator", SIMULATORS)
 def test_named_metadata(simulator):
     meta = SimulatorConfig(simulator=simulator, shots=256, seed=3).build().metadata()
@@ -262,9 +249,6 @@ def test_legacy_metadata_call_keeps_its_original_values():
     assert meta["simulator"] == CUSTOM and meta["aer_method"] is None
     assert meta["mode"] is None and meta["method"] is None
     assert meta["injected"] == {"estimator": None, "sampler": None}  # not stated
-
-
-# ------------------------------------------------------------------ estimator
 
 
 @pytest.mark.parametrize("reps", [1, 2])
@@ -319,9 +303,6 @@ def test_every_optimizer_runs_on_every_simulator(toy, simulator, config):
     assert run.energy == pytest.approx(exact.real, abs=1e-8)
 
 
-# ------------------------------------------------------------------ sampler
-
-
 @pytest.mark.parametrize("simulator", SIMULATORS)
 def test_same_config_gives_the_same_counts(toy, simulator):
     circuit, _ = build_qaoa_circuit(toy, 2)
@@ -360,9 +341,6 @@ def test_sample_counts_rejects_non_integer_shots(toy):
         sample_counts(circuit, np.zeros(2), 0, seed=1)
     with pytest.raises(ValueError, match="shots"):
         sample_counts(circuit, np.zeros(2), 8.5, seed=1)
-
-
-# ------------------------------------------------------------------ run_qaoa
 
 
 @pytest.mark.parametrize("simulator", SIMULATORS)

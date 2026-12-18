@@ -31,6 +31,7 @@ from atsp.core import (
     PHNOM_PENH_MATRIX_PATH,
     RESULTS_DIR,
     all_tours,
+    format_route,
     load_matrix,
     tour_cost,
 )
@@ -50,7 +51,6 @@ from atsp.grover.solver import (
     SEED,
     SHOTS,
     exact_data,
-    route_text,
     run_circuit,
     success_by_calls,
     theory_success,
@@ -70,7 +70,7 @@ DOTS = {
 }
 
 
-# ---------------------------------------------------------------- shared
+# Shared
 
 
 def real_problem(n: int = 5, decimals: int = 3, valid_only: bool = True) -> tuple:
@@ -118,7 +118,7 @@ def seconds_text(seconds: float) -> str:
     )
 
 
-# ---------------------------------------------------------------- 1. which simulator?
+# 1. which simulator?
 
 SIMULATORS = [
     "Aer matrix product state",
@@ -133,18 +133,16 @@ def sample(
     simulator: str, circuit: QuantumCircuit, shots: int = SHOTS
 ) -> dict[str, int]:
     """Measured counts from one simulator."""
-    if (
-        simulator == "Qiskit BasicSimulator"
-    ):  # Qiskit's reference simulator, written in Python
+    if simulator == "Qiskit BasicSimulator":
+        # Qiskit's reference simulator, written in Python
         backend = BasicSimulator()
         return (
             backend.run(transpile(circuit, backend), shots=shots, seed_simulator=SEED)
             .result()
             .get_counts()
         )
-    if (
-        simulator == "Qiskit Statevector class"
-    ):  # the exact state as a numpy array, then sampled
+    if simulator == "Qiskit Statevector class":
+        # the exact state as a numpy array, then sampled
         state = Statevector(circuit.remove_final_measurements(inplace=False))
         state.seed(SEED)
         return state.sample_counts(shots, qargs=range(circuit.num_clbits))
@@ -241,13 +239,14 @@ def simulators_chart(table: pd.DataFrame) -> Figure:
     return figure
 
 
-# ---------------------------------------------------------------- 2. how many shots?
+# 2. how many shots?
 
 SHOT_COUNTS = [2**k for k in range(14)]  # 1, 2, 4, ..., 8192
+# one long run, cut into at most REPEATS repeats of each shot count
 POOL, REPEATS = (
     2**19,
     500,
-)  # one long run, cut into at most REPEATS repeats of each shot count
+)
 
 
 def shot_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -266,7 +265,7 @@ def shot_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
     first = memory[:SHOTS]
     routes = pd.DataFrame(
         {
-            "route": route_text(tour),
+            "route": format_route(tour),
             "km": tour_cost(tour, matrix),
             "share": first.count(label) / SHOTS,
         }
@@ -372,7 +371,7 @@ def shots_chart(routes: pd.DataFrame, precision: pd.DataFrame) -> Figure:
     return figure
 
 
-# ---------------------------------------------------------------- 3. which start (search space)?
+# 3. which start (search space)?
 
 
 def search_space_table() -> pd.DataFrame:
@@ -446,28 +445,33 @@ def search_space_chart(table: pd.DataFrame) -> Figure:
     return figure
 
 
-# ---------------------------------------------------------------- 4. how many qubits?
+# 4. how many qubits?
 
+# distances rounded to this many decimals of a km
 UNITS = {
     "1 m": 3,
     "10 m": 2,
     "100 m": 1,
     "1 km": 0,
-}  # distances rounded to this many decimals of a km
+}
 
 
 def qubit_table() -> pd.DataFrame:
     """Coarser distances need fewer cost qubits. Rounding moves a tour (5 roads) by at most 5 x step/2,
-    so the shortest tour surely stays the shortest if 5 x step < the gap to the 2nd shortest tour."""
+    so the shortest tour surely stays the shortest if 5 x step < the gap to the 2nd shortest tour.
+
+    The circuit is run only to time it. `finds_shortest` (name kept for existing readers of this
+    table) means: the oracle at this rounding marks only the true shortest tour. It is a classical
+    check, not a measured Grover outcome: brute force on the rounded distances says which tours
+    the oracle marks (its marking equals that set, tests/test_oracle.py)."""
     matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
     tours = tours_by_distance()
     gap = tour_cost(tours[1], matrix) - tour_cost(tours[0], matrix)
     rows = []
     for unit, decimals in UNITS.items():
         rounded, K, circuit = real_problem(5, decimals)
-        _, seconds = timed(
-            run_circuit, circuit
-        )  # statevector: its time grows with every qubit
+        # statevector: its time grows with every qubit
+        _, seconds = timed(run_circuit, circuit)
         rows.append(
             {
                 "unit": unit,
@@ -502,11 +506,11 @@ def qubits_chart(table: pd.DataFrame) -> Figure:
         left += table[f"{register}_qubits"]
     for y, row in table.iterrows():
         answer = (
-            "finds the shortest tour, guaranteed"
+            "oracle marks only the shortest tour, guaranteed"
             if row["guaranteed"]
-            else "finds it here only by luck: not guaranteed"
+            else "oracle marks only the shortest tour here by luck: not guaranteed"
             if row["finds_shortest"]
-            else "wrong tour"
+            else "oracle marks other tours"
         )
         axes.text(
             row["qubits"] + 0.5,
@@ -533,7 +537,7 @@ def qubits_chart(table: pd.DataFrame) -> Figure:
     return figure
 
 
-# ---------------------------------------------------------------- 5. which threshold K?
+# 5. which threshold K?
 
 
 def threshold_table() -> pd.DataFrame:
@@ -624,7 +628,7 @@ def threshold_chart(table: pd.DataFrame) -> Figure:
     return figure
 
 
-# ---------------------------------------------------------------- run
+# Run
 
 EXPERIMENTS = {  # name: (make the table(s), draw the chart)
     "simulators": (simulator_table, simulators_chart),

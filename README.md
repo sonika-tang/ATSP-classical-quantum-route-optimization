@@ -103,6 +103,7 @@ cd atsp-quantum
 conda create -n atsp-quantum python=3.11
 conda activate atsp-quantum
 pip install -r requirements.txt
+pip install -r requirements-dev.txt   # tests, lint and benchmark extras
 pip install -e .
 ```
 
@@ -117,14 +118,16 @@ cd atsp-quantum
 python3.11 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+pip install -r requirements-dev.txt   # tests, lint and benchmark extras
 pip install -e .
 ```
 
 `pip install -e .` installs the `atsp` package in *editable* mode. After that, `from atsp.core import ...`
 works from anywhere (notebooks, scripts, tests), and your code changes take effect without reinstalling.
 
-Notebooks: activate the environment, then run `jupyter lab` (or open the notebook in VS Code and pick the
-`atsp-quantum` interpreter).
+Notebooks: activate the environment, `pip install jupyter` (it is not part of the runtime
+requirements), then run `jupyter lab` (or open the notebook in VS Code and pick the `atsp-quantum`
+interpreter).
 
 **API key: none needed.** The real Phnom Penh matrix comes from the public
 [OSRM](https://project-osrm.org/) demo server (`router.project-osrm.org`, profile `driving`), which routes

@@ -136,9 +136,6 @@ def test_budget_stops_every_optimizer(toy, name):
     assert run.iterations == run.gradient_evaluations >= 1
 
 
-# ----------------------------------------------------------------------- SPSA
-
-
 def test_spsa_counts_two_evaluations_per_step(toy):
     op, circuit = toy
     run = optimize(
@@ -170,9 +167,8 @@ def test_spsa_calibration_and_blocking_counts(toy):
         optimizer=SpsaConfig(maxiter=5, learning_rate=0.05, blocking=True),
     ).best_run
     assert blocking.nfev == 1 + 3 * 5
-    assert (
-        blocking.energy <= blocking.initial_energy
-    )  # blocking never accepts an increase
+    # blocking never accepts an increase
+    assert blocking.energy <= blocking.initial_energy
 
 
 def test_spsa_is_reproducible_and_records_its_seed(toy):
@@ -195,9 +191,6 @@ def test_spsa_is_reproducible_and_records_its_seed(toy):
     assert c.energy_history == a.energy_history
     d = optimize(circuit, op, restarts=1, maxiter=100, seed=12, optimizer=cfg)
     assert d.energy_history != a.energy_history
-
-
-# ----------------------------------------------------------------------- Adam
 
 
 def test_adam_counts_exact_gradients(toy):
@@ -250,9 +243,8 @@ def test_adam_descends_on_the_toy(toy):
     )
     run = result.best_run
     assert run.energy < run.initial_energy - 50
-    assert (
-        min(result.energy_history[0]) <= run.energy + 5
-    )  # no wild divergence at the end
+    # no wild divergence at the end
+    assert min(result.energy_history[0]) <= run.energy + 5
 
 
 def test_adam_finite_difference_variant(toy):
@@ -270,9 +262,8 @@ def test_adam_finite_difference_variant(toy):
     exact_run = optimize(
         circuit, op, restarts=1, maxiter=10_000, seed=6, optimizer=AdamConfig(maxiter=3)
     ).best_run
-    assert np.allclose(
-        run.params, exact_run.params, atol=1e-5
-    )  # same steps, tiny FD error
+    # same steps, tiny FD error
+    assert np.allclose(run.params, exact_run.params, atol=1e-5)
 
 
 class ConstantEstimator:
@@ -329,7 +320,33 @@ def test_adam_rejects_a_non_finite_gradient(toy):
     assert run.iterations == 0  # the rejected step was never applied
 
 
-# --------------------------------------------------------------- configuration
+class FailingEstimator(ConstantEstimator):
+    """Gives a finite first energy, then fails the way a programming error would."""
+
+    def __init__(self):
+        super().__init__(1.0)
+        self.calls = 0
+
+    def run(self, pubs, precision=None):
+        self.calls += 1
+        if self.calls > 1:
+            raise ValueError("estimator shape mismatch")
+        return super().run(pubs, precision)
+
+
+def test_adam_does_not_report_other_errors_as_a_non_finite_gradient(toy):
+    """Only NonFiniteGradientError is a normal Adam stop; any other ValueError propagates."""
+    op, circuit = toy
+    with pytest.raises(ValueError, match="estimator shape mismatch"):
+        optimize(
+            circuit,
+            op,
+            restarts=1,
+            maxiter=10_000,
+            seed=0,
+            estimator=FailingEstimator(),
+            optimizer=AdamConfig(maxiter=5),
+        )
 
 
 @pytest.mark.parametrize(
@@ -381,9 +398,6 @@ def test_run_qaoa_reports_the_optimizer_and_keeps_simulator_metadata():
     assert report["gradient_evaluations"] == 5 and report["evaluation_budget"] == 60
     assert run.simulator["simulator"] == "reference"
     assert run.simulator["estimator"] == "qiskit.primitives.StatevectorEstimator"
-
-
-# -------------------------------------------------------- 16-qubit smoke tests
 
 
 @pytest.fixture(scope="module")

@@ -18,23 +18,20 @@ from qiskit import ClassicalRegister, QuantumCircuit, transpile
 from qiskit_aer import AerSimulator
 
 from atsp.bruteforce import solve_brute_force
-from atsp.core import PHNOM_PENH_MATRIX_PATH, START, Tour, load_matrix
+from atsp.core import (
+    BASIS_GATES,
+    PHNOM_PENH_MATRIX_PATH,
+    Tour,
+    format_route,
+    load_matrix,
+)
 from atsp.eval.metrics import circuit_resources, grover_success_probability
 from atsp.grover.diffuser import diffuser
 from atsp.grover.encoding import decode_tour, encode_tour
 from atsp.grover.oracle import COST_TOLERANCE, good_tours, threshold_oracle
 from atsp.grover.start_state import tour_diffuser, tour_state
 
-BASIS_GATES = [
-    "cx",
-    "rz",
-    "sx",
-    "x",
-]  # common basis so gate counts are comparable across solvers
 SHOTS, SEED = 4096, 7
-
-
-# ---------------------------------------------------------------- K and the theory
 
 
 def threshold(matrix: np.ndarray, rank: int = 1) -> float:
@@ -57,9 +54,6 @@ def theory_success(num_good: int, num_states: int, iterations: int) -> float:
     return sin((2 * iterations + 1) * rotation_angle(num_good, num_states)) ** 2
 
 
-# ---------------------------------------------------------------- circuit
-
-
 def grover_circuit(
     oracle: QuantumCircuit,
     num_qubits: int,
@@ -79,15 +73,13 @@ def grover_circuit(
     circuit = QuantumCircuit(*oracle.qregs)
     circuit.append(start.to_gate(label="start"), range(start.num_qubits))
     for _ in range(iterations):
-        circuit.append(
-            oracle.to_gate(label="    oracle"), range(oracle.num_qubits)
-        )  # spaces: for drawing
+        # spaces: for drawing
+        circuit.append(oracle.to_gate(label="    oracle"), range(oracle.num_qubits))
         circuit.append(reflect.to_gate(label="diffuser"), range(reflect.num_qubits))
     if measure:
         circuit.add_register(ClassicalRegister(num_qubits, "tour"))
-        circuit.measure(
-            range(num_qubits), range(num_qubits)
-        )  # counts keys match encode_tour
+        # counts keys match encode_tour
+        circuit.measure(range(num_qubits), range(num_qubits))
     return circuit
 
 
@@ -108,9 +100,6 @@ def threshold_search(
     return grover_circuit(
         threshold_oracle(matrix, K, scale), m, calls, start=start, reflect=reflect
     ), calls
-
-
-# ---------------------------------------------------------------- running
 
 
 def fastest_method(valid_only: bool) -> str:
@@ -218,14 +207,6 @@ def transpiled_resources(circuit: QuantumCircuit) -> dict:
     return {**circuit_resources(compiled), "cx": compiled.count_ops().get("cx", 0)}
 
 
-# ---------------------------------------------------------------- real data
-
-
-def route_text(tour: Tour) -> str:
-    """(1, 2, 3) -> "0-1-2-3-0"."""
-    return "-".join(map(str, (START, *tour, START)))
-
-
 def route_table(
     matrix: np.ndarray, K: float, marked: set[str], counts: dict[str, int]
 ) -> pd.DataFrame:
@@ -236,7 +217,7 @@ def route_table(
     return pd.DataFrame(
         {
             "rank": rank,
-            "route": route_text(tour),
+            "route": format_route(tour),
             "distance_km": round(cost, 3),
             "good_brute_force": cost <= K + COST_TOLERANCE,
             "marked_by_oracle": encode_tour(tour, n) in marked,

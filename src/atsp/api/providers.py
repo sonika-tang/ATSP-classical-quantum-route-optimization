@@ -96,9 +96,6 @@ class TTLCache:
                 self._items.popitem(last=False)
 
 
-# ------------------------------------------------------------------ geocoding
-
-
 class DisabledGeocoder:
     name = "disabled"
     enabled = False
@@ -137,9 +134,8 @@ class NominatimGeocoder:
         if cached is not None:
             return cached, True
         params = {"q": query, "format": "jsonv2", "limit": limit}
-        if (
-            self.language
-        ):  # names in this language when OSM has them (else the local name)
+        if self.language:
+            # names in this language when OSM has them (else the local name)
             params["accept-language"] = self.language
         if self.email:
             params["email"] = self.email
@@ -177,9 +173,6 @@ def _nominatim_result(item: dict) -> dict:
         "lng": float(item["lon"]),
         "kind": item.get("type") or item.get("category"),
     }
-
-
-# -------------------------------------------------------------------- routing
 
 
 class OSRMClient:

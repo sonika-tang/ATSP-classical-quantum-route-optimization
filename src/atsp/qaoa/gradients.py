@@ -38,8 +38,6 @@ FINITE_DIFFERENCE = "finite_difference"
 GRADIENT_METHODS = (PARAMETER_SHIFT, FINITE_DIFFERENCE)
 SHIFT = np.pi / 2
 
-# Gates exp(-i t P / 2) with a single Pauli generator P (eigenvalues of P/2: +-1/2). P(t) equals
-# RZ(t) up to a global phase, which no expectation value can see.
 SHIFTABLE_GATES = frozenset({"rz", "rx", "ry", "rzz", "rxx", "ryy", "rzx", "p"})
 
 
@@ -129,9 +127,8 @@ def parameter_shift_gradient(
     shifted[2 * rows + 1, rows] -= SHIFT
     result = estimator.run([(gate_map.circuit, cost_op, shifted)]).result()
     values = np.asarray(result[0].data.evs, dtype=float).reshape(-1)
-    with np.errstate(
-        invalid="ignore"
-    ):  # inf - inf -> nan; callers reject non-finite output
+    with np.errstate(invalid="ignore"):
+        # inf - inf -> nan; callers reject non-finite output
         per_gate = (values[0::2] - values[1::2]) / 2
         return gate_map.jacobian.T @ per_gate, 2 * n
 

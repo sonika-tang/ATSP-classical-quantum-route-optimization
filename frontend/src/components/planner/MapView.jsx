@@ -9,6 +9,7 @@ import { km, shortName } from '../../lib/format.js';
 import { MAX_LOCATIONS_MESSAGE, tripSignature } from '../../state/appReducer.js';
 import { useAppState } from '../../state/AppState.jsx';
 import { currentMatrix, currentResults, geometryKey } from '../../state/selectors.js';
+import AlgorithmSwatch from '../AlgorithmSwatch.jsx';
 
 const PHNOM_PENH = [11.5564, 104.9282];
 const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -161,7 +162,7 @@ export default function MapView({ active }) {
         <div className="ov tl" aria-live="polite">
           {lines.map(({ key }) => (
             <div className="row" key={key}>
-              <span className="sw" style={{ background: ALGORITHMS[key].colorVar }} />
+              <AlgorithmSwatch algorithm={key} />
               {ALGORITHMS[key].short} <b className="tnum">{km(results[key].result.distance_km)}</b>
             </div>
           ))}
@@ -180,14 +181,14 @@ export default function MapView({ active }) {
       )}
       <div className="ov bl legend" aria-label="Legend">
         <div>
-          <span className="sw sq" style={{ background: 'var(--navy)' }} /> Start and end
+          <span className="sw sq legend-start" aria-hidden="true" /> Start and end
         </div>
         <div>
-          <span className="sw" style={{ border: '2px solid var(--teal)', background: 'var(--card)' }} /> Stop (matrix order)
+          <span className="sw legend-stop" aria-hidden="true" /> Stop (matrix order)
         </div>
         {search.results.length > 0 && (
           <div>
-            <span className="sw" style={{ border: '2px solid var(--mut)', background: 'var(--card)' }} /> Search result
+            <span className="sw legend-result" aria-hidden="true" /> Search result
           </div>
         )}
       </div>

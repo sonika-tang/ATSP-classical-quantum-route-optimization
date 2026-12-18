@@ -51,9 +51,6 @@ def terms(op: SparsePauliOp) -> dict[str, complex]:
     return dict(zip(op.paulis.to_labels(), op.coeffs, strict=True))
 
 
-# ---------------------------------------------------------------- A. basics
-
-
 def test_returns_sparse_pauli_op(op):
     assert isinstance(op, SparsePauliOp)
     assert op.num_qubits == N
@@ -99,9 +96,6 @@ def test_zero_coefficients_are_omitted_but_identity_kept():
     assert t == {"III": 0, "IZI": 2, "ZIZ": 1e-15}
 
 
-# ---------------------------------------------------------- B. Pauli labels
-
-
 def test_z_label_examples():
     assert z_label([0], 3) == "IIZ"
     assert z_label([1], 3) == "IZI"
@@ -140,9 +134,6 @@ def test_pair_labels_not_reversed_or_shifted(op, ising):
     # (1, 3) = C->B (0.5) and its mirror (5, 7) = D->C (1.0) must not be confused.
     assert t["IIIIIZIZI"].real == pytest.approx(0.5, abs=TOL)  # qubits 1, 3
     assert t["IZIZIIIII"].real == pytest.approx(1.0, abs=TOL)  # qubits 5, 7
-
-
-# ------------------------------------------------ C. full energy validation
 
 
 def test_basis_index_convention():
@@ -185,18 +176,12 @@ def test_ground_state_is_optimal_route(diagonal):
     assert diagonal[k].real == pytest.approx(10, abs=TOL)
 
 
-# ------------------------------------------------------- D. known route
-
-
 def test_known_route(qubo, ising, diagonal):
     bits = (1, 0, 0, 0, 1, 0, 0, 0, 1)
     assert decode_assignment(bits) == (1, 2, 3)  # A -> B -> C -> D -> A
     assert calculate_qubo_energy(bits, qubo) == pytest.approx(10, abs=TOL)
     assert calculate_ising_energy(bits, ising) == pytest.approx(10, abs=TOL)
     assert diagonal[basis_index(bits)].real == pytest.approx(10, abs=TOL)
-
-
-# ------------------------------------------------------- E. hermiticity
 
 
 def test_hermitian(op):

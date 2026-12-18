@@ -5,6 +5,7 @@
 // fixed profile is hardcoded in this component.
 import { useAppState } from '../../state/AppState.jsx';
 import { qaoaFixedConfiguration } from '../../state/selectors.js';
+import NumberField from './NumberField.jsx';
 
 /** Read-only summary of the deployed configuration (no placeholders). */
 function FixedConfiguration({ depth }) {
@@ -20,11 +21,11 @@ function FixedConfiguration({ depth }) {
     );
   }
   return (
-    <section aria-labelledby="q-fixed-title" style={{ marginTop: 4 }}>
-      <h3 id="q-fixed-title" className="small" style={{ margin: '0 0 4px' }}>
+    <section className="fixed-config" aria-labelledby="q-fixed-title">
+      <h3 id="q-fixed-title" className="small">
         Fixed configuration
       </h3>
-      <dl className="meta" aria-label="Fixed QAOA configuration" style={{ marginTop: 0 }}>
+      <dl className="meta" aria-label="Fixed QAOA configuration">
         <dt>Classical optimizer</dt>
         <dd>{fixed.optimizer_label}</dd>
         {fixed.gradient_label && (
@@ -57,27 +58,6 @@ function minBudget(fixed, p) {
   return typeof value === 'number' ? value : null;
 }
 
-export function NumberField({ id, label, value, limits, onChange, placeholder, hint, step = 1, disabled = false }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        min={limits?.minimum}
-        max={limits?.maximum}
-        step={step}
-        value={value}
-        placeholder={placeholder}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {hint && <div className="fh">{hint}</div>}
-    </div>
-  );
-}
-
 export default function QaoaSettings({ disabled }) {
   const { state, dispatch } = useAppState();
   const q = state.config.qaoa;
@@ -88,7 +68,7 @@ export default function QaoaSettings({ disabled }) {
   const set = (patch) => dispatch({ type: 'SET_CONFIG', algorithm: 'qaoa', patch });
 
   return (
-    <fieldset className="fields" disabled={disabled} style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
+    <fieldset className="fields" disabled={disabled}>
       <legend className="visually-hidden">QAOA settings</legend>
       <FixedConfiguration depth={q.p} />
       <div className="grid2">

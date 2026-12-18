@@ -141,9 +141,8 @@ class SpsaConfig(_Config):
     alpha: float = 0.602
     gamma: float = 0.101
     stability_constant: float = 0.0  # A
-    blocking: bool = (
-        False  # reject a step that raises the energy (+1 evaluation per step)
-    )
+    # reject a step that raises the energy (+1 evaluation per step)
+    blocking: bool = False
     seed: int | None = None  # perturbation directions; None: derived from the run seed
     # Measure every new iterate theta_{k+1} once (role CANDIDATE, charged to the budget):
     # 1 extra execution per step. Measurement only: the value never enters the update, so
@@ -156,9 +155,8 @@ class SpsaConfig(_Config):
 
     def to_dict(self) -> dict:
         data = super().to_dict()
-        if (
-            not self.evaluate_iterates
-        ):  # omitted when off: older stored configs unchanged
+        if not self.evaluate_iterates:
+            # omitted when off: older stored configs unchanged
             data.pop("evaluate_iterates")
         return data
 
@@ -189,9 +187,8 @@ class AdamConfig(_Config):
     beta1: float = 0.9
     beta2: float = 0.999
     epsilon: float = 1e-8
-    tol: float = (
-        1e-6  # converged when a step moves the angles by less than this (2-norm)
-    )
+    # converged when a step moves the angles by less than this (2-norm)
+    tol: float = 1e-6
     gradient: str = PARAMETER_SHIFT
     finite_difference_step: float = 1e-4  # only for gradient = "finite_difference"
 
@@ -233,11 +230,12 @@ def make_optimizer_config(name: str = DEFAULT_OPTIMIZER, **options) -> Optimizer
         raise ValueError(f"Unsupported option for {name}: {error}") from error
 
 
-# ------------------------------------------------------------------ objective
-
-
 class BudgetExhausted(RuntimeError):
     """The shared circuit-execution budget would be exceeded."""
+
+
+class NonFiniteGradientError(ValueError):
+    """A gradient component is NaN or infinite; Adam stops without applying that step."""
 
 
 @dataclass
@@ -258,9 +256,8 @@ class ObjectiveEvaluator:
     max_evaluations: int
     history: list[float] = field(default_factory=list)  # every E(theta), in order
     points: list[np.ndarray] = field(default_factory=list)
-    roles: list[str] = field(
-        default_factory=list
-    )  # CANDIDATE / PROBE / CALIBRATION per point
+    # CANDIDATE / PROBE / CALIBRATION per point
+    roles: list[str] = field(default_factory=list)
     objective_evaluations: int = 0
     gradient_evaluations: int = 0
     gradient_circuit_executions: int = 0
@@ -329,7 +326,7 @@ class ObjectiveEvaluator:
         return values
 
     def gradient(self, params: np.ndarray, method: str, step: float) -> np.ndarray:
-        """dE/dtheta; raises ValueError if any component is not finite."""
+        """dE/dtheta; raises NonFiniteGradientError if any component is not finite."""
         params = check_params(self.circuit, params)
         if method == PARAMETER_SHIFT:
             if self._gate_map is None:
@@ -350,7 +347,7 @@ class ObjectiveEvaluator:
             raise ValueError(f"Unknown gradient method {method!r}.")
         self.gradient_evaluations += 1
         if not np.isfinite(grad).all():
-            raise ValueError(f"Non-finite gradient {grad.tolist()}.")
+            raise NonFiniteGradientError(f"Non-finite gradient {grad.tolist()}.")
         return grad
 
     def recorded_energy(self, params: np.ndarray) -> float | None:
@@ -360,9 +357,6 @@ class ObjectiveEvaluator:
             if np.array_equal(point, params):
                 return value
         return None
-
-
-# ------------------------------------------------------------------- adapters
 
 
 @dataclass
@@ -495,9 +489,8 @@ def run_spsa(cfg: SpsaConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
             theta = candidate
             done = k
             if measure_iterates:
-                ev.energy(
-                    theta
-                )  # the actual iterate, role CANDIDATE (not used by SPSA)
+                # the actual iterate, role CANDIDATE (not used by SPSA)
+                ev.energy(theta)
     except BudgetExhausted:
         return _budget_outcome(ev, theta, done)
     return Outcome(
@@ -539,7 +532,9 @@ def run_adam(cfg: AdamConfig, ev: ObjectiveEvaluator, x0, rng) -> Outcome:
                 )
     except BudgetExhausted:
         return _budget_outcome(ev, theta, done)
-    except ValueError as error:  # non-finite gradient: that step is never applied
+    # Only a non-finite gradient is a normal stop (that step is never applied); any other
+    # error, e.g. a wrong parameter shape, is a bug and propagates.
+    except NonFiniteGradientError as error:
         return _failure_outcome(theta, str(error), done)
     return Outcome(
         params=theta,

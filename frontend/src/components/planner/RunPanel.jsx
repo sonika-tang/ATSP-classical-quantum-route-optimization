@@ -1,5 +1,6 @@
-import { ALGORITHMS, ALGORITHM_KEYS } from '../../lib/algorithms.js';
+import { ALGORITHMS, ALGORITHM_KEYS, TOUR_COUNT } from '../../lib/algorithms.js';
 import { useAppState } from '../../state/AppState.jsx';
+import AlgorithmSwatch from '../AlgorithmSwatch.jsx';
 import { activeRun, algorithmAvailable, currentMatrix, runsInOrder } from '../../state/selectors.js';
 import GroverSettings from './GroverSettings.jsx';
 import QaoaSettings from './QaoaSettings.jsx';
@@ -63,14 +64,14 @@ export default function RunPanel() {
             title={!algorithmAvailable(state, key) ? state.capabilities.data?.algorithms?.[key]?.reason : undefined}
             onClick={() => dispatch({ type: 'SELECT_ALGORITHM', algorithm: key })}
           >
-            <span className="sw" style={{ background: ALGORITHMS[key].colorVar }} />
+            <AlgorithmSwatch algorithm={key} />
             {ALGORITHMS[key].short}
           </button>
         ))}
       </div>
 
       {selected === 'brute_force' && (
-        <p className="hint">Exact: checks all 24 tours. No parameters.</p>
+        <p className="hint">{`Exact: checks all ${TOUR_COUNT} tours. No parameters.`}</p>
       )}
       {selected === 'qaoa' && <QaoaSettings disabled={Boolean(running)} />}
       {selected === 'grover' && <GroverSettings disabled={Boolean(running)} />}

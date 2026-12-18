@@ -61,9 +61,6 @@ def test_best_route_has_minimum_cost(toy_matrix):
     assert best_cost == expected_minimum
 
 
-# ----- save_results_csv -----
-
-
 def test_csv_file_is_created(toy_results, tmp_path):
     path = save_results_csv(toy_results, tmp_path / "toy.csv", TOY_NAMES)
 

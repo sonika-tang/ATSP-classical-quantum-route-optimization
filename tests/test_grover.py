@@ -69,6 +69,20 @@ def test_all_toy_routes_round_trip():
         assert decoded == route
 
 
+def test_all_five_city_tours_round_trip():
+    for route in permutations((1, 2, 3, 4)):
+        assert decode_tour(encode_tour(route, 5), 5) == route
+
+
+def test_encoding_refuses_more_than_five_cities():
+    """Two bits per position hold cities 1..4 only; a sixth city used to give a string of the
+    wrong length instead of an error."""
+    with pytest.raises(ValueError, match="at most 5"):
+        encode_tour((1, 2, 3, 4, 5), 6)
+    with pytest.raises(ValueError, match="at most 5"):
+        decode_tour("0" * 10, 6)
+
+
 def test_diffuser_toy_qubits():
     circuit = diffuser(6)
 

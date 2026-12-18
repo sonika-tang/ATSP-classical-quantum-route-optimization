@@ -1,1 +1,10 @@
-﻿ruff==0.17.6
+# Development tools, on top of requirements.txt:
+#   pip install -r requirements.txt -r requirements-dev.txt
+ruff==0.17.6
+pytest==9.2.0
+# FastAPI's TestClient
+httpx==0.28.1
+# Benchmark run records (memory and process checks); optional at runtime
+psutil==7.2.2
+# Circuit drawings (Qiskit's "mpl" drawer: python -m atsp.qaoa.draw_circuits, atsp.grover.draw)
+pylatexenc==2.10

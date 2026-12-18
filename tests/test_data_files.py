@@ -78,9 +78,8 @@ def test_locations_rows(locations):
 
 def test_real_matrix_format(real_matrix):
     assert real_matrix.index.name == "from/to"
-    matrix = load_matrix(
-        PHNOM_PENH_MATRIX_PATH
-    )  # square, no gaps, zero diagonal, labels match
+    # square, no gaps, zero diagonal, labels match
+    matrix = load_matrix(PHNOM_PENH_MATRIX_PATH)
     off_diagonal = matrix[~np.eye(len(matrix), dtype=bool)]
     assert (off_diagonal > 0).all(), "distances between different locations must be > 0"
     assert not np.allclose(matrix, matrix.T), (

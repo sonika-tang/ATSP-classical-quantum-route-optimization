@@ -149,9 +149,6 @@ def layers_of(ansatz: QuantumCircuit) -> list[dict[str, list]]:
     return layers
 
 
-# ------------------------------------------------------------------ Hamiltonian input
-
-
 @pytest.mark.parametrize("reps", [1, 2, 3])
 def test_cost_hamiltonian_and_sparse_pauli_op_give_the_same_circuit(case, reps):
     for build in (build_qaoa_ansatz, build_qaoa_circuit):
@@ -175,9 +172,6 @@ def test_inputs_are_not_modified(case):
     build_qaoa_circuit(case.model, 2)
     qaoa_resource_report(case.model, 1)
     assert case.model.operator == before
-
-
-# ------------------------------------------------------------------ scaling
 
 
 def test_one_public_scaling_rule(case):
@@ -214,9 +208,6 @@ def test_scaling_the_hamiltonian_does_not_change_the_circuit(case):
     assert abs(np.vdot(a, b)) == pytest.approx(1.0, abs=ATOL)
 
 
-# ------------------------------------------------------------------ initial state
-
-
 @pytest.mark.parametrize("reps", [1, 2, 3])
 def test_initial_layer_is_one_hadamard_per_qubit(case, reps):
     ansatz, _ = build_qaoa_ansatz(case.model, reps)
@@ -248,9 +239,6 @@ def test_initial_state_does_not_depend_on_the_distance_matrix(case):
     a = Statevector(bind_params(circuit, np.zeros(2)))
     b = Statevector(bind_params(other_circuit, np.zeros(2)))
     assert a.equiv(b)
-
-
-# ------------------------------------------------------------------ cost unitary and mixer
 
 
 def test_every_layer_uses_its_own_gamma_and_beta(case):
@@ -298,9 +286,6 @@ def test_identity_term_is_only_the_global_phase(case):
     )
 
 
-# ------------------------------------------------------------------ circuit equivalence
-
-
 @pytest.mark.parametrize("reps", [1, 2, 3])
 def test_state_matches_the_independent_reference(case, reps):
     betas, gammas = BETAS[:reps], GAMMAS[:reps]
@@ -309,9 +294,6 @@ def test_state_matches_the_independent_reference(case, reps):
     expected = Statevector(reference_state(case, betas, gammas))
     assert state.equiv(expected)  # up to global phase
     assert abs(np.vdot(state.data, expected.data)) == pytest.approx(1.0, abs=ATOL)
-
-
-# ------------------------------------------------------------------ energy
 
 
 @pytest.mark.parametrize("reps", [1, 2, 3])
@@ -340,9 +322,6 @@ def test_both_simulators_give_the_same_energy_for_a_cost_hamiltonian_circuit(toy
         for name in ("aer", REFERENCE)
     ]
     assert energies[0] == pytest.approx(energies[1], abs=1e-9)
-
-
-# ------------------------------------------------------------------ depth and parameters
 
 
 @pytest.mark.parametrize("reps", [1, 2, 3, 4, 11])
@@ -408,9 +387,6 @@ def test_gradient_follows_the_parameter_order_at_p3(toy):
     assert np.abs(grad - reference).max() <= 1e-5 * max(1.0, np.abs(reference).max())
 
 
-# ------------------------------------------------------------------ estimator vs sampler
-
-
 @pytest.mark.parametrize("reps", [1, 2, 3])
 def test_estimator_circuit_has_no_measurements(case, reps):
     circuit, _ = build_qaoa_circuit(case.model, reps)
@@ -469,9 +445,6 @@ def test_sampled_qaoa_bitstrings_decode(toy):
     decoded = decode_counts(counts, load_matrix(TOY_MATRIX_PATH))
     assert all(len(s.bitstring) == toy.num_qubits for s in decoded)
     assert all((s.tour is None) == (not s.valid) for s in decoded)
-
-
-# ------------------------------------------------------------------ resources
 
 
 @pytest.mark.parametrize("reps", [1, 2, 3])
