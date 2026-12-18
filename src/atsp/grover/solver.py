@@ -207,11 +207,6 @@ def transpiled_resources(circuit: QuantumCircuit) -> dict:
     return {**circuit_resources(compiled), "cx": compiled.count_ops().get("cx", 0)}
 
 
-def route_text(tour: Tour) -> str:
-    """(1, 2, 3) -> "0-1-2-3-0". Kept for existing callers: the same as core.format_route."""
-    return format_route(tour)
-
-
 def route_table(
     matrix: np.ndarray, K: float, marked: set[str], counts: dict[str, int]
 ) -> pd.DataFrame:

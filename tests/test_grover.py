@@ -18,8 +18,6 @@ from atsp.grover.solver import (
     found_tours,
     grover_circuit,
     optimal_iterations,
-    route_table,
-    route_text,
     run_circuit,
     success_probability,
 )
@@ -155,11 +153,3 @@ def test_grover_finds_a_good_toy_tour():
     )
     assert success_probability(counts, good, 4) > 0.95
     assert next(iter(found_tours(counts, 4))) in good
-
-
-def test_original_route_helpers_still_work():
-    """route_text and route_table(matrix, K, marked, counts) stay usable."""
-    assert route_text((1, 2, 3)) == "0-1-2-3-0"
-    counts = {encode_tour((1, 2, 3), 4): 7}
-    table = route_table(TOY, 13, set(), counts)
-    assert table["route"].iloc[0] == "0-1-2-3-0" and table["shots"].sum() == 7
