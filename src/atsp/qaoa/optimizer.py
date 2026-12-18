@@ -95,9 +95,8 @@ GAMMA_RANGE = (0.0, 2 * np.pi)
 
 # Where the angles of a depth-p run start (solver.run_qaoa(initialization=...)).
 RANDOM_INIT = "random"  # seeded random starts at depth p directly
-LAYERWISE_INIT = (
-    "layerwise"  # optimize_layerwise: p = 1, 2, ..., each from INTERP of the last
-)
+# optimize_layerwise: p = 1, 2, ..., each from INTERP of the last
+LAYERWISE_INIT = "layerwise"
 INITIALIZATIONS = (RANDOM_INIT, LAYERWISE_INIT)
 
 Seed = int | np.random.SeedSequence | None
@@ -315,9 +314,8 @@ def optimize(
         if isinstance(seed, np.random.SeedSequence)
         else np.random.SeedSequence(seed)
     )
-    rng = np.random.default_rng(
-        root
-    )  # start points: the same stream as default_rng(seed)
+    # start points: the same stream as default_rng(seed)
+    rng = np.random.default_rng(root)
     estimator = make_estimator(name) if estimator is None else estimator
 
     histories: list[list[float]] = []
@@ -362,9 +360,8 @@ def _run_once(
     )
     energy_source = "recorded"
     if params.shape != (circuit.num_parameters,) or not np.isfinite(params).all():
-        energy = (
-            math.nan
-        )  # never selected as best (best_run ignores non-finite energies)
+        # never selected as best (best_run ignores non-finite energies)
+        energy = math.nan
         termination, success = OTHER_TERMINATION, False
         message = f"Invalid final parameters {params.tolist()}. {message}"
     else:
@@ -406,9 +403,6 @@ def _run_once(
         evaluation_roles=tuple(evaluator.roles),
     )
     return run, evaluator.history
-
-
-# ------------------------------------------------------- layerwise initialization
 
 
 def interpolate_angles(

@@ -33,9 +33,8 @@ def test_missing_city():
 def test_repeated_city():
     # B at 1 and 2, D at 3: B repeated, C missing; but every position holds exactly one city.
     bits = (1, 1, 0, 0, 0, 0, 0, 0, 1)
-    assert (
-        calculate_position_penalty(bits) == 0
-    )  # the position constraint alone misses this
+    # the position constraint alone misses this
+    assert calculate_position_penalty(bits) == 0
     assert calculate_city_penalty(bits) == 1 + 1  # B: (2-1)^2, C: (0-1)^2
 
 

@@ -18,6 +18,8 @@ from atsp.grover.solver import (
     found_tours,
     grover_circuit,
     optimal_iterations,
+    route_table,
+    route_text,
     run_circuit,
     success_probability,
 )
@@ -67,6 +69,20 @@ def test_all_toy_routes_round_trip():
         decoded = decode_tour(encoded, 4)
 
         assert decoded == route
+
+
+def test_all_five_city_tours_round_trip():
+    for route in permutations((1, 2, 3, 4)):
+        assert decode_tour(encode_tour(route, 5), 5) == route
+
+
+def test_encoding_refuses_more_than_five_cities():
+    """Two bits per position hold cities 1..4 only; a sixth city used to give a string of the
+    wrong length instead of an error."""
+    with pytest.raises(ValueError, match="at most 5"):
+        encode_tour((1, 2, 3, 4, 5), 6)
+    with pytest.raises(ValueError, match="at most 5"):
+        decode_tour("0" * 10, 6)
 
 
 def test_diffuser_toy_qubits():
@@ -139,3 +155,11 @@ def test_grover_finds_a_good_toy_tour():
     )
     assert success_probability(counts, good, 4) > 0.95
     assert next(iter(found_tours(counts, 4))) in good
+
+
+def test_original_route_helpers_still_work():
+    """route_text and route_table(matrix, K, marked, counts) stay usable."""
+    assert route_text((1, 2, 3)) == "0-1-2-3-0"
+    counts = {encode_tour((1, 2, 3), 4): 7}
+    table = route_table(TOY, 13, set(), counts)
+    assert table["route"].iloc[0] == "0-1-2-3-0" and table["shots"].sum() == 7

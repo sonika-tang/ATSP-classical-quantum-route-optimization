@@ -65,8 +65,6 @@ class ExactDistribution:
         if np.any(np.asarray(self.probabilities) < -1e-12):
             raise ValueError("Probabilities must be non-negative.")
 
-    # ------------------------------------------------------------- the optimum
-
     @property
     def optimal_cost(self) -> float:
         return float(np.min(self.costs))
@@ -78,8 +76,6 @@ class ExactDistribution:
     @property
     def num_optimal_tours(self) -> int:
         return int(self.optimal_mask.sum())
-
-    # ------------------------------------------------------- one-shot numbers
 
     @property
     def p_valid(self) -> float:
@@ -103,8 +99,6 @@ class ExactDistribution:
         mean = self.conditional_mean_distance
         return None if mean is None else mean / self.optimal_cost
 
-    # ---------------------------------------------- comparison with guessing
-
     @property
     def uniform_p_valid(self) -> float:
         """P(valid) of uniform random bitstrings (the |+>^n state): (n-1)! / 2^qubits."""
@@ -123,8 +117,6 @@ class ExactDistribution:
     def optimal_enrichment(self) -> float:
         """P(optimal) / uniform P(optimal); 1 = no better than random guessing."""
         return self.p_optimal / self.uniform_p_optimal
-
-    # ------------------------------------------------------- S-shot numbers
 
     def p_any_valid(self, shots: int) -> float:
         """Probability that `shots` shots contain at least one valid tour."""
@@ -160,8 +152,6 @@ class ExactDistribution:
         if best is None:
             return None
         return (best - self.optimal_cost) / self.optimal_cost * 100
-
-    # ------------------------------------------------------------ serialization
 
     def summary(self, shots: Sequence[int] = ()) -> dict:
         """JSON-friendly numbers (the per-tour probabilities included, in tours order)."""

@@ -19,41 +19,18 @@ from atsp.core import (
 CSV_COLUMNS = ["rank", "route", "route_indices", "distance"]
 
 
-def solve_brute_force(matrix: np.ndarray):
+def solve_brute_force(
+    matrix: np.ndarray,
+) -> tuple[Tour, float, list[tuple[Tour, float]]]:
+    """The shortest tour, its cost, and (tour, cost) for all (n-1)! tours.
+
+    all_results is in the fixed order of core.all_tours; on a tie the first of those tours is
+    returned as best_tour. Raises ValueError for an invalid matrix (core.check_matrix).
     """
-    Find the shortest route by checking every possible tour.
-
-    Args:
-        matrix: Directed distance matrix.
-
-    Returns:
-        best_tour: The shortest visiting order.
-        best_cost: Total distance of the shortest route.
-        all_results: All routes and their distances.
-    """
-
-    # 1. Convert input into a NumPy array
     matrix = np.asarray(matrix, dtype=float)
-
-    # 2. Validate the distance matrix
     check_matrix(matrix)
-
-    # 3. Generate every possible tour
-    n = matrix.shape[0]
-    tours = all_tours(n)
-
-    # 4. Calculate the distance of every tour
-    all_results = []
-
-    for tour in tours:
-        cost = tour_cost(tour, matrix)
-
-        all_results.append((tour, cost))
-
-    # 5. Find the route with the minimum distance
+    all_results = [(tour, tour_cost(tour, matrix)) for tour in all_tours(len(matrix))]
     best_tour, best_cost = min(all_results, key=lambda result: result[1])
-
-    # 6. Return all results and the best route
     return best_tour, best_cost, all_results
 
 
@@ -85,7 +62,6 @@ def save_results_csv(
         distance:      Total route distance (taken from all_results, not recomputed).
     """
 
-    # 1. Validate the results
     if not all_results:
         raise ValueError("all_results is empty: there are no routes to save.")
 
@@ -96,7 +72,6 @@ def save_results_csv(
                 f"{tuple(tour)} is not a valid tour for n = {n} locations."
             )
 
-    # 2. Validate the location names
     if location_names is None:
         names = [str(city) for city in range(n)]
     else:
@@ -104,16 +79,14 @@ def save_results_csv(
         if len(names) != n:
             raise ValueError(f"Expected {n} location names, got {len(names)}: {names}.")
 
-    # 3. Sort by distance (ties keep a fixed order by tour)
+    # Ties keep a fixed order (by tour), so the CSV is reproducible.
     sorted_results = sorted(
         all_results, key=lambda result: (result[1], tuple(result[0]))
     )
 
-    # 4. Create the output folder if needed
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # 5. Write one row per route
     with output_path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(CSV_COLUMNS)

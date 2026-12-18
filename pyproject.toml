@@ -19,11 +19,18 @@ dependencies = [
     "qiskit",
     "qiskit-aer",
     "fastapi",
+    "pydantic",
     "uvicorn",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "jupyter", "httpx"]
+# Tests and lint (httpx: FastAPI's TestClient).
+dev = ["pytest", "httpx", "ruff"]
+# Benchmark runs (psutil: memory and process checks in the run records) and the circuit
+# drawings (pylatexenc: Qiskit's "mpl" drawer).
+experiments = ["psutil", "pylatexenc"]
+# Jupyter for notebooks/ (none are committed yet).
+notebooks = ["jupyter"]
 
 # "src layout": the package lives in src/atsp/, so tests always run against the
 # installed package instead of accidentally importing loose files.
@@ -32,3 +39,11 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# The default rules, plus C901 (no function may grow past the current most complex one) and
+# BLE (no broad `except Exception` that hides the error; one that logs it is accepted).
+extend-select = ["C901", "BLE"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 20

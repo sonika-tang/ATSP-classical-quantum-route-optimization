@@ -87,9 +87,6 @@ def reference_state(case, betas, gammas) -> np.ndarray:
 BETAS, GAMMAS = [0.37, 1.21], [0.83, 2.45]
 
 
-# ------------------------------------------------------------------ structure
-
-
 @pytest.mark.parametrize("reps", [1, 2])
 def test_logical_ansatz_contains_every_term(case, reps):
     ansatz, scale = build_qaoa_ansatz(case.op, reps)
@@ -167,9 +164,6 @@ def test_split_and_join_params(case):
         join_params(circuit, [1], [3, 4])
     with pytest.raises(ValueError):
         split_params(circuit, np.zeros(3))
-
-
-# ---------------------------------------------------------------- exact states
 
 
 @pytest.mark.parametrize("reps", [1, 2])

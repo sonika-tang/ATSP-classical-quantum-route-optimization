@@ -14,12 +14,13 @@ pandas==3.1.1
 scipy==1.17.1
 matplotlib==3.11.2
 requests==2.34.2
-pytest==9.2.0
-jupyter==1.1.1
 qiskit==2.6.2
 qiskit-aer==0.18.4
 
-# Web API (python -m atsp.api) and its tests
+# Web API (python -m atsp.api)
 fastapi==0.115.12
+pydantic==2.14.4
 uvicorn==0.34.0
-httpx==0.28.1
+
+# Tests, lint and the benchmark extras are in requirements-dev.txt, so the Docker image
+# (which installs only this file) carries runtime packages only.

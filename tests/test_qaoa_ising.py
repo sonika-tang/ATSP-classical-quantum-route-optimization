@@ -69,9 +69,6 @@ def ising(qubo) -> IsingModel:
     return qubo_to_ising(qubo)
 
 
-# ------------------------------------------------------------- coefficients
-
-
 def test_offset(ising):
     assert ising.num_variables == 9
     assert ising.offset == pytest.approx(EXPECTED_OFFSET, abs=TOL)
@@ -134,18 +131,12 @@ def test_conversion_does_not_modify_qubo(toy):
     assert (q.constant, q.linear, q.quadratic) == before
 
 
-# --------------------------------------------------------- bits -> spins
-
-
 def test_bits_to_spins():
     assert bits_to_spins((0, 1)) == (1, -1)
     assert bits_to_spins((1, 0, 0, 0, 1, 0, 0, 0, 1), 9) == (
         -1, 1, 1, 1, -1, 1, 1, 1, -1,
     )  # fmt: skip
     assert bits_to_spins(np.array([1, 0, 1])) == (-1, 1, -1)
-
-
-# ------------------------------------------------------------------- energy
 
 
 def test_known_bitstring_energy(qubo, ising):
@@ -180,9 +171,6 @@ def test_non_binary_rejected(bits, error, ising):
         calculate_ising_energy(bits, ising)
     with pytest.raises(error):
         bits_to_spins(bits, 9)
-
-
-# ------------------------------------------------- exhaustive 512-assignment
 
 
 def test_all_512_assignments_match_qubo(qubo, ising):

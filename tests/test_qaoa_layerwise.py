@@ -36,9 +36,6 @@ def toy_op(toy):
     return build_cost_hamiltonian(toy, 20)
 
 
-# ---------------------------------------------------------------- interpolation
-
-
 def test_interp_from_one_layer_repeats_the_angles():
     betas, gammas = interpolate_angles([0.3], [0.7])
     assert betas.tolist() == [0.3, 0.3]
@@ -71,9 +68,6 @@ def test_interp_rejects_bad_shapes(betas, gammas):
         interpolate_angles(betas, gammas)
 
 
-# ------------------------------------------------------------ layer bookkeeping
-
-
 def test_zero_extra_layer_reproduces_the_shallower_energy(toy_op):
     """A depth-2 circuit whose second layer has beta = gamma = 0 is the depth-1 circuit.
 
@@ -86,12 +80,8 @@ def test_zero_extra_layer_reproduces_the_shallower_energy(toy_op):
     padded = expected_energy(two, join_params(two, [0.4, 0.0], [1.1, 0.0]), toy_op)
     assert padded == pytest.approx(shallow, abs=1e-9)
     swapped = expected_energy(two, join_params(two, [0.0, 0.4], [0.0, 1.1]), toy_op)
-    assert swapped == pytest.approx(
-        shallow, abs=1e-9
-    )  # an identity layer can go anywhere
-
-
-# ---------------------------------------------------------- optimize_layerwise
+    # an identity layer can go anywhere
+    assert swapped == pytest.approx(shallow, abs=1e-9)
 
 
 def test_layerwise_starts_each_depth_from_interp_of_the_previous_best(toy_op):
@@ -107,9 +97,8 @@ def test_layerwise_starts_each_depth_from_interp_of_the_previous_best(toy_op):
         )
         first = step.optimization.runs[0]
         assert np.allclose(first.initial_params, expected_start)
-        assert (
-            len(step.optimization.runs) == 2
-        )  # transferred start + one random restart
+        # transferred start + one random restart
+        assert len(step.optimization.runs) == 2
 
 
 def test_deeper_restarts_are_separate_from_depth_one(toy_op):
@@ -151,9 +140,6 @@ def test_layerwise_is_reproducible_with_seed(toy_op):
 def test_layerwise_rejects_zero_depth(toy_op):
     with pytest.raises(ValueError):
         optimize_layerwise(toy_op, 0)
-
-
-# --------------------------------------------------------------------- run_qaoa
 
 
 def test_run_qaoa_layerwise_reports_every_depth(toy):
@@ -200,9 +186,6 @@ def test_run_qaoa_rejects_bad_initialization(toy):
         )
 
 
-# ------------------------------------------------------------- random streams
-
-
 def test_depth_seed_sequences_are_reproducible_and_independent():
     first = [s.generate_state(4).tolist() for s in depth_seed_sequences(11, 3)]
     again = [s.generate_state(4).tolist() for s in depth_seed_sequences(11, 3)]
@@ -244,9 +227,6 @@ def test_layerwise_different_seeds_give_different_starts(toy_op):
             random_starts(step_a), random_starts(step_b), strict=True
         ):
             assert not np.allclose(start_a, start_b)
-
-
-# ------------------------------------------------------ real 16-qubit smoke test
 
 
 @pytest.fixture(scope="module")

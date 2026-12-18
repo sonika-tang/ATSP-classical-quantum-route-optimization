@@ -72,9 +72,6 @@ def model(real) -> CostHamiltonian:
     )
 
 
-# ------------------------------------------------- A. small hand-checkable QUBOs
-
-
 def test_single_variable_by_hand():
     # Q = 3 - 4x  ->  x = (1 - Z)/2:  Q = 3 - 2 + 2Z = 1 + 2Z
     qubo = QUBO(1, constant=3.0, linear={0: -4.0})
@@ -142,11 +139,12 @@ def test_zero_terms_are_omitted_identity_always_kept():
     qubo.add_linear(0, 2.0)  # h_0 = -1 - 1 = -2
     qubo.add_linear(1, -2.0)  # h_1 = 1 - 1 = 0  -> no Z_1 term
     op = ising_to_sparse_pauli_op(qubo_to_ising(qubo))
+    # nothing on the unused qubit 2 either
     assert set(terms(op)) == {
         "III",
         "IIZ",
         "IZZ",
-    }  # nothing on the unused qubit 2 either
+    }
     assert op.num_qubits == 3
 
 
@@ -158,9 +156,6 @@ def test_non_finite_qubo_is_rejected():
             qubo_to_ising(qubo)
 
 
-# ---------------------------------------------------- B. offset split, applied once
-
-
 @pytest.mark.parametrize("seed", range(5))
 def test_qubo_energy_is_offset_plus_operator_part(seed):
     qubo = random_qubo(6, seed)
@@ -170,9 +165,8 @@ def test_qubo_energy_is_offset_plus_operator_part(seed):
     expected = qubo_energies(qubo, bits)
     part = diagonal_energies(without_identity(op))
     assert np.allclose(part + identity_offset(op), expected, atol=TOL)
-    assert np.allclose(
-        diagonal_energies(op), expected, atol=TOL
-    )  # offset already inside
+    # offset already inside
+    assert np.allclose(diagonal_energies(op), expected, atol=TOL)
     for row in bits[::7]:
         x = tuple(int(v) for v in row)
         assert calculate_ising_energy(
@@ -214,9 +208,6 @@ def test_without_identity_keeps_every_other_term(model):
     assert identity_offset(rest) == 0.0
     full = terms(model.operator)
     assert terms(rest) == {k: v for k, v in full.items() if set(k) != {"I"}}
-
-
-# ----------------------------------------------------- C. the 5-location instance
 
 
 def test_real_model_shape_and_terms(model):
@@ -290,9 +281,6 @@ def test_model_rejects_inconsistent_parts(model):
         CostHamiltonian(model.qubo, other, model.operator, N)
 
 
-# ------------------------------------------- D. exhaustive: all 65,536 basis states
-
-
 def test_all_65536_states_operator_equals_qubo(model):
     bits = all_bit_rows(NUM_QUBITS)
     qubo = qubo_energies(model.qubo, bits)
@@ -305,9 +293,6 @@ def test_all_65536_states_operator_equals_qubo(model):
         ising += coupling * spins[:, i] * spins[:, j]
     assert np.abs(operator - qubo).max() < 1e-9
     assert np.abs(ising - qubo).max() < 1e-9
-
-
-# ----------------------------------------------------------- E. random QUBOs
 
 
 def random_qubo(n: int, seed: int) -> QUBO:
@@ -333,9 +318,6 @@ def test_random_qubos_match_on_every_state(n, seed):
     assert np.allclose(diagonal_energies(op), expected, atol=TOL)
     # Qiskit's dense diagonal: an ordering check independent of diagonal_energies.
     assert np.allclose(np.diag(op.to_matrix()).real, expected, atol=TOL)
-
-
-# ---------------------------------------------------------------- F. bit order
 
 
 def test_known_tour_through_every_representation(model, real):

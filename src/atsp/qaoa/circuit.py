@@ -58,14 +58,13 @@ from qiskit.circuit import Parameter
 from qiskit.circuit.library import qaoa_ansatz
 from qiskit.quantum_info import SparsePauliOp
 
+from atsp.core import BASIS_GATES
 from atsp.eval import metrics
 from atsp.qaoa.qiskit_operator import CostHamiltonian, hamiltonian_scale
 
-BASIS_GATES = ["cx", "rz", "sx", "x"]
 TRANSPILE_OPTIMIZATION_LEVEL = 1
-TRANSPILE_SEED = (
-    0  # level 1 without a coupling map is deterministic; the seed makes it explicit
-)
+# level 1 without a coupling map is deterministic; the seed makes it explicit
+TRANSPILE_SEED = 0
 # Names qaoa_ansatz gives its two ParameterVectors (Qiskit-defined, hence the Greek letters).
 BETA_NAME = "β"
 GAMMA_NAME = "γ"
@@ -77,9 +76,6 @@ MEASURED = "measured"  # the transpiled circuit plus measure_all: the sampler ci
 RESOURCE_SOURCES = (LOGICAL, TRANSPILED, MEASURED)
 
 HamiltonianInput = CostHamiltonian | SparsePauliOp
-
-
-# ---------------------------------------------------------------------- Hamiltonian
 
 
 def cost_operator(hamiltonian: HamiltonianInput) -> SparsePauliOp:
@@ -109,9 +105,6 @@ def check_reps(reps: int) -> int:
     if isinstance(reps, bool) or not isinstance(reps, Integral) or reps < 1:
         raise ValueError(f"reps must be an integer >= 1, got {reps!r}.")
     return int(reps)
-
-
-# ---------------------------------------------------------------------- circuit
 
 
 def build_qaoa_ansatz(
@@ -149,9 +142,6 @@ def build_qaoa_circuit(
     return transpile_to_basis(ansatz), scale
 
 
-# ------------------------------------------------------------------ measurements
-
-
 def has_measurements(circuit: QuantumCircuit) -> bool:
     """True if the circuit contains a measure instruction or any classical bit."""
     return circuit.num_clbits > 0 or "measure" in circuit.count_ops()
@@ -170,9 +160,6 @@ def measured_circuit(circuit: QuantumCircuit) -> QuantumCircuit:
             "circuit from build_qaoa_circuit."
         )
     return circuit.measure_all(inplace=False)
-
-
-# ------------------------------------------------------------------- parameters
 
 
 def parameter_kind(parameter: Parameter) -> str:
@@ -225,9 +212,6 @@ def join_params(
 def bind_params(circuit: QuantumCircuit, params: np.ndarray) -> QuantumCircuit:
     """A copy of circuit with params (circuit.parameters order) assigned; input unchanged."""
     return circuit.assign_parameters(check_params(circuit, params))
-
-
-# -------------------------------------------------------------------- resources
 
 
 def circuit_resources_with_gate_counts(circuit: QuantumCircuit) -> dict[str, Any]:

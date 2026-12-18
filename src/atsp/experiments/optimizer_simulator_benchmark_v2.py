@@ -67,12 +67,10 @@ hardware time.
 """
 
 import argparse
-import contextlib
 import csv
 import io
 import json
 import math
-import os
 import shutil
 import subprocess
 import sys
@@ -88,16 +86,20 @@ from qiskit.quantum_info import Statevector
 
 from atsp.core import RESULTS_DIR, format_route, load_matrix
 from atsp.experiments import benchmark_instances as registry
-from atsp.experiments.optimizer_simulator_benchmark import (
+from atsp.experiments.benchmark_io import (
     _jsonable,
-    _pid_alive,
+    _move_aside,
+    _now,
     atomic_write_json,
     atomic_write_text,
     canonical,
     dependency_versions,
     environment_info,
+    exclusive_lock,
+    fingerprint,
+    is_sealed,
     read_json,
-    sha256_bytes,
+    seal,
     sha256_file,
     write_new_json,
 )
@@ -108,7 +110,11 @@ from atsp.qaoa.circuit import (
     qaoa_resource_report,
     split_params,
 )
-from atsp.qaoa.exact_distribution import exact_distribution, from_probabilities
+from atsp.qaoa.exact_distribution import (
+    exact_distribution,
+    from_probabilities,
+    tour_table,
+)
 from atsp.qaoa.gradients import FINITE_DIFFERENCE, PARAMETER_SHIFT, gate_parameter_map
 from atsp.qaoa.optimizer import (
     BETA_RANGE,
@@ -140,7 +146,7 @@ PILOT_PREFIX = "pilot_"
 BENCHMARK, PILOT = "benchmark", "pilot"
 CONFIG_FILE = "experiment_config.json"
 
-# ------------------------------------------------------------------ design
+# Design
 
 OPTIMIZERS = ("COBYLA", "SPSA", "ADAM")
 SIMULATORS = (AER, REFERENCE)
@@ -150,11 +156,12 @@ SHOTS = 8_192
 RESTARTS = 1
 CHECKPOINTS = (100, 250, 500, 1_000)  # budget checkpoints read from each run's history
 PRIMARY_SEEDS = tuple(range(10))
+# S of the exact S-shot numbers (1,024 = app default)
 SHOT_BUDGETS = (
     1_024,
     4_096,
     8_192,
-)  # S of the exact S-shot numbers (1,024 = app default)
+)
 LARGE = 100_000  # SPSA / Adam iteration cap: the execution budget stops them first
 FD_STEP = 1e-4
 FD_CHECK_TOLERANCE = 1e-4  # relative error of the FD gradient accepted at creation
@@ -230,7 +237,7 @@ STAGE_DESCRIPTIONS = {
 }
 
 
-# ------------------------------------------------------------------ seeds
+# Seeds
 
 
 def spsa_seed(seed: int) -> int:
@@ -266,7 +273,7 @@ def optimizer_config(spec: dict):
     raise ValueError(f"Optimizer {name!r} is not part of this benchmark.")
 
 
-# ------------------------------------------------------------------ layout
+# Layout
 
 
 @dataclass(frozen=True)
@@ -330,46 +337,9 @@ class Layout:
         return self.raw_counts / f"{run_id}.json"
 
 
-@contextlib.contextmanager
 def benchmark_lock(directory: Path):
     """Refuse a second runner on the same directory (runs must be sequential)."""
-    lock = Layout(Path(directory)).lock
-    try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        pid = lock.read_text(encoding="utf-8").strip()
-        if pid.isdigit() and _pid_alive(int(pid)):
-            raise RuntimeError(
-                f"Another benchmark process (PID {pid}) holds {lock}; runs are sequential."
-            ) from None
-        lock.unlink()
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    os.write(fd, str(os.getpid()).encode())
-    os.close(fd)
-    try:
-        yield
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            lock.unlink()
-
-
-def fingerprint(config: dict[str, Any]) -> str:
-    return sha256_bytes(canonical(_jsonable(config)).encode())
-
-
-def seal(record: dict) -> dict:
-    record = _jsonable({k: v for k, v in record.items() if k != "record_sha256"})
-    record["record_sha256"] = sha256_bytes(canonical(record).encode())
-    return record
-
-
-def is_sealed(record: dict) -> bool:
-    body = {k: v for k, v in record.items() if k != "record_sha256"}
-    return record.get("record_sha256") == sha256_bytes(canonical(body).encode())
-
-
-def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return exclusive_lock(Layout(Path(directory)).lock)
 
 
 def process_memory() -> dict[str, Any]:
@@ -402,7 +372,7 @@ def process_memory() -> dict[str, Any]:
     }
 
 
-# ------------------------------------------------------------------ plan
+# Plan
 
 
 def _run_id(stage, instance, label, simulator, p, seed) -> str:
@@ -499,7 +469,7 @@ def pilot_plan() -> list[dict]:
     return specs
 
 
-# ------------------------------------------------------------ configuration
+# Configuration
 
 
 def _problem(matrix: np.ndarray, weight: float, p: int):
@@ -764,7 +734,7 @@ def gradient_check(config: dict, matrices: dict[str, np.ndarray]) -> dict[str, A
     }
 
 
-# ------------------------------------------------------------------ create
+# Create
 
 
 def _new_directory(root: Path, prefix: str) -> tuple[Path, datetime]:
@@ -861,7 +831,7 @@ def load_matrices(directory: Path, config: dict) -> dict[str, np.ndarray]:
     }
 
 
-# --------------------------------------------------------------------- run
+# Run
 
 
 def _best_index(history: np.ndarray, upto: int) -> int | None:
@@ -1195,7 +1165,7 @@ def run_one(
     }
 
 
-# ------------------------------------------------------------------ state
+# State
 
 
 def load_run(directory: Path, run_id: str, config_fp: str) -> tuple[str, dict | None]:
@@ -1232,15 +1202,6 @@ def load_records(directory: Path) -> tuple[dict, list[dict]]:
         )
         records.append(record if record else {**spec, "status": state})
     return config, records
-
-
-def _move_aside(path: Path, folder: str) -> Path:
-    target_dir = path.parent / folder
-    target_dir.mkdir(exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    target = target_dir / f"{path.stem}.{stamp}{path.suffix}"
-    shutil.move(str(path), target)
-    return target
 
 
 MANIFEST_FIELDS = (
@@ -1404,7 +1365,7 @@ def execute(directory: Path, stages: str = "BD") -> dict[str, int]:
     return tally
 
 
-# ----------------------------------------------------------------- stage A
+# Stage A
 
 
 def _total_variation(counts_vector: np.ndarray, probabilities: np.ndarray) -> float:
@@ -1513,8 +1474,6 @@ def _timed(fn, repeats: int) -> dict[str, Any]:
 
 def run_stage_a(directory: Path) -> dict[str, Any]:
     """Stage A: simulator equivalence, timing and memory. Writes stage_a/*.json."""
-    from atsp.qaoa.exact_distribution import tour_table
-
     directory = Path(directory)
     config, config_fp = verify_configuration(directory)
     layout = Layout(directory)
@@ -1745,7 +1704,7 @@ def memory_probe(directory: Path, simulator: str, p: int = 2) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------- checkpoint check
+# Checkpoint check
 
 CHECKPOINT_CHECK_BUDGETS = (100, 250)
 CHECKPOINT_CHECK_TOL = 1e-9  # absolute, on angles and energies
@@ -1863,11 +1822,18 @@ def checkpoint_check(directory: Path) -> dict[str, Any]:
     return result
 
 
-# ------------------------------------------------------------------ pilot
+# Pilot
 
 
 def pilot_check(directory: Path) -> dict[str, Any]:
-    """After the pilot runs: COBYLA path independence and per-execution timing."""
+    """After the pilot runs: COBYLA path independence and per-execution timing.
+
+    Kept for provenance: this is the code that wrote
+    results/qaoa_benchmark_v2/pilot_20261203_210501/pilot_check.json, whose
+    cobyla_path_independence result docs/qaoa_benchmark_v2.md cites. The CLI no longer runs
+    pilots (`pilot-summary` only prints the stored file); tests/test_benchmark_v2.py checks
+    that this function still reproduces that file byte for byte from the stored pilot runs.
+    """
     _config, records = load_records(directory)
     done = {r["run_id"]: r for r in records if r["status"] == "completed"}
     paths = []
@@ -1931,7 +1897,7 @@ def pilot_check(directory: Path) -> dict[str, Any]:
     return result
 
 
-# ---------------------------------------------------------------- status
+# Status
 
 
 def status(directory: Path) -> dict[str, Any]:
@@ -1991,7 +1957,7 @@ def _resolve(directory: str, prefix: str = BENCHMARK_PREFIX) -> Path:
     return latest(OUTPUT_ROOT, prefix) if directory == "latest" else Path(directory)
 
 
-# ------------------------------------------------------------------- main
+# Main
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -2081,6 +2047,8 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(execute(directory, stages=runs)), flush=True)
         print(json.dumps(status(directory), indent=2))
     elif args.command == "analyze":
+        # Imported here, not at the top: benchmark_v2_analysis imports this module, so a
+        # top-level import would be circular (tests/test_benchmark_v2.py checks it).
         from atsp.experiments.benchmark_v2_analysis import analyze
 
         summary = analyze(directory)

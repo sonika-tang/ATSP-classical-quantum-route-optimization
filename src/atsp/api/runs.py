@@ -10,8 +10,8 @@ Per algorithm: queued -> running -> succeeded | failed
 Runs are kept in memory only and are lost when the server restarts.
 """
 
+import logging
 import threading
-import traceback
 import uuid
 from collections.abc import Callable
 from concurrent.futures import Executor
@@ -23,6 +23,7 @@ from atsp.api.matrices import MatrixSnapshot, now_iso
 from atsp.api.schemas import RunRequest
 
 Adapter = Callable[[Any, Any], dict]
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -116,16 +117,16 @@ class RunManager:
                 step["status"] = "succeeded"
             except ApiError as error:
                 step.update(status="failed", error=error.message, error_code=error.code)
-            # Any solver failure must reach the client as a failed step, not kill the job.
-            except Exception as error:  # noqa: BLE001
+            # Any solver failure must reach the client as a failed step, not kill the job. The
+            # traceback goes to the server log only: it names server paths and internals.
+            except Exception as error:
+                logger.exception("%s failed in optimization run %s", name, record.id)
                 step.update(
                     status="failed",
                     error=f"{type(error).__name__}: {error}",
                     error_code="algorithm_failed",
-                    traceback=traceback.format_exc(limit=5),
                 )
             step["finished_at"] = now_iso()
-        _fill_gaps(record)
         outcomes = {step["status"] for step in record.steps.values()}
         record.status = (
             "succeeded"
@@ -146,12 +147,3 @@ class RunManager:
     def list(self) -> list[RunRecord]:
         with self._lock:
             return sorted(self._runs.values(), key=lambda r: r.created_at, reverse=True)
-
-
-def _fill_gaps(record: RunRecord) -> None:
-    """Grover's gap needs the exact optimum: use this run's Brute Force result if it has one."""
-    brute = record.steps.get("brute_force", {}).get("result")
-    grover = record.steps.get("grover", {}).get("result")
-    if brute and grover and grover.get("distance_km") is not None:
-        best = brute["distance_km"]
-        grover["optimality_gap_percent"] = (grover["distance_km"] - best) / best * 100

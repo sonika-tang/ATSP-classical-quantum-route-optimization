@@ -45,7 +45,7 @@ from atsp.core import (
     format_route,
     load_matrix,
 )
-from atsp.experiments.optimizer_simulator_benchmark import sha256_file
+from atsp.experiments.benchmark_io import sha256_file
 from atsp.qaoa.exact_distribution import uniform_distribution
 from atsp.qaoa.penalty import analyze_penalty
 from atsp.qaoa.validation import validate_distance_matrix
@@ -124,9 +124,6 @@ def instance_by_id(instance_id: str, instances=INSTANCES) -> InstanceSpec:
         if spec.id == instance_id:
             return spec
     raise KeyError(f"Unknown instance {instance_id!r}.")
-
-
-# ------------------------------------------------------------------ generators
 
 
 def _road_like_matrix(rng: np.random.Generator, n: int = NUM_LOCATIONS) -> np.ndarray:
@@ -234,9 +231,6 @@ def generate_instance(spec: InstanceSpec) -> str:
     if not np.array_equal(load_matrix(spec.matrix_path), matrix):
         raise RuntimeError(f"{spec.matrix_path} does not read back identically.")
     return f"{spec.id}: wrote {spec.relative(spec.matrix_path)}"
-
-
-# ------------------------------------------------------------------- checking
 
 
 def check_instance(spec: InstanceSpec) -> np.ndarray:

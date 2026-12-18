@@ -96,9 +96,6 @@ def energy_table(toy, qubo):
     return rows
 
 
-# ------------------------------------------------------------- coefficients
-
-
 def test_default_penalty_weight_is_20(toy):
     assert TOY_PENALTY_WEIGHT == 20
     assert build_qubo(toy).penalty_weight == 20
@@ -118,18 +115,14 @@ def test_linear_coefficients(qubo):
 
 def test_quadratic_coefficients(qubo):
     assert all(i < j for i, j in qubo.quadratic)  # unique upper-triangle pairs
-    assert (
-        len(EXPECTED_QUADRATIC) == 30
-    )  # 9 + 9 penalty pairs + 12 transitions, no overlap
+    # 9 + 9 penalty pairs + 12 transitions, no overlap
+    assert len(EXPECTED_QUADRATIC) == 30
     assert qubo.quadratic == EXPECTED_QUADRATIC
 
 
 def test_rejects_non_positive_penalty(toy):
     with pytest.raises(ValueError):
         build_qubo(toy, penalty_weight=0)
-
-
-# -------------------------------------------------------- energy evaluation
 
 
 def test_worked_example_energy(qubo):
@@ -165,9 +158,6 @@ def test_energy_rejects_bad_bits(bits, qubo):
 def test_energy_rejects_string(qubo):
     with pytest.raises(TypeError):
         calculate_qubo_energy("100010001", qubo)
-
-
-# ------------------------------------------- exhaustive 512-assignment check
 
 
 def test_exactly_512_assignments(energy_table):

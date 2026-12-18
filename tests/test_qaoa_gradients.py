@@ -79,12 +79,13 @@ def test_naive_shared_parameter_shift_is_wrong(case):
     """Shifting a whole beta or gamma by +-pi/2 is NOT a valid gradient: the parameter drives
     many gates with different coefficients."""
     op, circuit, x, *_, reference = case
+    # [E(x + pi/2 e_k) - E(x - pi/2 e_k)] / 2
     naive = np.array(
         [
             central_difference(circuit, op, x, k, h=np.pi / 2) * np.pi / 2
             for k in range(len(x))
         ]
-    )  # [E(x + pi/2 e_k) - E(x - pi/2 e_k)] / 2
+    )
     assert np.abs(naive - reference).max() > 1.0
 
 

@@ -122,9 +122,6 @@ def exact_energy(run, params) -> float:
     return float(state.expectation_value(run.hamiltonian.operator).real)
 
 
-# ------------------------------------------------------------------ all six combinations
-
-
 @pytest.mark.parametrize("name, simulator, p", COMBINATIONS)
 def test_pipeline_runs_and_reports_everything(toy_runs, toy, name, simulator, p):
     run = toy_runs[(name, simulator, p)]
@@ -193,9 +190,8 @@ def test_paired_runs_share_the_hamiltonian_and_the_start(toy_runs, p):
     runs = [toy_runs[(name, sim, p)] for name in OPTIMIZERS for sim in SIMULATORS]
     first = runs[0]
     for run in runs[1:]:
-        assert (
-            run.cost_op == first.cost_op
-        )  # same CostHamiltonian operator, same offset
+        # same CostHamiltonian operator, same offset
+        assert run.cost_op == first.cost_op
         assert run.scale == first.scale
         assert np.array_equal(
             run.optimization.best_run.initial_params,
@@ -216,9 +212,8 @@ def test_budget_and_counters(toy_runs, name, simulator, p):
     assert best.objective_evaluations == best.nfev == len(run.optimization.best_history)
     if name == "COBYLA":
         assert best.gradient_evaluations == best.gradient_circuit_executions == 0
-    elif (
-        name == "SPSA"
-    ):  # 2-point estimates from paid objective values; no gradient circuits
+    elif name == "SPSA":
+        # 2-point estimates from paid objective values; no gradient circuits
         assert best.gradient_circuit_executions == 0
         assert best.gradient_evaluations == 5 and best.nfev == 1 + 2 * 5
     else:  # Adam: the exact gate-level parameter-shift gradient, 2 G circuits per gradient
@@ -238,9 +233,6 @@ def test_simulators_agree_on_energies_but_not_necessarily_on_counts(toy_runs):
         assert aer.optimization.best_energy == pytest.approx(
             ref.optimization.best_energy, abs=1e-8
         )
-
-
-# ------------------------------------------------------------------ real 16-qubit instance
 
 
 @pytest.mark.parametrize("name, simulator, p", COMBINATIONS)
@@ -273,9 +265,6 @@ def test_real_instance_smoke(real, name, simulator, p):
         assert (
             report["termination"] == MAX_EVALUATIONS and "budget" in report["message"]
         )
-
-
-# ------------------------------------------------------------------ error handling
 
 
 class CountingEstimator(BaseEstimatorV2):

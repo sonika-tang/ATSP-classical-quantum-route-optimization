@@ -42,9 +42,8 @@ def tour_state(n: int) -> QuantumCircuit:
 
     for i in range(1, n - 1):
         j_qubits = helper[: i.bit_length()]
-        circuit.append(
-            UniformSuperpositionGate(i + 1, len(j_qubits)), j_qubits
-        )  # j = 0, 1, ..., i
+        # j = 0, 1, ..., i
+        circuit.append(UniformSuperpositionGate(i + 1, len(j_qubits)), j_qubits)
 
         for j in range(i):  # swap stops i and j if the random number is j
             for a, b in zip(stop_qubits(i, n), stop_qubits(j, n)):
@@ -52,9 +51,8 @@ def tour_state(n: int) -> QuantumCircuit:
                 circuit.mcx([*j_qubits, b], a, ctrl_state=j | 1 << len(j_qubits))
                 circuit.cx(a, b)
 
-        for j in range(
-            1, i + 1
-        ):  # erase j: the city that began at stop i is now at stop j
+        for j in range(1, i + 1):
+            # erase j: the city that began at stop i is now at stop j
             for bit, q in enumerate(j_qubits):
                 if j >> bit & 1:
                     circuit.mcx(stop_qubits(j, n), q, ctrl_state=i)

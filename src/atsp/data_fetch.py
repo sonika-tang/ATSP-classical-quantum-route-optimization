@@ -34,9 +34,6 @@ class OSRMError(RuntimeError):
     """The OSRM server did not answer with a usable distance table."""
 
 
-# ----------------------------------------------------------------- locations
-
-
 def read_locations(path: str | Path = LOCATIONS_PATH) -> pd.DataFrame:
     """Read locations.csv (columns name,lat,lon; first row = the start) and check it is usable."""
     table = pd.read_csv(path, skipinitialspace=True, encoding="utf-8")
@@ -63,9 +60,6 @@ def build_url(locations: pd.DataFrame) -> str:
         for lat, lon in zip(locations["lat"], locations["lon"])
     )
     return REQUEST_URL_TEMPLATE.format(coordinates=coordinates)
-
-
-# ------------------------------------------------------------------- network
 
 
 def http_get(url: str) -> requests.Response:
@@ -96,9 +90,6 @@ def parse_response(response: requests.Response) -> dict:
             f'OSRM response has no "distances" (was annotations=distance sent?). Response: {payload}'
         )
     return payload
-
-
-# ---------------------------------------------------------------- validation
 
 
 def distances_to_km(distances: list, names: list[str]) -> np.ndarray:
@@ -149,9 +140,6 @@ def count_asymmetric_pairs(matrix: np.ndarray) -> int:
     return int(np.count_nonzero(matrix[upper] != matrix.T[upper]))
 
 
-# -------------------------------------------------------------------- saving
-
-
 def build_meta(locations: pd.DataFrame, fetched_at: datetime) -> dict:
     """Metadata for phnom_penh_matrix.meta.json (format in data/README.md)."""
     return {
@@ -182,9 +170,6 @@ def save_meta(meta: dict, path: str | Path) -> None:
     Path(path).write_text(
         json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-
-
-# ---------------------------------------------------------------- main steps
 
 
 def fetch_matrix(
@@ -219,9 +204,8 @@ def fetch_matrix(
 
     table = save_matrix(matrix, names, matrix_path)
     save_meta(build_meta(locations, fetched_at), meta_path)
-    load_matrix(
-        matrix_path
-    )  # re-read with the shared loader to make sure the file is valid
+    # re-read with the shared loader to make sure the file is valid
+    load_matrix(matrix_path)
     print(f"Saved {matrix_path} and {meta_path}.")
     return table
 

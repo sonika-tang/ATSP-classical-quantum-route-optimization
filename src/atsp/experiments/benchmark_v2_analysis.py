@@ -59,7 +59,7 @@ from typing import Any
 import numpy as np
 
 from atsp.experiments import optimizer_simulator_benchmark_v2 as bench
-from atsp.experiments.optimizer_simulator_benchmark import (
+from atsp.experiments.benchmark_io import (
     atomic_write_json,
     atomic_write_text,
     read_json,
@@ -76,7 +76,7 @@ SCOPE_NOTE = (
 )
 
 
-# ----------------------------------------------------------------- metrics
+# Metrics
 
 
 def exact(r: dict, point: str = PRIMARY_POINT) -> dict:
@@ -137,7 +137,7 @@ def _quantile(values, q) -> float | None:
     return float(np.quantile(values, q)) if values else None
 
 
-# -------------------------------------------------------------- statistics
+# Statistics
 
 
 def holm(pvalues: dict[Any, float]) -> dict[Any, float]:
@@ -194,7 +194,7 @@ def friedman(values: dict[str, dict], candidates: list[str]) -> dict[str, Any]:
         return {"statistic": None, "p": None, "blocks": len(blocks)}
 
 
-# ---------------------------------------------------------- record subsets
+# Record subsets
 
 
 def completed(records):
@@ -218,7 +218,7 @@ def by_seed(runs, metric) -> dict[int, float]:
     return {r["seed"]: metric(r) for r in runs if r["status"] == "completed"}
 
 
-# ------------------------------------------------------------ paired tests
+# Paired tests
 
 
 def pairwise(
@@ -298,7 +298,7 @@ def statistical_step(name, values, candidates, higher_better, margin, protocol):
     return result
 
 
-# ------------------------------------------------------------- selection
+# Selection
 
 
 def select_optimizer(
@@ -482,12 +482,59 @@ def descriptive(records, p: int, simulator: str = AER, point=PRIMARY_POINT) -> d
     return out
 
 
-# --------------------------------------------------------------- simulators
+# Simulators
 
 
 def _angles(r: dict, point: str = NATIVE_POINT) -> np.ndarray:
     params = r["final_params"][point]
     return np.array(params["betas"] + params["gammas"], dtype=float)
+
+
+def simulator_decision(
+    stage_a: dict | None,
+    completed_pairs: int,
+    planned_pairs: int,
+    ratio_ci95: tuple[float | None, float | None],
+    peak_memory: dict[str, int | None],
+) -> dict[str, Any]:
+    """The pre-registered simulator rule, checked in this order:
+
+    1. no decision without a passed Stage A (estimator and sampler equivalence) and without
+       every planned Aer/Reference pair of Stage B;
+    2. the faster simulator wins if the 95 % CI of the median Reference/Aer runtime ratio
+       excludes 1;
+    3. on a runtime tie, a simulator wins if the other needs more than 1.1 x its peak memory
+       (Stage A memory probe);
+    4. otherwise Reference (fewer dependencies).
+    """
+    lo, hi = ratio_ci95
+    if stage_a is None:
+        return {"winner": None, "status": "undecided: Stage A has not been run"}
+    if not (stage_a["passed"]["estimator"] and stage_a["passed"]["sampler"]):
+        return {
+            "winner": None,
+            "status": "undecided: Stage A equivalence failed; investigate first",
+        }
+    if completed_pairs < planned_pairs:
+        return {
+            "winner": None,
+            "status": f"incomplete: {completed_pairs} of {planned_pairs} Stage B pairs "
+            "completed",
+        }
+
+    def decided(winner: str, reason: str) -> dict[str, Any]:
+        return {"winner": winner, "status": "decided", "reason": reason}
+
+    if lo is not None and lo > 1:
+        return decided(AER, "Aer faster (ratio CI > 1)")
+    if hi is not None and hi < 1:
+        return decided(REFERENCE, "Reference faster (ratio CI < 1)")
+    aer_mem, ref_mem = peak_memory.get(AER), peak_memory.get(REFERENCE)
+    if aer_mem and ref_mem and aer_mem * 1.10 < ref_mem:
+        return decided(AER, "runtime tie; Aer uses less peak memory")
+    if aer_mem and ref_mem and ref_mem * 1.10 < aer_mem:
+        return decided(REFERENCE, "runtime tie; Reference uses less peak memory")
+    return decided(REFERENCE, "runtime and memory tie; fewer dependencies")
 
 
 def simulator_analysis(
@@ -572,56 +619,10 @@ def simulator_analysis(
                 "peak_rss_bytes"
             )
 
-    decision: dict[str, Any] = {"winner": None}
     planned_pairs = sum(
         1 for s in config["runs"] if s["stage"] == "B" and s["simulator"] == AER
     )
-    if stage_a is None:
-        decision["status"] = "undecided: Stage A has not been run"
-    elif not (stage_a["passed"]["estimator"] and stage_a["passed"]["sampler"]):
-        decision["status"] = "undecided: Stage A equivalence failed; investigate first"
-    elif len(pairs) < planned_pairs:
-        decision["status"] = (
-            f"incomplete: {len(pairs)} of {planned_pairs} Stage B pairs completed"
-        )
-    elif lo is not None and lo > 1:
-        decision.update(
-            {"winner": AER, "status": "decided", "reason": "Aer faster (ratio CI > 1)"}
-        )
-    elif hi is not None and hi < 1:
-        decision.update(
-            {
-                "winner": REFERENCE,
-                "status": "decided",
-                "reason": "Reference faster (ratio CI < 1)",
-            }
-        )
-    else:
-        aer_mem, ref_mem = memory.get(AER), memory.get(REFERENCE)
-        if aer_mem and ref_mem and aer_mem * 1.10 < ref_mem:
-            decision.update(
-                {
-                    "winner": AER,
-                    "status": "decided",
-                    "reason": "runtime tie; Aer uses less peak memory",
-                }
-            )
-        elif aer_mem and ref_mem and ref_mem * 1.10 < aer_mem:
-            decision.update(
-                {
-                    "winner": REFERENCE,
-                    "status": "decided",
-                    "reason": "runtime tie; Reference uses less peak memory",
-                }
-            )
-        else:
-            decision.update(
-                {
-                    "winner": REFERENCE,
-                    "status": "decided",
-                    "reason": "runtime and memory tie; fewer dependencies",
-                }
-            )
+    decision = simulator_decision(stage_a, len(pairs), planned_pairs, (lo, hi), memory)
     decision["median_ratio_reference_over_aer"] = _median(all_ratios)
     decision["ratio_ci95"] = [lo, hi]
     return {
@@ -680,7 +681,7 @@ def stage_d_analysis(records: list[dict]) -> list[dict]:
     return sorted(rows, key=lambda x: (x["p"], x["seed"]))
 
 
-# ---------------------------------------------------------------- tables
+# Tables
 
 
 def optimizer_table(config, records) -> list[dict]:
@@ -854,7 +855,7 @@ SIMULATOR_COLUMNS = [
 ]
 
 
-# --------------------------------------------------------------- flat files
+# Flat files
 
 
 def run_rows(records) -> list[dict]:
@@ -962,7 +963,7 @@ def checkpoint_rows(records) -> list[dict]:
     return rows
 
 
-# ------------------------------------------------------------------ report
+# Report
 
 
 def _stage_a_text(sim) -> str:
@@ -1258,6 +1259,8 @@ def _notes(config, records, summary) -> list[str]:
 
 def analyze(directory: Path) -> dict[str, Any]:
     """Write every analysis file of `directory`; returns the summary (also summary.json)."""
+    # Imported here, not at the top: benchmark_v2_charts imports this module, so a
+    # top-level import would be circular (tests/test_benchmark_v2.py checks it).
     from atsp.experiments.benchmark_v2_charts import write_figures
 
     directory = Path(directory)

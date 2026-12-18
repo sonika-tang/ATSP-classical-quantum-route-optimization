@@ -30,12 +30,10 @@ TOY_E0 = 141.5  # identity coefficient = mean of the diagonal
 TOY_OPTIMUM = 10.0
 
 # Qiskit display strings (qubit 0 = rightmost character) for some toy tours.
-OPTIMAL = (
-    "100010001"  # (1, 2, 3), cost 10 (a palindrome, so reversal cannot be seen here)
-)
-TOUR_231 = (
-    "010001100"  # (2, 3, 1), cost 15; read WITHOUT reversing it would be (3, 1, 2)
-)
+# (1, 2, 3), cost 10 (a palindrome, so reversal cannot be seen here)
+OPTIMAL = "100010001"
+# (2, 3, 1), cost 15; read WITHOUT reversing it would be (3, 1, 2)
+TOUR_231 = "010001100"
 TOUR_321 = "001010100"  # (3, 2, 1), cost 13
 ALL_ZERO = "000000000"  # invalid: nothing selected
 ALL_ONE = "111111111"  # invalid: everything selected
@@ -67,9 +65,6 @@ def test_display_constants_match_encoding():
     assert displayed((3, 2, 1)) == TOUR_321
 
 
-# --------------------------------------------------------- cost Hamiltonian
-
-
 def test_build_cost_hamiltonian_matches_pipeline(toy, toy_op):
     expected = ising_to_sparse_pauli_op(qubo_to_ising(build_qubo(toy, 20)))
     assert toy_op == expected
@@ -79,9 +74,6 @@ def test_build_cost_hamiltonian_matches_pipeline(toy, toy_op):
 
 def test_build_cost_hamiltonian_default_is_toy_penalty(toy, toy_op):
     assert build_cost_hamiltonian(toy) == toy_op
-
-
-# ------------------------------------------------------------------ circuit
 
 
 @pytest.mark.parametrize("reps", [1, 2])
@@ -115,9 +107,6 @@ def test_build_circuit_rejects_bad_input(toy_op):
         build_qaoa_circuit(SparsePauliOp.from_list([("II", 3.0)]), reps=1)
 
 
-# ------------------------------------------------------------------- energy
-
-
 def test_zero_angles_give_uniform_superposition_energy(toy_op, toy_circuit):
     # beta = gamma = 0 leaves |+>^9, whose energy is the mean of the diagonal = E0 (real units).
     circuit, _ = toy_circuit
@@ -137,9 +126,6 @@ def test_expected_energy_rejects_wrong_parameter_count(toy_op, toy_circuit):
     circuit, _ = toy_circuit
     with pytest.raises(ValueError):
         expected_energy(circuit, np.zeros(3), toy_op)
-
-
-# ----------------------------------------------------------------- optimize
 
 
 def test_tiny_optimize_run(toy_op, toy_circuit):
@@ -174,9 +160,6 @@ def test_optimize_rejects_zero_restarts(toy_op, toy_circuit):
         optimize(circuit, toy_op, restarts=0)
 
 
-# ------------------------------------------------------------ decode_counts
-
-
 def test_decode_reverses_qiskit_bitstring(toy):
     [s] = decode_counts({TOUR_231: 7}, toy)
     assert s.bits == (0, 0, 1, 1, 0, 0, 0, 1, 0)
@@ -204,29 +187,26 @@ def test_decode_rejects_malformed_strings(toy, bitstring):
         decode_counts({bitstring: 1}, toy)
 
 
-# ------------------------------------------------------------ compute_metrics
-
-
 def test_metrics_on_hand_made_counts(toy):
+    # 100 shots
     counts = {
         TOUR_231: 40,
         OPTIMAL: 30,
         ALL_ZERO: 15,
         TOUR_321: 10,
         ALL_ONE: 5,
-    }  # 100 shots
+    }
     m = compute_metrics(decode_counts(counts, toy), toy)
     assert m["shots"] == 100
     assert m["valid_shots"] == 80
-    assert m["valid_rate_percent"] == 80.0  # percent
+    assert m["valid_rate_percent"] == 80.0
     assert m["best_tour"] == (1, 2, 3)
     assert m["best_cost"] == 10
     assert m["optimal_tour"] == (1, 2, 3)
     assert m["optimal_cost"] == 10
     assert m["optimality_gap_percent"] == 0.0
-    assert m["mean_valid_cost"] == pytest.approx(
-        (40 * 15 + 30 * 10 + 10 * 13) / 80
-    )  # 12.875
+    # 12.875
+    assert m["mean_valid_cost"] == pytest.approx((40 * 15 + 30 * 10 + 10 * 13) / 80)
     assert m["valid_mean_cost_ratio"] == pytest.approx(12.875 / 10)
     assert m["optimal_frequency"] == 0.30
     assert m["optimum_rank"] == 2  # only TOUR_231 was sampled more often
@@ -260,9 +240,6 @@ def test_optimum_rank_ties_share_the_better_rank(toy):
     assert m["optimum_rank"] == 1
 
 
-# ------------------------------------------------------------------ sample
-
-
 def test_sample_bit_order_round_trip(toy):
     # X on qubits 2, 4, 6 = x[B,3], x[C,2], x[D,1] = tour (3, 2, 1).
     circuit = QuantumCircuit(9)
@@ -284,9 +261,6 @@ def test_sample_shape_and_reproducibility(toy_circuit):
     assert circuit.num_clbits == 0  # the input circuit was not modified
 
 
-# ------------------------------------------ circuit_resources_with_gate_counts
-
-
 def test_circuit_resources_with_gate_counts(toy_circuit):
     circuit, _ = toy_circuit
     r = circuit_resources_with_gate_counts(circuit)
@@ -294,9 +268,6 @@ def test_circuit_resources_with_gate_counts(toy_circuit):
     assert r["depth"] == circuit.depth()
     assert set(r["gate_counts"]) <= set(BASIS_GATES)
     assert sum(r["gate_counts"].values()) == r["gates"]
-
-
-# ---------------------------------------------------------------- end to end
 
 
 def test_tiny_end_to_end_run(toy):

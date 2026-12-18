@@ -54,20 +54,13 @@ def toy_circuit(toy_op):
     return build_qaoa_circuit(toy_op, 1)[0]
 
 
-# ------------------------------------------------------------ explicit penalty
-
-
 def test_real_hamiltonian_needs_explicit_penalty(real, toy):
     with pytest.raises(ValueError, match="explicitly"):
         build_cost_hamiltonian(real)
     with pytest.raises(ValueError, match="explicit"):
         run_qaoa(real, None, reps=1, restarts=1, shots=1)
-    assert build_cost_hamiltonian(toy) == build_cost_hamiltonian(
-        toy, 20
-    )  # toy unchanged
-
-
-# ---------------------------------------------------------- optimizer reporting
+    # toy unchanged
+    assert build_cost_hamiltonian(toy) == build_cost_hamiltonian(toy, 20)
 
 
 def test_converged_run_is_reported(toy_op, toy_circuit):
@@ -173,9 +166,6 @@ def test_real_end_to_end(real, reps):
         assert run.metrics["best_cost"] >= 44.085 - 1e-9
 
 
-# ------------------------------------------------------ measurement and decoding
-
-
 def displayed(bits) -> str:
     """As Qiskit prints it: qubit 0 rightmost."""
     return "".join(str(bit) for bit in reversed(bits))
@@ -230,9 +220,6 @@ def test_invalid_measurements_are_never_scored(ones, real):
         bits[variable_index(city, position, N)] = 1
     [s] = decode_counts({displayed(bits): 5}, real)
     assert not s.valid and s.tour is None and s.cost is None
-
-
-# ------------------------------------------------------------- diagonal energies
 
 
 @pytest.mark.parametrize("name", ["toy", "real"])

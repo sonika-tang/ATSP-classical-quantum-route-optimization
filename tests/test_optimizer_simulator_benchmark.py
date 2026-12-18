@@ -113,9 +113,6 @@ def test_atomic_write_and_seal(tmp_path):
         bench.write_new_json(path, {})
 
 
-# ------------------------------------------------------------- execute / resume
-
-
 def _fake_run_one(spec, config, matrix):
     record = {
         **spec,
@@ -259,9 +256,6 @@ def test_a_second_runner_is_refused(benchmark_dir):
         bench.execute(benchmark_dir)
 
 
-# ------------------------------------------------------------------- layouts
-
-
 def _flatten(structured, target):
     """The pre-reorganization layout: every file of the benchmark in one directory."""
     layout = bench.Layout.of(structured)
@@ -299,9 +293,6 @@ def test_latest_benchmark_includes_the_published_one(benchmark_dir, tmp_path):
     stored["created_at"] = "2099-01-01T00:00:00+00:00"  # newer than benchmark_dir
     config_file.write_text(json.dumps(stored), encoding="utf-8")
     assert bench.latest_benchmark(tmp_path, published) == published
-
-
-# --------------------------------------------------- the published benchmark
 
 
 PUBLISHED = bench.CURRENT_BENCHMARK

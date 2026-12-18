@@ -22,7 +22,14 @@ from matplotlib.figure import Figure
 from qiskit import QuantumCircuit
 
 from atsp.bruteforce import solve_brute_force
-from atsp.core import PHNOM_PENH_MATRIX_PATH, RESULTS_DIR, Tour, load_matrix, tour_cost
+from atsp.core import (
+    PHNOM_PENH_MATRIX_PATH,
+    RESULTS_DIR,
+    Tour,
+    format_route,
+    load_matrix,
+    tour_cost,
+)
 from atsp.eval.metrics import optimality_gap, valid_tour_rate
 from atsp.grover.oracle import COST_TOLERANCE, good_tours
 from atsp.grover.solver import (
@@ -30,7 +37,6 @@ from atsp.grover.solver import (
     fastest_method,
     found_tours,
     optimal_iterations,
-    route_text,
     run_circuit,
     success_by_calls,
     theory_success,
@@ -81,7 +87,7 @@ def summarize(
     row = {"method": method}
     if costs:
         best = min(costs, key=costs.get)
-        row |= {"best_route": route_text(best), "best_km": costs[best]}
+        row |= {"best_route": format_route(best), "best_km": costs[best]}
         row["gap_percent"] = optimality_gap(max(costs[best], optimum), optimum)
     row["valid_rate_percent"] = valid_tour_rate(sum(tour_counts.values()), shots)
     row["success_probability"] = good / shots
@@ -129,9 +135,6 @@ def comparison(matrix: np.ndarray, K: float) -> pd.DataFrame:
     table = pd.DataFrame(brute_force_rows(matrix, K) + grover)
     first = ["method", "oracle_calls", "looks", "success_probability"]
     return table[first + [column for column in table if column not in first]]
-
-
-# ---------------------------------------------------------------- looks: the metric Grover wins
 
 
 def brute_force_success(looks: int, num_tours: int) -> float:

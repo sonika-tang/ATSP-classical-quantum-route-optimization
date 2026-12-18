@@ -242,9 +242,6 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     @app.post("/api/optimization-runs")
     def create_run(body: RunRequest):
         snapshot = services.matrices.get(body.matrix_id)
-        status = algorithms.grover_status()
-        if "grover" in body.algorithms and not status["available"]:
-            raise ApiError(409, "algorithm_unavailable", status["reason"])
         return services.runs.submit(snapshot, body).to_json()
 
     @app.get("/api/optimization-runs")

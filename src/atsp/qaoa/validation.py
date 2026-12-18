@@ -26,9 +26,8 @@ from collections.abc import Iterable
 import numpy as np
 
 QAOA_NUM_LOCATIONS = 5  # 1 fixed start + 4 visited locations -> 4 x 4 = 16 qubits
-DIAGONAL_TOLERANCE = (
-    1e-8  # the same absolute tolerance as core.check_matrix (np.allclose)
-)
+# the same absolute tolerance as core.check_matrix (np.allclose)
+DIAGONAL_TOLERANCE = 1e-8
 MAX_LISTED_PAIRS = 6  # how many offending pairs an error message lists
 
 

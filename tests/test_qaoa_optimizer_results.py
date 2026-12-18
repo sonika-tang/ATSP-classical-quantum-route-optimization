@@ -59,9 +59,8 @@ def test_best_run_ignores_non_finite_energies(energies, best):
     assert result.best_index == best
     assert result.best_run is result.runs[best]
     assert result.best_energy == energies[best]
-    assert np.array_equal(
-        result.best_params, [best, best]
-    )  # run and energy stay paired
+    # run and energy stay paired
+    assert np.array_equal(result.best_params, [best, best])
     assert np.isfinite(result.best_energy)
 
 

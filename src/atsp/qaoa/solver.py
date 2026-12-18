@@ -63,8 +63,6 @@ from atsp.qaoa.qiskit_operator import (
     build_cost_hamiltonian_model,
 )
 
-# ------------------------------------------------------- sampling and decoding
-
 
 def sample_counts(
     circuit: QuantumCircuit,
@@ -103,9 +101,8 @@ class DecodedSample:
     bits: tuple[int, ...]  # reversed: bits[k] = qubit k = variable k
     valid: bool
     tour: Tour | None  # None if invalid
-    cost: (
-        float | None
-    )  # core.tour_cost; None if invalid (invalid samples are never scored)
+    # core.tour_cost; None if invalid (invalid samples are never scored)
+    cost: float | None
 
 
 def decode_counts(
@@ -151,9 +148,6 @@ def decode_counts(
         decoded.append(DecodedSample(bitstring, int(count), bits, valid, tour, cost))
     decoded.sort(key=lambda s: (-s.count, s.bitstring))
     return decoded
-
-
-# ------------------------------------------------------------------- metrics
 
 
 def compute_metrics(decoded: list[DecodedSample], matrix: np.ndarray) -> dict[str, Any]:
@@ -213,9 +207,6 @@ def compute_metrics(decoded: list[DecodedSample], matrix: np.ndarray) -> dict[st
     }
 
 
-# -------------------------------------------------------------- full pipeline
-
-
 @dataclass
 class QAOARunResult:
     cost_op: SparsePauliOp
@@ -229,13 +220,11 @@ class QAOARunResult:
     penalty_weight: float
     reps: int
     initialization: str = RANDOM_INIT
-    layers: list[LayerwiseStep] = field(
-        default_factory=list
-    )  # layerwise only: p = 1 .. reps
+    # layerwise only: p = 1 .. reps
+    layers: list[LayerwiseStep] = field(default_factory=list)
     seed: int | None = None  # optimizer random starts, and the sampler unless injected
-    simulator: dict[str, Any] = field(
-        default_factory=dict
-    )  # primitives.simulator_metadata
+    # primitives.simulator_metadata
+    simulator: dict[str, Any] = field(default_factory=dict)
     # The full model (QUBO, Ising, operator); cost_op is hamiltonian.operator. None only for
     # results built by hand.
     hamiltonian: CostHamiltonian | None = None
@@ -307,7 +296,7 @@ class QAOARunResult:
             "initial_energy": run.initial_energy,
             "final_energy": run.energy,
             "normalized_final_energy": run.energy / self.scale,
-            # --- added: one place for every quantity a QAOA run is compared on
+            # Every quantity a QAOA run is compared on, in one place.
             "initial_betas": initial_betas.tolist(),
             "initial_gammas": initial_gammas.tolist(),
             "objective_evaluations": run.objective_evaluations,  # = nfev
@@ -388,15 +377,13 @@ def run_qaoa(
     check_matrix(matrix)
     clock = time.perf_counter()
     hamiltonian = build_cost_hamiltonian_model(matrix, penalty_weight)
-    cost_op = (
-        hamiltonian.operator
-    )  # unscaled, offset included; = build_cost_hamiltonian
+    # unscaled, offset included; = build_cost_hamiltonian
+    cost_op = hamiltonian.operator
     layers: list[LayerwiseStep] = []
     timings: dict[str, float | None] = {}
     if initialization == LAYERWISE_INIT:
-        timings["build_s"] = (
-            None  # each depth's circuit is built inside the optimization
-        )
+        # each depth's circuit is built inside the optimization
+        timings["build_s"] = None
         clock = time.perf_counter()
         layers = optimize_layerwise(
             hamiltonian,
@@ -458,8 +445,6 @@ def run_qaoa(
         timings=timings,
     )
 
-
-# ---------------------------------------------------------- deprecated aliases
 
 # Old solver names (feature/qaoa-real-hamiltonian) -> (module, name) of the one implementation.
 # build_cost_hamiltonian, build_qaoa_circuit, optimize and split_params are imported above and

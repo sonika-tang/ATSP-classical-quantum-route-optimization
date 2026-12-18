@@ -65,16 +65,14 @@ from pathlib import Path
 from typing import Any
 
 from atsp.experiments import optimizer_simulator_benchmark_v2 as bench
-from atsp.experiments.optimizer_simulator_benchmark import atomic_write_json, read_json
+from atsp.experiments.benchmark_io import atomic_write_json, read_json
 
 SCHEMA = "atsp.qaoa.deployment_selection/2"  # /2: decided at the returned point
-DEPLOYMENT_SHOTS = (
-    4_096  # the same number of measurement shots as Grover in the application
-)
+# the same number of measurement shots as Grover in the application
+DEPLOYMENT_SHOTS = 4_096
 STAGE, INSTANCE, SIMULATOR, DEPTH = "B", "I1", "aer", 2
-BUDGET = (
-    1_000  # circuit executions per run (estimator evaluations), not measurement shots
-)
+# circuit executions per run (estimator evaluations), not measurement shots
+BUDGET = 1_000
 OPTIMIZERS = ("COBYLA", "SPSA", "ADAM")
 SEEDS = tuple(range(10))
 POINT = "returned"  # where the application samples: the optimizer's returned point
@@ -114,7 +112,7 @@ SIMULATOR_METHOD = (
 )
 
 
-# ------------------------------------------------------------------ probabilities
+# Probabilities
 
 
 def p_at_least_one(p: float, shots: int) -> float:
@@ -142,7 +140,7 @@ def p_at_least_one(p: float, shots: int) -> float:
     return -math.expm1(shots * math.log1p(-p))
 
 
-# ------------------------------------------------------------------ per seed
+# Per seed
 
 
 def _finite(*values) -> bool:
@@ -248,7 +246,7 @@ def seed_metrics(record: dict) -> dict[str, Any]:
     }
 
 
-# ------------------------------------------------------------------ per optimizer
+# Per optimizer
 
 
 def _spread(values: list[float]) -> dict[str, float | None]:
@@ -361,7 +359,7 @@ def decide(summaries: dict[str, dict]) -> dict[str, Any]:
     }
 
 
-# ------------------------------------------------------------------ the benchmark
+# The benchmark
 
 
 def _check_config(config: dict) -> None:
@@ -669,7 +667,7 @@ LIMITATIONS = [
 ]
 
 
-# ------------------------------------------------------------------ output
+# Output
 
 
 def output_path(directory: Path) -> Path:
